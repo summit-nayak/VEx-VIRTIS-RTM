@@ -1,0 +1,32 @@
+[project]
+name = "venus-rt"
+version = "0.0.0"
+description = "Radiative-transfer and retrieval framework for Venus Express VIRTIS nightside surface-emissivity science."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "UNLICENSED" }
+authors = [
+    { name = "Venus-RT project" },
+]
+
+# Dependencies are intentionally NOT pinned here yet. T000 (TASK_QUEUE.md)
+# must confirm the target Python version and minimal dependency set
+# (expected: numpy, scipy, pytest at minimum) and freeze them here and in
+# requirements.lock together, per CLAUDE.md Section 25 (Environment
+# reproducibility). Do not add dependencies outside an authorised task.
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+]
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,272 @@
+# Task Queue
+
+WIP LIMIT: 1
+
+Valid statuses:
+
+BACKLOG
+READY
+ACTIVE
+PARTIAL
+BLOCKED
+HUMAN_REVIEW
+DONE
+
+Valid autonomy classes:
+
+AUTO
+SUPERVISED
+HUMAN_ONLY
+
+Valid cost classes:
+
+SMALL
+MEDIUM
+LARGE
+
+---
+
+## Task template
+
+### TXXX — Short title
+
+Status: READY
+
+Priority: P0 / P1 / P2 / P3
+
+Autonomy: AUTO / SUPERVISED / HUMAN_ONLY
+
+Cost: SMALL / MEDIUM / LARGE
+
+Scientific phase:
+
+Objective:
+
+Prerequisites:
+
+*
+
+Allowed modules/files:
+
+*
+
+Required scientific evidence:
+
+*
+
+Implementation requirements:
+
+*
+
+Acceptance tests:
+
+*
+
+Independent validation:
+
+*
+
+Artifacts expected:
+
+*
+
+Human-review triggers:
+
+*
+
+Definition of done:
+
+*
+
+---
+
+# Initial queue
+
+### T000 — Freeze project environment
+
+Status: READY
+
+Priority: P0
+
+Autonomy: AUTO
+
+Cost: SMALL
+
+Scientific phase: Infrastructure
+
+Objective:
+
+Establish a reproducible Python project environment and verify the existing repository state without changing scientific dependencies unnecessarily.
+
+Prerequisites:
+
+* repository exists;
+* current Python environment is accessible.
+
+Acceptance tests:
+
+* package imports;
+* baseline tests execute;
+* dependency versions recorded.
+
+Independent validation:
+
+Not applicable.
+
+Definition of done:
+
+Environment information is reproducibly recorded and no unexplained dependency errors remain.
+
+---
+
+### T010 — Implement physical invariant test skeleton
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: AUTO
+
+Cost: SMALL
+
+Scientific phase: Numerical foundation
+
+Objective:
+
+Create the invariant-test framework required before RT solver development.
+
+Required tests eventually include:
+
+* non-negative radiance;
+* zero-optical-depth limit;
+* layer convergence;
+* angular convergence;
+* conservation tests where relevant.
+
+Prerequisite:
+
+T000.
+
+---
+
+### T020 — Reproduce first analytic scalar RT case
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: AUTO
+
+Cost: MEDIUM
+
+Scientific phase: Numerical foundation
+
+Prerequisite:
+
+T010.
+
+Objective:
+
+Implement and reproduce a simple independently calculable radiative-transfer limiting case.
+
+Independent validation:
+
+Analytic solution.
+
+---
+
+### T030 — Reproduce original Korkin GSIT benchmark
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: AUTO only after required Korkin benchmark inputs are locally verified.
+
+Cost: MEDIUM
+
+Scientific phase: GSIT validation
+
+Prerequisites:
+
+T020.
+
+Required evidence:
+
+Verified Korkin publication and benchmark definition.
+
+Definition of done:
+
+Calculated quantities satisfy a pre-defined, literature-supported numerical tolerance without modifying the benchmark definition.
+
+---
+
+### T040 — Korkin multilayer benchmark
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: AUTO after T030.
+
+Cost: MEDIUM
+
+Scientific phase: Multilayer validation
+
+Objective:
+
+Reproduce a documented multilayer benchmark before introducing Venus-specific physics.
+
+---
+
+### T100 — Thermal absorption-only solver
+
+Status: BACKLOG
+
+Priority: P1
+
+Autonomy: AUTO after Korkin baseline validation.
+
+Cost: MEDIUM
+
+Scientific phase: Thermal RT
+
+Independent validation:
+
+Analytic formal solution.
+
+---
+
+### T110 — Thermal surface boundary
+
+Status: BACKLOG
+
+Priority: P1
+
+Autonomy: AUTO after T100.
+
+Cost: MEDIUM
+
+Scientific phase: Thermal RT
+
+Independent validation:
+
+Vacuum, black-surface and isothermal limiting cases.
+
+---
+
+### T200 — Venus nominal atmosphere interface
+
+Status: BACKLOG
+
+Priority: P1
+
+Autonomy: SUPERVISED until authoritative atmospheric sources have been selected.
+
+Cost: MEDIUM
+
+Scientific phase: Venus physics
+
+---
+
+Do not automatically activate later Venus tasks until preceding validation gates pass.

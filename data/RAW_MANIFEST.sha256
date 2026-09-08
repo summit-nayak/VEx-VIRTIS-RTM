@@ -1,0 +1,3 @@
+# SHA-256 manifest for data/raw/. Empty — no raw products have been added yet.
+# Regenerate with:
+#   find data/raw -type f -print0 | sort -z | xargs -0 sha256sum > data/RAW_MANIFEST.sha256

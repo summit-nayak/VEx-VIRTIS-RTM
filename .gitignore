@@ -1,0 +1,32 @@
+# Autonomous-operation controls
+PAUSE_AUTOMATION
+.autonomy.lock
+
+# Runtime logs
+logs/autonomous/*.json
+logs/autonomous/*.log
+
+# Local autonomy timing configuration
+automation/autonomy.local.env
+
+# Raw mission data should normally not be committed
+data/raw/*
+
+# Preserve documentation file if required
+!data/raw/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
