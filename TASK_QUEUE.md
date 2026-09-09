@@ -84,7 +84,7 @@ Definition of done:
 
 ### T000 — Freeze project environment
 
-Status: READY
+Status: DONE
 
 Priority: P0
 

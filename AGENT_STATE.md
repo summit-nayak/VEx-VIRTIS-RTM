@@ -24,7 +24,7 @@ Task ID: T000 — Freeze project environment
 
 Milestone: T000 frozen and documented (2026-09-09, DECISIONS.md D007). `requirements.lock` renamed to `conda-linux-64.lock` (operator's explicit choice among 4 presented options, after this session flagged the old name/content as misleading for a conda explicit-spec lock and stopped for a decision rather than silently repurposing it) and populated with the real, freshly-captured `conda list -n venus-rt --explicit --md5` output (45 packages, linux-64, byte-diffed against a fresh live capture — no transcription error). Added `environment.yml` (human-readable intentional package list: `python=3.11, numpy, scipy, pytest, pip`, channel `conda-forge`). Updated `pyproject.toml` (`numpy>=2.4.6`, `scipy>=1.17.1` added to `dependencies`; `pytest` unchanged under `dev` extras). Updated `REPRODUCIBILITY.md`'s Environment section (Miniforge location convention, `environment.yml` creation, `conda-linux-64.lock` exact recreation + regeneration command, separate editable-install step, test command, explicit PyARTS-deferred note). The local `venus-rt` package install stays a separate, explicit step everywhere it's documented, not folded into the conda spec/lock.
 
-T000 definition of done (CLAUDE.md §42 / TASK_QUEUE.md acceptance tests) now satisfied: package imports (`venus_rt`, `numpy`, `scipy`, `pytest` all verified), baseline tests execute (`pytest tests/ -q` → 1 passed), dependency versions recorded (`environment.yml` + `conda-linux-64.lock` + `pyproject.toml`). `TASK_QUEUE.md`'s own status field for T000 was not touched by this session (not in this task's file list) — recommend the operator update it to DONE.
+T000 definition of done (CLAUDE.md §42 / TASK_QUEUE.md acceptance tests) satisfied: package imports (`venus_rt`, `numpy`, `scipy`, `pytest` all verified), baseline tests execute (`pytest tests/ -q` → 1 passed), dependency versions recorded (`environment.yml` + `conda-linux-64.lock` + `pyproject.toml`). `TASK_QUEUE.md`'s status field for T000 is now `DONE` (bookkeeping step, 2026-09-09).
 
 Prior milestone: fixed a guardrail false-positive blocking T000's editable install (D006) — narrowly-scoped, fully-anchored carve-out in `guardrails.sh`, supervised-only, 15-scenario tested plus full D003/D004 regression re-run. Then performed the editable install itself (`$HOME/miniforge3/envs/venus-rt/bin/python -m pip install --no-deps -e .`) — the first real attempt was blocked because it was issued as a wrapped/quoted multi-line command that didn't match the intentionally narrow carve-out (not a bug in D006, not the native permission layer — diagnosed via direct hook invocation before retrying); reissued exactly as authorized (bare, unquoted, single line) and it succeeded cleanly, `venus_rt` importable, tests passing, `git status` clean throughout (pip installs into the conda env's site-packages, not into tracked files).
 
@@ -38,11 +38,11 @@ Associated run ID: none
 
 ## Current task
 
-Task ID: none — T000 is complete per its definition of done (pending only the operator marking TASK_QUEUE.md's status field, not done by this session). T010 has explicitly NOT started.
+Task ID: none — awaiting next supervised task. TASK_QUEUE.md's T000 status is now `DONE`. T010 has explicitly NOT started.
 
-Objective (immediate): human operator decides whether to mark T000 DONE in TASK_QUEUE.md and authorize T010 (physical invariant test skeleton), and separately whether/when to address B005 (`automation/autonomous_run.sh`'s unsupported `--max-turns`, unrelated to T000).
+Objective (immediate): human operator authorizes the next supervised step — most likely T010 (physical invariant test skeleton, TASK_QUEUE.md), and separately, whether/when to address B005 (`automation/autonomous_run.sh`'s unsupported `--max-turns`, unrelated to T000).
 
-Status: T000 substantively complete; nothing blocking.
+Status: idle, awaiting operator instruction; nothing blocking.
 
 Expected validation: none pending for T000 — `import venus_rt`/`numpy`/`scipy`/`pytest` all verified, `pytest tests/ -q` passing, `environment.yml`/`conda-linux-64.lock` cross-checked against the live environment (python 3.11.16 matches `python=3.11`; all five `environment.yml` entries present and versioned in the lock).
 
