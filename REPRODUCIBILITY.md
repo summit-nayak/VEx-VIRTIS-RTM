@@ -4,8 +4,41 @@ This document explains how to reproduce any numerical result recorded under `res
 
 ## Environment
 
-1. Python version and dependency versions are pinned in `pyproject.toml` / `requirements.lock` (see T000 in TASK_QUEUE.md — not yet frozen).
-2. Do not install or upgrade packages outside a TASK_QUEUE-authorised task (CLAUDE.md §25).
+Frozen by T000 (TASK_QUEUE.md); see DECISIONS.md D001–D007 for the full history and
+rationale.
+
+1. **Miniforge location convention**: Miniforge3 lives at `$HOME/miniforge3` on the WSL
+   Linux filesystem — never on the D: drive (DECISIONS.md D002/D005: D: is for large
+   data, not code/environment). `conda`/`mamba` are at `$HOME/miniforge3/bin/`.
+2. **Environment creation** (the intentional, human-readable package list — python=3.11,
+   numpy, scipy, pytest, pip, from conda-forge):
+   ```bash
+   $HOME/miniforge3/bin/mamba env create -f environment.yml
+   ```
+3. **Exact-lock recreation** (the frozen, linux-64-exact reproduction — see D007 for why
+   this is a separate file from `environment.yml`, and why it isn't named
+   `requirements.lock`):
+   ```bash
+   $HOME/miniforge3/bin/conda create --name venus-rt --file conda-linux-64.lock
+   ```
+   Regenerate `conda-linux-64.lock` after any authorised environment change with
+   `conda list -n venus-rt --explicit --md5 > conda-linux-64.lock` (then restore its
+   header comment, which `conda list` does not write).
+4. **Editable local package install** (kept as a separate, explicit step — not part of
+   `environment.yml`/`conda-linux-64.lock`, since it is not a conda-managed package):
+   ```bash
+   $HOME/miniforge3/envs/venus-rt/bin/python -m pip install --no-deps -e .
+   ```
+5. **Test command**:
+   ```bash
+   $HOME/miniforge3/envs/venus-rt/bin/python -m pytest tests/ -q
+   ```
+6. **PyARTS is intentionally deferred** — not in `environment.yml`, `conda-linux-64.lock`,
+   or `pyproject.toml`. It is needed only at validation stage V5 (CLAUDE.md §3/§18), after
+   a validated reference solver exists (CLAUDE.md §4); installing it earlier would violate
+   the development hierarchy. See DECISIONS.md D001 and REFERENCES/VALIDATION_MATRIX for
+   when it becomes appropriate.
+7. Do not install or upgrade packages outside a TASK_QUEUE-authorised task (CLAUDE.md §25).
 
 ## External storage (DECISIONS.md D003–D005)
 
@@ -50,7 +83,8 @@ Every run directory `results/runs/<run_id>/` contains:
 To reproduce:
 
 1. Check out the git commit recorded in `manifest.json`.
-2. Recreate the pinned environment from `requirements.lock`.
+2. Recreate the pinned environment from `conda-linux-64.lock`, then install the local
+   package (`python -m pip install --no-deps -e .`) — see "Environment" above.
 3. Verify `data/RAW_MANIFEST.sha256` against the raw products referenced in `manifest.json`.
 4. Re-run using `config.yaml` as input.
 5. Compare `metrics.json` against the newly generated output.

@@ -279,3 +279,44 @@ Reversible?: Yes — an ordinary, version-controlled shell-script addition.
 Human approval required?: Yes — performed under explicit operator instruction in this same message, with an explicit requirement list this decision follows point-for-point.
 
 References: None (Claude Code's Bash permission-rule prefix-matching semantics, referenced above, were established from this installation's own documentation surfaced via the `update-config` skill, as in D003; no external sources involved).
+
+---
+
+## D007 — Freeze and document the T000 environment; rename `requirements.lock`
+
+Date: 2026-09-09
+
+Status: ACCEPTED
+
+Question: With the `venus-rt` environment working and `venus_rt` importable/testable (prior task), how should T000 freeze and document the environment reproducibly, and — per this task's explicit instruction — is the existing `requirements.lock` name/content appropriate for the exact reproducibility lock this step produces?
+
+Evidence:
+
+* `conda list -n venus-rt --explicit --md5` was inspected directly before deciding anything: it produces a linux-64-locked, `@EXPLICIT`-marked, one-URL-plus-md5-per-package file — structurally incompatible with a pip `requirements.txt`/`pip freeze` format (`package==version` lines), and unusable by `pip install -r`.
+* `requirements.lock`'s own existing header comment explicitly said the file would be frozen "e.g. via `pip freeze`" — genuinely misleading for what this step actually produces. This was flagged to the operator per this task's explicit instruction 6/final-paragraph ("If you encounter ambiguity about the lock-file strategy or filename, STOP before changing files and report the options") rather than silently repurposed.
+* Operator selected **`conda-linux-64.lock`** from four presented options (that name; `environment.lock`; `requirements-conda-linux-64.lock`; keep `requirements.lock` with only its header rewritten).
+* `conda list -n venus-rt --explicit --md5` was confirmed (by inspection, not assumption) to already exclude the pip-editable `venus-rt` package entirely — the format has no representation for pip-installed packages, so satisfying instruction 4 ("do NOT include the machine-specific editable local project path... in the lock") required no manual filtering.
+* The written `conda-linux-64.lock` content was diffed line-for-line against a freshly re-captured `conda list --explicit --md5` output immediately before commit and found byte-identical (45 package URLs, one `@EXPLICIT` marker) — confirming no transcription error and no environment drift between inspection and freeze.
+
+Decision:
+
+* Renamed `requirements.lock` → `conda-linux-64.lock` via `git mv` (preserves rename history), replacing its content with the real, freshly-captured conda explicit-spec lock (45 packages resolved for `python=3.11.16`, `numpy=2.4.6`, `scipy=1.17.1`, `pytest=9.1.1`, plus their full transitive conda dependency closure), with an added header explaining what the file is, how to recreate the environment from it, and how to regenerate it after a future authorised change.
+* Added `environment.yml`: the human-readable, unpinned, intentional top-level requirement list (`python=3.11, numpy, scipy, pytest, pip`, channel `conda-forge`) — the "what", as distinct from `conda-linux-64.lock`'s "exact how".
+* Updated `pyproject.toml`: `numpy>=2.4.6` and `scipy>=1.17.1` added to `dependencies` (loose lower bounds matching the actually-installed, actually-tested versions — not the exact pin, which lives in `conda-linux-64.lock`); `pytest` remains under `[project.optional-dependencies] dev` unchanged, per instruction 7.
+* Updated `REPRODUCIBILITY.md`'s "Environment" section with the Miniforge location convention, `environment.yml`-based creation, `conda-linux-64.lock`-based exact recreation (and its regeneration command), the separate editable-install step, the test command, and an explicit PyARTS-deferred note; also updated its "Reproducing a run" step 2 to reference `conda-linux-64.lock` instead of the old name.
+* The local `venus-rt` package install is kept as a separate, explicitly documented step (`python -m pip install --no-deps -e .`) in both `environment.yml`'s header comment and `REPRODUCIBILITY.md`, never folded into either the conda spec or the lock — it is not a conda-manageable artifact.
+* Did not edit `.claude/rules/data-safety.md` or past DECISIONS.md entries (D002, D006) that mention `requirements.lock` by its old name — those are accurate historical statements of what was true when written; rewriting them would misrepresent history (CLAUDE.md §30's spirit, applied to the decision log generally).
+
+Scientific consequence: None — infrastructure only.
+
+Numerical consequence: None; no package was installed, upgraded, or removed by this task (the environment was already built and verified in the prior task — this task only records and pins what already exists).
+
+Alternatives rejected: Silently repurposing `requirements.lock`'s name for conda-explicit content (explicitly rejected by the task's own instruction 6); a full `conda-lock`-tool-based multi-platform lock (rejected as unnecessary scope beyond a single-operator, single-platform WSL2 project — `conda list --explicit` is the standard, dependency-free, sufficient mechanism here).
+
+Required validation: `import venus_rt`/`numpy`/`scipy`/`pytest` all verified; `pytest tests/ -q` re-run and passing; `conda-linux-64.lock` diffed byte-identical against a fresh live capture; `environment.yml`'s declared package list cross-checked against the active environment's actual versions (python 3.11.16 matches `python=3.11`; numpy/scipy/pytest/pip all present) — see chat transcript, session 2026-09-09.
+
+Reversible?: Yes — ordinary version-controlled file renames/additions/edits.
+
+Human approval required?: Yes — the filename was explicitly decided by the operator via a presented choice; the rest performed under this task's detailed instruction list.
+
+References: None (conda's own `--explicit`/`@EXPLICIT` format and `conda list`/`create --file` behaviour were confirmed directly against this installation's own `conda` output, not external documentation).

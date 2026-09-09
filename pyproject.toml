@@ -9,12 +9,17 @@ authors = [
     { name = "Venus-RT project" },
 ]
 
-# Dependencies are intentionally NOT pinned here yet. T000 (TASK_QUEUE.md)
-# must confirm the target Python version and minimal dependency set
-# (expected: numpy, scipy, pytest at minimum) and freeze them here and in
-# requirements.lock together, per CLAUDE.md Section 25 (Environment
-# reproducibility). Do not add dependencies outside an authorised task.
-dependencies = []
+# T000 (TASK_QUEUE.md) frozen this dependency set, per CLAUDE.md Section 25
+# (Environment reproducibility). These are loose/minimum bounds matching
+# what has actually been installed and verified (venus-rt conda env,
+# Python 3.11); the exact resolved versions are pinned separately in
+# conda-linux-64.lock, not here. Do not add dependencies outside an
+# authorised task — PyARTS and other scientific packages are intentionally
+# deferred (CLAUDE.md Section 3/4, DECISIONS.md D001).
+dependencies = [
+    "numpy>=2.4.6",
+    "scipy>=1.17.1",
+]
 
 [project.optional-dependencies]
 dev = [

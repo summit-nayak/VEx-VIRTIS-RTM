@@ -10,7 +10,7 @@ Last autonomous run: none — project scaffold only, autonomy not yet enabled
 
 ## Current scientific phase
 
-Phase: 0 — Infrastructure (WSL2 migration preflight complete, see DECISIONS.md D002/D003; environment freeze T000 not yet started)
+Phase: 0 — Infrastructure (WSL2 migration preflight complete, see DECISIONS.md D002/D003; T000 environment freeze complete and documented, see D007 — T010 not yet started)
 
 Objective: Establish reproducible repository scaffold, environment and autonomy guardrails before any scientific implementation begins.
 
@@ -20,13 +20,15 @@ Highest validation level passed: none (VALIDATION_MATRIX.md all NOT_STARTED)
 
 ## Last completed milestone
 
-Task ID: T000 (in progress; environment build under way, package not yet installed)
+Task ID: T000 — Freeze project environment
 
-Milestone: Fixed a guardrail false-positive blocking T000's own local editable install (2026-09-09, DECISIONS.md D006). `guardrails.sh`'s destructive-command regex correctly blocks `pip install`/`pip3 install` anywhere in a Bash command, but that also caught the one explicitly authorised, safe form: `$HOME/miniforge3/envs/venus-rt/bin/python -m pip install --no-deps -e .`. Added a single, fully-anchored (`^...$`) carve-out regex that matches *only* that exact command shape (the `venus-rt` env's own python; `-m pip install --no-deps`; editable target literally `.`) and *only* when not autonomous — every other pip/conda/mamba/apt/sudo/ssh/git-destructive/`rm -rf` case, and the same command under `VENUS_RT_AUTONOMOUS=1`, is unaffected. 15-scenario test suite (required 6-case matrix + 9 adversarial cases: `&&`-chained bypass attempt, injected extra flag, wrong environment, wheel-file target, missing `--no-deps`, semicolon-prefixed sneak attempt, etc.) all passed; full prior D003 (30-scenario) and D004 (9-scenario) regression suites re-run and unchanged. The editable install itself was **not** performed this task, per instruction — deferred to the next step.
+Milestone: T000 frozen and documented (2026-09-09, DECISIONS.md D007). `requirements.lock` renamed to `conda-linux-64.lock` (operator's explicit choice among 4 presented options, after this session flagged the old name/content as misleading for a conda explicit-spec lock and stopped for a decision rather than silently repurposing it) and populated with the real, freshly-captured `conda list -n venus-rt --explicit --md5` output (45 packages, linux-64, byte-diffed against a fresh live capture — no transcription error). Added `environment.yml` (human-readable intentional package list: `python=3.11, numpy, scipy, pytest, pip`, channel `conda-forge`). Updated `pyproject.toml` (`numpy>=2.4.6`, `scipy>=1.17.1` added to `dependencies`; `pytest` unchanged under `dev` extras). Updated `REPRODUCIBILITY.md`'s Environment section (Miniforge location convention, `environment.yml` creation, `conda-linux-64.lock` exact recreation + regeneration command, separate editable-install step, test command, explicit PyARTS-deferred note). The local `venus-rt` package install stays a separate, explicit step everywhere it's documented, not folded into the conda spec/lock.
 
-T000 progress so far (this and preceding tasks, not yet complete): T000 environment proposal (Miniforge3 + mamba, Python 3.11, numpy/scipy/pytest, PyARTS deferred to V5) approved in principle by the operator. Miniforge3 26.7.2-0 installed at `$HOME/miniforge3` (checksum-verified against the official conda-forge release — one download attempt was silently truncated by a race in this session's own background-download monitoring and correctly failed checksum verification before being discarded and re-downloaded cleanly; not a real supply-chain issue). `conda 26.7.2` / `mamba 2.9.0` confirmed. `venus-rt` conda environment created (`python=3.11.16`, `numpy=2.4.6`, `scipy=1.17.1`, `pytest=9.1.1`, clean solve, no conflicts). `pytest tests/ -q` run and failed with `ModuleNotFoundError: No module named 'venus_rt'` (expected — `src/venus_rt` was never installed into any environment); `pyproject.toml` inspected and found sufficient for an editable install without modification (setuptools>=68/wheel build-system, `where=["src"]` matches the real layout, empty `dependencies`). The attempted `pip install --no-deps -e .` was then blocked by the guardrail described above — now fixed, but not yet re-attempted.
+T000 definition of done (CLAUDE.md §42 / TASK_QUEUE.md acceptance tests) now satisfied: package imports (`venus_rt`, `numpy`, `scipy`, `pytest` all verified), baseline tests execute (`pytest tests/ -q` → 1 passed), dependency versions recorded (`environment.yml` + `conda-linux-64.lock` + `pyproject.toml`). `TASK_QUEUE.md`'s own status field for T000 was not touched by this session (not in this task's file list) — recommend the operator update it to DONE.
 
-Prior milestone: Adopted the operator-configured D: drive storage symlinks and committed the storage-layout migration (DECISIONS.md D005) — see git history / DECISIONS.md for full detail. Before that: D004 (D: raw-data protection ahead of the symlink), D002/D003 (WSL2 migration preflight, native `permissions.deny` + `guardrails.sh` hardening). `--max-turns` still unsupported in the installed CLI; `automation/autonomous_run.sh` still needs correction (B005, unresolved, unrelated to T000).
+Prior milestone: fixed a guardrail false-positive blocking T000's editable install (D006) — narrowly-scoped, fully-anchored carve-out in `guardrails.sh`, supervised-only, 15-scenario tested plus full D003/D004 regression re-run. Then performed the editable install itself (`$HOME/miniforge3/envs/venus-rt/bin/python -m pip install --no-deps -e .`) — the first real attempt was blocked because it was issued as a wrapped/quoted multi-line command that didn't match the intentionally narrow carve-out (not a bug in D006, not the native permission layer — diagnosed via direct hook invocation before retrying); reissued exactly as authorized (bare, unquoted, single line) and it succeeded cleanly, `venus_rt` importable, tests passing, `git status` clean throughout (pip installs into the conda env's site-packages, not into tracked files).
+
+Earlier: Miniforge3 26.7.2-0 installed at `$HOME/miniforge3` (checksum-verified; one truncated download attempt correctly failed verification and was discarded, not a supply-chain issue). `venus-rt` conda env created (`python=3.11.16`, `numpy=2.4.6`, `scipy=1.17.1`, `pytest=9.1.1`, clean solve). D005 (D: drive storage symlinks + `core.symlinks` fix), D004 (D: raw-data protection ahead of the symlink), D002/D003 (WSL2 migration preflight, native `permissions.deny` + `guardrails.sh` hardening). `--max-turns` still unsupported in the installed CLI; `automation/autonomous_run.sh` still needs correction (B005, unresolved, unrelated to T000).
 
 Validation: not applicable (infrastructure, not scientific)
 
@@ -36,15 +38,15 @@ Associated run ID: none
 
 ## Current task
 
-Task ID: T000 — Freeze project environment. Status: IN PROGRESS (environment built and verified; local package not yet installed; `pyproject.toml`/`requirements.lock` not yet frozen).
+Task ID: none — T000 is complete per its definition of done (pending only the operator marking TASK_QUEUE.md's status field, not done by this session). T010 has explicitly NOT started.
 
-Objective (immediate): perform the now-unblocked editable install (`$HOME/miniforge3/envs/venus-rt/bin/python -m pip install --no-deps -e .`), verify `import venus_rt` and `pytest tests/ -q` pass, then freeze `pyproject.toml`/`requirements.lock` to close out T000's definition of done (CLAUDE.md §42): environment info reproducibly recorded, no unexplained dependency errors.
+Objective (immediate): human operator decides whether to mark T000 DONE in TASK_QUEUE.md and authorize T010 (physical invariant test skeleton), and separately whether/when to address B005 (`automation/autonomous_run.sh`'s unsupported `--max-turns`, unrelated to T000).
 
-Status: unblocked, awaiting the next authorized step (this session was explicitly told not to perform the install yet).
+Status: T000 substantively complete; nothing blocking.
 
-Expected validation: `import venus_rt` succeeds; `pytest tests/ -q` collects and runs (the placeholder test) without the `ModuleNotFoundError`; dependency versions recorded in `requirements.lock`.
+Expected validation: none pending for T000 — `import venus_rt`/`numpy`/`scipy`/`pytest` all verified, `pytest tests/ -q` passing, `environment.yml`/`conda-linux-64.lock` cross-checked against the live environment (python 3.11.16 matches `python=3.11`; all five `environment.yml` entries present and versioned in the lock).
 
-Files/modules involved so far this task: `.claude/hooks/guardrails.sh` (D006 carve-out), `DECISIONS.md` (D006). No `src/`, `pyproject.toml`, `requirements.lock`, or T010 work touched. `.claude/settings.json` (native `permissions.deny`) was reasoned about but not modified or empirically live-tested for this specific command — worth confirming at actual install time.
+Files/modules involved this task: `conda-linux-64.lock` (renamed from `requirements.lock`, content replaced), `environment.yml` (new), `pyproject.toml`, `REPRODUCIBILITY.md`, `DECISIONS.md` (D007), this file. No `src/`, tests, or T010 work touched; no packages installed/upgraded (the environment was already built in prior tasks — this task only recorded/pinned it).
 
 ## Blockers
 
