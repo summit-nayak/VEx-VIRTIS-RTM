@@ -1,0 +1,102 @@
+{
+  "description": "T030A: frozen, independently-derived Korkin single-layer GSIT benchmark specification (VALIDATION_MATRIX.md V2, DECISIONS.md D011). Contains only verified benchmark parameters and provenance identifiers -- no solver code. Do not silently edit (CLAUDE.md Section 30); if a value is found wrong, add a corrected version and document the change in DECISIONS.md. Full derivation: tests/korkin/BENCHMARK_SPEC.md.",
+
+  "provenance": {
+    "paper_citation_key": "Korkin2022CPC",
+    "paper_doi": "10.1016/j.cpc.2021.108198",
+    "paper_ntrs_id": "20220003592",
+    "paper_local_file": "literature/files/korkin_sayer_ibrahim_lyapustin_2022_cpc_271_108198_ntrs_manuscript.pdf",
+    "upstream_repository": "https://github.com/korkins/gsit",
+    "upstream_repository_commit_for_provenance_only": "f375e83fdb982b4ff0b23053e76ace2887cc0c14",
+    "upstream_repository_commit_note": "recorded for provenance/traceability only -- NOT used as an implementation source (DECISIONS.md D011)",
+    "reference_data_file": "data/benchmark/korkin_gsit/test_gsit_Rayleigh_Aerosol_srf.txt",
+    "reference_data_sha256": "e3fe4f75178369fe0e9634047411de6750f7138cd9e38590178d5d0aff6ff47d",
+    "external_validation_code_cited_by_paper": "IPOL (S. Korkin, A. Lyapustin, J. Quant. Spectrosc. Radiat. Transf. 227 (2019) 106110) -- UNVERIFIED, cited only as paper reference [41], not independently checked; IPOL itself is not available to this project",
+    "license_status": "NONE VERIFIED on the live GitHub repository (THIRD_PARTY_NOTICES.md, D010); the paper's own Program Summary states \"License: MIT\" for the CPC Library deposit -- flagged HUMAN REVIEW REQUIRED for this discrepancy (DECISIONS.md D011). Source code is treated as reference-only regardless."
+  },
+
+  "publication_vs_repository_state": {
+    "status": "PARTIALLY RESOLVED",
+    "note": "Benchmark parameters below are read from the paper's own gsit.py listing (as-published parameterisation), not from the live repository's current (moment-truncated) code. Whether the archived reference-output table reflects the as-published or current implementation could not be conclusively determined without executing either version, which this task was instructed not to do. This specification targets the published paper as the scientifically primary source. Full record: DECISIONS.md D011."
+  },
+
+  "coordinate_convention": {
+    "tau_anchor": "TOA (tau=0), increasing toward BOA (tau=tau0) -- the standard atmosphere-anchored convention",
+    "mu_convention": "mu < 0 denotes ascending/upward-propagating (TOA-observed) radiation; mu > 0 denotes descending/downward-propagating (BOA-observed) radiation",
+    "divergence_from_T020": "OPPOSITE sign meaning from T020's absorbing_slab_intensity (DECISIONS.md D009), where mu > 0 is upward. These are independent conventions for independent problems and must not be conflated; T030 must adopt and document its own convention explicitly."
+  },
+
+  "common_parameters": {
+    "n_element_layers": 100,
+    "dtau": 0.01,
+    "total_optical_depth_tau0": 1.0,
+    "single_scattering_albedo": 0.99999999,
+    "solar_zenith_angle_deg": 45.0,
+    "gauss_nodes_per_hemisphere": 8,
+    "gauss_seidel_iterations": 10,
+    "view_mu_grid_magnitudes": [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
+    "view_mu_grid_note": "TOA rows use these magnitudes as negative (ascending); BOA rows use them as positive (descending)",
+    "relative_azimuth_grid_deg": [0.0, 45.0, 90.0, 135.0, 180.0]
+  },
+
+  "case_A_rayleigh": {
+    "surface_albedo": 0.0,
+    "surface_type": "black (non-reflecting)",
+    "phase_function_n_moments": 3,
+    "phase_function_moments_xk": [1.0, 0.0, 0.5],
+    "phase_function_moments_note": "already scaled by (2k+1); NOT yet scaled by single_scattering_albedo/2 -- that scaling is applied by the solver, not stored here",
+    "n_fourier_moments": 3,
+    "reference_table_column_0indexed": 3
+  },
+
+  "case_B_aerosol_lambertian_surface": {
+    "surface_albedo": 0.3,
+    "surface_type": "Lambertian",
+    "phase_function_source": "volcanic Model 3, paper reference [99]: F. Kuik, J.F. de Haan, J.W. Hovenier, J. Quant. Spectrosc. Radiat. Transf. 47 (1992) 477-489 -- UNVERIFIED, cited only as it appears in Korkin2022CPC's own bibliography",
+    "phase_function_n_moments": 36,
+    "phase_function_moments_xk": [
+      1.000000, 2.084911, 2.459134, 2.234752, 1.873098, 1.492956,
+      1.164725, 0.881976, 0.689172, 0.506016, 0.402247, 0.289742,
+      0.232980, 0.165427, 0.133290, 0.093127, 0.074444, 0.050682,
+      0.039800, 0.025983, 0.019929, 0.012274, 0.009257, 0.005312,
+      0.004015, 0.002120, 0.001638, 0.000764, 0.000602, 0.000211,
+      0.000178, 0.000033, 0.000037, 0.000004, 0.000005, 0.000000
+    ],
+    "phase_function_moments_note": "already scaled by (2k+1), same convention as case A",
+    "average_scattering_asymmetry_g": 0.694970333,
+    "average_scattering_asymmetry_g_note": "xk[1]/(2*1+1) = 2.084911/3, as stated explicitly in the paper (approx 0.695)",
+    "n_fourier_moments": 10,
+    "reference_table_column_0indexed": 4
+  },
+
+  "reference_table_layout": {
+    "columns_0indexed": ["SZA_deg", "AZA_deg", "mu", "Rayleigh", "Aerosol_plus_Surface"],
+    "n_rows": 80,
+    "geometry_mapping": "mu < 0 rows are TOA (paper Table 4a); mu > 0 rows are BOA (paper Table 4b), stated directly in the paper's Appendix text, not inferred from the file alone",
+    "supplementary_files_not_verified": ["Table4a_TOA.xls", "Table4b_BOA.xls"],
+    "supplementary_files_note": "referenced by the paper's Appendix as separate supplementary material; not located within this task's scope (ScienceDirect fetch returned HTTP 403; web search found nothing) -- not required for T030 to proceed"
+  },
+
+  "comparison_metric": {
+    "formula": "relative_error_percent(sim, ref) = abs(sim - ref) / abs(ref) * 100",
+    "aggregation": "computed per row, then separately for TOA (mu<0) and BOA (mu>0) subsets, and separately as max and mean, for each case independently",
+    "zero_reference_handling": "BENCHMARK PARAMETER UNRESOLVED -- not stated by the paper or repository; no exact-zero values observed in the archived reference table, but T030 must define and document its own floor/handling before implementation"
+  },
+
+  "tolerances": {
+    "author_reported_benchmark_tolerance": {
+      "source": "korkins/gsit repository README (THIRD_PARTY_NOTICES.md, D010); order-of-magnitude corroborated but not cell-by-cell re-confirmed against the paper's own Table 3, whose exact numeric layout did not extract cleanly from the PDF text stream",
+      "rayleigh_toa_max_percent": 0.02,
+      "rayleigh_toa_mean_percent": 0.02,
+      "rayleigh_boa_max_percent": 0.02,
+      "rayleigh_boa_mean_percent": 0.02,
+      "aerosol_toa_max_percent": 0.10,
+      "aerosol_toa_mean_percent": 0.07,
+      "aerosol_boa_max_percent": 0.12,
+      "aerosol_boa_mean_percent": 0.06
+    },
+    "our_numerical_self_consistency_tolerance": "BENCHMARK PARAMETER UNRESOLVED -- explicitly deferred to T030's own implementation; must never replace the author-reported tolerance above, only supplement it"
+  },
+
+  "validation_matrix_status": "V2 remains NOT_STARTED -- this is a frozen specification only, not a validation result. No solver implementation exists."
+}

@@ -47,6 +47,44 @@ Primary claim supported: Defines the GSIT (Gauss-Seidel Iterative Technique) sca
 
 Relevant equation/section/table/figure/page: Eq. (17) — the companion repository documents an erratum: the printed equation is missing a π/μ₀ factor on the direct-solar-beam-bouncing term, but the accompanying code correctly includes it (see the repository's Aerosol-over-Lambertian-surface test). Fig. 4 — repository-documented as missing an element relative to Fig. B of a related JQSRT (2022) paper (doi: 10.1016/j.jqsrt.2022.108194, UNVERIFIED — not independently checked by this ingestion task). Figs. 12–15 — GSIT code listings (repository documents several non-bold-font typesetting slips in these figures, code itself is unaffected). Sec. 4.2 — atmospheric-layer-splitting discussion. Full technical review of specific equations/tables needed for T030's numerical implementation is deferred to T030 itself; this entry records verification/provenance only.
 
-Used by module/config: none yet (T030 not started). Planned: `tests/korkin/`, `data/benchmark/korkin_gsit/`.
+Used by module/config: `experiments/configs/t030_korkin_single_layer_benchmark.yaml`, `tests/korkin/BENCHMARK_SPEC.md` (T030A specification freeze, DECISIONS.md D011; T030 implementation itself not started).
 
-Notes: Companion open-source (Python) code at https://github.com/korkins/gsit (commit `f375e83fdb982b4ff0b23053e76ace2887cc0c14` at verification) and a multilayer companion at https://github.com/korkins/gsit_multilayer (commit `6f24ca35e1c139c394108e91f69d5b9a42951d66` at verification, relevant to T040 not T030). **Neither repository carries an explicit license** (verified via GitHub API and direct root-directory listing — no LICENSE file present in either). See THIRD_PARTY_NOTICES.md for the full repository/license/reuse-basis record and DECISIONS.md D010 for the complete verification trail, including the repository-documented distinction between the code as published alongside the journal article and later author-documented corrections (README section "Errata, Modifications, and Notes").
+Notes: Companion open-source (Python) code at https://github.com/korkins/gsit (commit `f375e83fdb982b4ff0b23053e76ace2887cc0c14` at verification) and a multilayer companion at https://github.com/korkins/gsit_multilayer (commit `6f24ca35e1c139c394108e91f69d5b9a42951d66` at verification, relevant to T040 not T030). The live GitHub repositories carry **no explicit license** (verified via GitHub API and direct root-directory listing), but the paper's own "Program summary" block (extracted directly from the archived manuscript, T030A) states **"License: MIT"** for the CPC Program Library deposit — a discrepancy flagged HUMAN REVIEW REQUIRED (DECISIONS.md D011), not yet resolved, and not yet treated as changing the source-code reuse policy. See THIRD_PARTY_NOTICES.md for the full repository/license/reuse-basis record; DECISIONS.md D010 for the initial verification trail (including the repository-documented "Errata, Modifications, and Notes" distinguishing the code as published from later corrections) and D011 for the paper-derived benchmark specification, the IPOL external-validation reference, and the publication-vs-repository resolution for the Case A/B phase-function-moment-truncation question (PARTIALLY RESOLVED — provable no-op for Rayleigh, genuinely ambiguous for Aerosol).
+
+---
+
+## Korkin2019IPOL (stub — UNVERIFIED)
+
+Citation key: Korkin2019IPOL
+
+Full citation (as it appears in Korkin2022CPC's own bibliography, reference [41]): S. Korkin, A. Lyapustin, *Journal of Quantitative Spectroscopy and Radiative Transfer*, 227 (2019) 106110.
+
+DOI / identifier: not independently located by this task.
+
+Status: UNVERIFIED — recorded only because Korkin2022CPC's own text (extracted directly from the archived manuscript, T030A) names this as the external validation code ("IPOL") against which the GSIT single-layer benchmark's Table 3 accuracy figures are computed. Not independently checked against a publisher/DOI/NTRS record.
+
+Local file: none.
+
+Primary claim supported: identifies the external reference code (IPOL) the Korkin GSIT single-layer benchmark's author-reported tolerances (REFERENCES.md `Korkin2022CPC`, DECISIONS.md D011) are computed against. IPOL's own code/output is not available to this project — T030 compares against the archived `test_gsit_R&A_srf.txt` table, which the paper states matches IPOL to within the stated tolerances.
+
+Used by module/config: `experiments/configs/t030_korkin_single_layer_benchmark.yaml` (`provenance.external_validation_code_cited_by_paper`).
+
+Notes: Verify independently (DOI resolution, NTRS, publisher record) before treating as more than a bibliographic pointer.
+
+## Kuik1992AerosolPhaseFunction (stub — UNVERIFIED)
+
+Citation key: Kuik1992AerosolPhaseFunction
+
+Full citation (as it appears in Korkin2022CPC's own bibliography, reference [99]): F. Kuik, J.F. de Haan, J.W. Hovenier, *Journal of Quantitative Spectroscopy and Radiative Transfer*, 47 (1992) 477–489.
+
+DOI / identifier: not independently located by this task.
+
+Status: UNVERIFIED — recorded only because Korkin2022CPC's own text (extracted directly from the archived manuscript, T030A) names this as the source of the "volcanic Model 3" phase function used for the GSIT Aerosol+Lambertian-surface benchmark case. Not independently checked against a publisher/DOI/NTRS record.
+
+Local file: none.
+
+Primary claim supported: source of the 36-moment aerosol phase-function expansion (`experiments/configs/t030_korkin_single_layer_benchmark.yaml`, `case_B_aerosol_lambertian_surface.phase_function_moments_xk`) used in the T030 Aerosol benchmark case.
+
+Used by module/config: `experiments/configs/t030_korkin_single_layer_benchmark.yaml` (`case_B_aerosol_lambertian_surface.phase_function_source`).
+
+Notes: Verify independently before treating the aerosol optical properties as more than a bibliographic pointer inherited from Korkin2022CPC.

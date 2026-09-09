@@ -183,9 +183,47 @@ Exact formal solution for a purely absorbing, non-scattering, non-emitting plane
 
 ---
 
+### T030A — Korkin single-layer benchmark specification freeze
+
+Status: DONE
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: SMALL
+
+Scientific phase: GSIT validation (pre-implementation)
+
+Objective:
+
+Establish an immutable, independently-derived (from the verified paper, not the repository's code structure) benchmark specification for T030, before any solver implementation begins.
+
+Prerequisites:
+
+B003 resolved (verified Korkin publication and archived benchmark reference data — see prior literature/benchmark ingestion task, DECISIONS.md D010).
+
+Allowed modules/files:
+
+`experiments/configs/t030_korkin_single_layer_benchmark.yaml`, `tests/korkin/BENCHMARK_SPEC.md`, `tests/korkin/README.md`, REFERENCES.md, references.bib, THIRD_PARTY_NOTICES.md, DECISIONS.md, VALIDATION_MATRIX.md, AGENT_STATE.md. No `src/` code.
+
+Required scientific evidence:
+
+Governing equations and both benchmark cases' parameters independently derived from the archived NTRS manuscript text (not the GitHub repository's code layout); publication-vs-repository-state question investigated without executing third-party code.
+
+Definition of done (DECISIONS.md D011):
+
+Machine-readable (`t030_korkin_single_layer_benchmark.yaml`) and human-readable (`BENCHMARK_SPEC.md`) benchmark specifications frozen, containing only verified parameters and provenance identifiers; unresolved parameters explicitly marked `BENCHMARK PARAMETER UNRESOLVED` rather than inferred; AUTHOR-REPORTED BENCHMARK TOLERANCE pre-registered and kept explicitly distinct from an (as-yet-undefined) OUR NUMERICAL SELF-CONSISTENCY TOLERANCE; publication-vs-repository-state question resolved to the extent evidence permits (PARTIALLY RESOLVED — see D011) without silently choosing one state; implementation-independence policy recorded in DECISIONS.md; archived benchmark file checksum re-verified unchanged; VALIDATION_MATRIX.md V2 status not advanced beyond `NOT_STARTED` (no solver exists). A new, unrelated finding (the paper's own "License: MIT" statement, differing from the live repository's no-license state) was flagged HUMAN REVIEW REQUIRED rather than acted on.
+
+Human-review triggers:
+
+MIT-license discrepancy between the paper's Program Summary and the live GitHub repository (THIRD_PARTY_NOTICES.md, DECISIONS.md D011) — flagged, not resolved, by this task.
+
+---
+
 ### T030 — Reproduce original Korkin GSIT benchmark
 
-Status: BACKLOG
+Status: BACKLOG (unblocked — benchmark specification frozen, T030A/D011; not yet implemented)
 
 Priority: P0
 
@@ -197,15 +235,15 @@ Scientific phase: GSIT validation
 
 Prerequisites:
 
-T020.
+T020. T030A (specification freeze, DONE).
 
 Required evidence:
 
-Verified Korkin publication and benchmark definition.
+Verified Korkin publication and benchmark definition — satisfied, see `tests/korkin/BENCHMARK_SPEC.md` and `experiments/configs/t030_korkin_single_layer_benchmark.yaml` (DECISIONS.md D011).
 
 Definition of done:
 
-Calculated quantities satisfy a pre-defined, literature-supported numerical tolerance without modifying the benchmark definition.
+Calculated quantities satisfy a pre-defined, literature-supported numerical tolerance without modifying the benchmark definition. Implementation must be independent of the unlicensed upstream source code (reference-only; DECISIONS.md D011) — no copying, line-by-line translation, or structural mirroring of `korkins/gsit`.
 
 ---
 

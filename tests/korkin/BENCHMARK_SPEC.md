@@ -1,0 +1,274 @@
+# T030A — Korkin GSIT single-layer benchmark specification (frozen)
+
+Status: **specification frozen and pre-registered** (DECISIONS.md D011). No solver
+implementation exists yet — do not read anything below as validation evidence;
+VALIDATION_MATRIX.md V2 remains `NOT_STARTED`. Machine-readable form:
+`experiments/configs/t030_korkin_single_layer_benchmark.yaml`.
+
+Every equation, parameter, and convention below was independently derived by
+reading the verified paper (`literature/files/korkin_sayer_ibrahim_lyapustin_2022_cpc_271_108198_ntrs_manuscript.pdf`,
+extracted to plain text with a stdlib-only script for this task — poppler/pdftotext
+were not available and installing one was not authorised), **not** copied from,
+or structured to match, the GitHub repository's code layout. Where a value could
+only be confirmed via the repository's own README/data (not the paper text
+directly), that is stated explicitly.
+
+## 1. Mathematical specification (from the paper, Sections 2.1–3.6.3)
+
+**Governing equation (paper Eq. 1–2).** Scalar, monochromatic, unpolarized RTE
+for a plane-parallel atmosphere, in integro-differential form:
+
+```
+mu * dI(tau, mu, phi)/dtau = I(tau, mu, phi) - J(tau, mu, phi)
+```
+
+where `J` is the source function, split into the multiple-scattering integral
+(paper Eq. 2, the "scattering integral") and the attenuated-direct-solar-beam
+single-scattering term. `tau` is optical depth, `mu = cos(theta)` the zenith
+cosine, `phi` azimuth. Optical properties are defined through three quantities
+(paper Section 2.1, just before Eq. 1): optical thickness `tau`, single
+scattering albedo `omega_0`, and phase function `p` (a function of scattering
+angle `Theta`). Surface at BOA is characterized by a BRDF, restricted in this
+benchmark to Lambertian (isotropic) reflectance.
+
+**Coordinate/sign convention (paper Section 3.5–3.6, confirmed by the
+`gsit.py` driver-level variable names extracted from the manuscript text —
+`mup = np.linspace(-0.2, -0.9, ...)` for TOA view cosines, `mudn = -mup` for
+BOA):**
+
+* `tau` is anchored at **TOA = 0**, increasing toward **BOA = tau0** (the
+  standard atmosphere-anchored convention, not the boundary-anchored one used
+  in T020/D009 for the single absorbing-slab case — see "Sign-convention
+  divergence from T020" below, this is a deliberate, explicit distinction,
+  not an oversight).
+* `mu < 0` denotes **ascending (upward-propagating, TOA-observed)**
+  radiation; `mu > 0` denotes **descending (downward-propagating,
+  BOA-observed)** radiation. Directly stated in the paper text: "the
+  solution in single scattering looks different for ascending, mu < 0, and
+  descending, mu > 0, radiation." **This is the opposite sign meaning from
+  T020's `absorbing_slab_intensity`, where mu > 0 denoted upward
+  propagation** — the two are independent conventions for independent
+  problems and must not be conflated.
+
+**Boundary conditions (paper Section 3.5, Eqs. 25–30).** TOA: descending
+diffuse radiation is zero (`I(0, mu>0) = 0`). BOA: ascending diffuse
+radiation is zero *only* for a black surface; for a reflecting Lambertian
+surface, the BOA condition includes the surface's reflection of (a) the
+attenuated direct solar beam and (b) the azimuthally-averaged (m=0 Fourier
+component only, since Lambertian reflectance is isotropic) upward diffuse
+intensity, each carrying a factor of 2 arising from the paper's own TOA-flux
+normalization choice (Eq. 25) — the exact symbolic form of Eqs. 25–30 could
+not be fully reconstructed from this task's text extraction (embedded math
+symbols were lost; see "Extraction limitations" below), so is described
+narratively here rather than symbolically. The direct-solar-beam surface
+reflection term is Eq. 17, the equation the repository's README documents as
+missing a `pi/mu_0` factor **in the printed paper only** — "the code also
+accounts for this factor properly" (repository README erratum #5,
+independently corroborated by the paper text itself, which states the BOA
+condition's direct-beam term "converts... to" a form carrying an explicit
+factor of 2, consistent with the code's normalization).
+
+**Scattering/source-function formulation.** Phase function expanded in
+Legendre series (ordinary polynomials for the m=0 Fourier order, Schmidt
+semi-normalized associated Legendre polynomials, paper Eq. 14, for m>0),
+following the addition theorem (paper Eq. 23) to decouple the RTE into
+independent azimuthal Fourier orders (paper Eq. 24). Multiple scattering is
+solved by Gauss-Seidel iteration (paper Section 3.6): the scattering
+integral is discretized as a matrix-vector product (paper Eq. 31–34, the
+`W`/`wpij` matrix) at Gauss quadrature nodes, iterated `nit` times starting
+from the analytic single-scattering solution (paper Eq. 16, 18–19).
+Solution at arbitrary (non-Gauss-node) user-defined directions is obtained
+by numerical integration of the source function (paper Section 3.6.2), not
+by interpolation.
+
+**Angular discretization requirements.** Gauss(-Legendre) quadrature, double
+(symmetric) nodes per hemisphere (paper Section 3.1, "Gaussian nodes and
+weights"; `ng1` nodes per hemisphere, `2*ng1` total). Azimuthal dependence
+via Fourier cosine series (paper Eq. 5–6), truncated at `nm` moments
+(case-dependent, see below) — accumulated via `deltm0` Kronecker-delta
+weighting (`1.0` for m=0, `2.0` for m>0, paper's `gsit.py` driver code).
+Vertical (optical-depth) integration by splitting the homogeneous
+atmosphere into `nlr` element layers of equal thickness `dtau` (paper
+Section 2.3.3, 3.6.1).
+
+### Sign-convention divergence from T020
+
+T020's `absorbing_slab_intensity` (DECISIONS.md D009) defines `mu > 0` as
+upward propagation and anchors `tau = 0` at the boundary where the incident
+intensity is specified (not TOA). This benchmark's paper uses `mu < 0` for
+upward/ascending radiation and anchors `tau = 0` at TOA. **These are
+independent, non-interchangeable conventions.** T030 must adopt and
+explicitly document its own convention (most likely the paper's, for direct
+benchmark fidelity) rather than assume T020's carries over — this is
+recorded so a future implementer does not silently mix the two.
+
+### Extraction limitations
+
+This manuscript's mathematical content — Greek letters, subscripts, and
+inline symbols — is embedded via a math/symbol font that this task's
+stdlib-only extraction script (no `pdftotext`/poppler available, none
+authorised to install) could not decode; visible narrative English text
+extracted cleanly, but literal equation symbols (e.g. exact forms of Eqs.
+1, 2, 17, 25–30) did not. Every mathematical statement above is derived
+from the *surrounding explanatory prose*, which did extract cleanly and is
+unambiguous about each equation's role, sign, and physical meaning — not
+from directly reading the symbolic equation text. Where this task could not
+resolve a specific numeric/parameter value this way, it is marked `BENCHMARK
+PARAMETER UNRESOLVED` below rather than inferred.
+
+## 2. Case A — Rayleigh atmosphere (black surface)
+
+All values below are read directly from the manuscript's own `gsit.py`
+driver-code listing (paper Fig. 15a/15b, Section 3.6.3), not from the GitHub
+repository:
+
+| Parameter | Value | Source |
+|---|---|---|
+| Total optical depth `tau0` | `1.0` (`nlr=100 * dtau=0.01`) | paper Fig. 15a |
+| Single scattering albedo `omega_0` | `0.99999999` (≈ conservative scattering) | paper Fig. 15a — common to both cases |
+| Phase function representation | Legendre-moment expansion, `nk=3` moments | paper Fig. 15b |
+| Phase function moments `xk` | `[1.0, 0.0, 0.5]` (already scaled by `(2k+1)`, per paper Section 3.5; **not yet** scaled by `omega_0/2` — that scaling is applied by the solver, not stored in `xk` itself) | paper Fig. 15b |
+| Number of Fourier moments `nm` | `3` | paper Fig. 15b |
+| Solar zenith angle | `45.0` degrees (`mu_0 = cos(45 deg)`) | paper Fig. 15a — common to both cases |
+| View direction-cosine grid | `mu in {-0.2,-0.3,-0.4,-0.5,-0.6,-0.7,-0.8,-0.9}` (TOA, ascending) and the same magnitudes positive (BOA, descending) | paper Fig. 15a — common to both cases |
+| Relative azimuth grid | `{0, 45, 90, 135, 180}` degrees | paper Fig. 15a — common to both cases |
+| Boundary conditions | TOA: zero descending diffuse; BOA: zero ascending diffuse (surface is black, `srfa=0`, so no surface reflection term) | paper Section 3.5, Fig. 15b |
+| Surface treatment | Black (non-reflecting), `srfa = 0.0` | paper Fig. 15b |
+| Reference intensity normalization | TOA incident flux normalization per paper Eq. 25 (see Section 1 above); output is intensity, not flux — units not explicitly restated at the benchmark-case level beyond this normalization choice | paper Section 3.5 |
+| Angular quadrature | `ng1 = 8` Gauss nodes per hemisphere | paper Fig. 15a — common to both cases |
+| Vertical discretization | `nlr = 100` element layers, `dtau = 0.01` | paper Fig. 15a — common to both cases |
+| Gauss-Seidel iterations | `nit = 10` | paper Fig. 15a — common to both cases |
+| Reference-table column (0-indexed) | `icol = 3` — **matches** the archived reference file's 0-indexed "Rayleigh" column exactly (cross-validation, see Section 3) | paper Fig. 15b |
+
+## 3. Case B — aerosol + Lambertian surface
+
+| Parameter | Value | Source |
+|---|---|---|
+| Total optical depth `tau0` | `1.0` (same discretization as Case A) | paper Fig. 15a |
+| Single scattering albedo `omega_0` | `0.99999999` (same as Case A) | paper Fig. 15a |
+| Phase function representation | Legendre-moment expansion, `nk=36` moments, "volcanic Model 3" from reference [99] of the paper (F. Kuik, J.F. de Haan, J.W. Hovenier, *J. Quant. Spectrosc. Radiat. Transf.* 47 (1992) 477–489 — **UNVERIFIED**, cited only as it appears in Korkin2022CPC's own bibliography; not independently checked by this task) | paper Fig. 15b |
+| Phase function moments `xk` | 36 values, `[1.000000, 2.084911, 2.459134, 2.234752, 1.873098, 1.492956, 1.164725, 0.881976, 0.689172, 0.506016, 0.402247, 0.289742, 0.232980, 0.165427, 0.133290, 0.093127, 0.074444, 0.050682, 0.039800, 0.025983, 0.019929, 0.012274, 0.009257, 0.005312, 0.004015, 0.002120, 0.001638, 0.000764, 0.000602, 0.000211, 0.000178, 0.000033, 0.000037, 0.000004, 0.000005, 0.000000]` (already scaled by `(2k+1)`, same convention as Case A) | paper Fig. 15b |
+| Average scattering cosine (asymmetry parameter g) | `xk[1]/(2*1+1) = 2.084911/3 ≈ 0.695` — the paper states this value explicitly | paper Section 3.6.3 |
+| Number of Fourier moments `nm` | `10` | paper Fig. 15b |
+| Solar zenith angle, view grid, azimuth grid, `ng1`, `nlr`, `dtau`, `nit` | same as Case A (see table above) | paper Fig. 15a |
+| Boundary conditions | TOA: zero descending diffuse; BOA: reflecting Lambertian surface, both direct-beam and azimuthally-averaged diffuse-upward reflection terms present (Eq. 17/28–30) | paper Section 3.5 |
+| Surface treatment | Lambertian, albedo `srfa = 0.3` | paper Fig. 15b |
+| Reference intensity normalization | Same TOA-flux convention as Case A | paper Section 3.5 |
+| Reference-table column (0-indexed) | `icol = 4` — **matches** the archived reference file's 0-indexed "Aerosol+Surface" column exactly | paper Fig. 15b |
+
+## 4. Reference table
+
+Archived: `data/benchmark/korkin_gsit/test_gsit_Rayleigh_Aerosol_srf.txt`
+(SHA-256 `e3fe4f75178369fe0e9634047411de6750f7138cd9e38590178d5d0aff6ff47d`,
+re-verified unchanged as part of this task — see `PROVENANCE.md` in that
+directory).
+
+* **Dimensions:** 81 lines total — 1 header row + 80 data rows (5 relative
+  azimuths × 8 view-cosine magnitudes × 2 hemispheres [TOA/BOA]),
+  re-counted directly from the archived file for this task. Consistent with
+  the paper's Appendix Tables 4a (TOA) + 4b (BOA), each 40 rows (5 azimuths
+  × 8 view cosines) for the single SZA=45° case.
+* **Layout:** `SZA  AZA  mu  Rayleigh  Aerosol+Surface` (columns 0–4,
+  0-indexed).
+* **Geometry mapping:** rows with `mu < 0` (magnitudes 0.2–0.9) are TOA
+  output (paper's Table 4a, "ascending" per the mu<0 convention above); rows
+  with `mu > 0` are BOA output (paper's Table 4b, "descending"). This
+  mapping is stated directly in the paper's Appendix text ("Table 4a. TOA
+  results... Table 4b. Same as Table 4a, except for BOA radiation (positive
+  view cosines)"), not inferred from the file alone.
+* **Column ↔ case mapping:** column 3 ("Rayleigh") ↔ Case A (`icol=3` in
+  `gsit.py`); column 4 ("Aerosol+Surface") ↔ Case B (`icol=4`). The exact
+  match between the paper's stated `icol` values and this file's 0-indexed
+  column positions is itself cross-validation that the archived file is the
+  correct, paper-consistent benchmark reference table (not just a
+  repository artifact of unknown correspondence to the publication).
+* **Normalization:** intensity, per the TOA-flux convention of paper Eq. 25
+  (see Section 1); no separate normalization constant is given in the file
+  itself.
+* **Note:** the paper's Appendix also references separate supplementary
+  files `Table4a_TOA.xls` / `Table4b_BOA.xls`, presumably hosted as
+  ScienceDirect/CPC supplementary material. This task attempted (web search,
+  direct ScienceDirect fetch — blocked, HTTP 403) but did **not** locate or
+  independently cross-check these against the archived
+  `test_gsit_R&A_srf.txt`; flagged as a possible future independent
+  cross-check, not required for T030 to proceed (the archived file's
+  provenance and paper-consistency are already well-established above).
+
+## 5. Error metrics (paper Table 3, "Accuracy (relative absolute error vs.
+benchmark IPOL)")
+
+```
+relative_error_percent(sim, ref) = abs(sim - ref) / abs(ref) * 100
+```
+
+computed **per output row** (one value per SZA/AZA/mu combination), then
+aggregated **separately for TOA (mu<0) and BOA (mu>0) rows, and separately
+for max and mean**, for each case (Rayleigh, Aerosol) independently. The
+external reference the paper itself compares against is the discrete-
+ordinates code **IPOL** (S. Korkin, A. Lyapustin, *J. Quant. Spectrosc.
+Radiat. Transf.* 227 (2019) 106110 — **UNVERIFIED**, cited only as it
+appears in Korkin2022CPC's own bibliography as reference [41]; not
+independently checked by this task) — **not** the archived
+`test_gsit_R&A_srf.txt` values themselves, which are GSIT's own output that
+*matches* IPOL to within the tolerances below. T030 will therefore compare
+its own output against the archived GSIT-vs-IPOL-validated table, not
+against IPOL directly (IPOL's own code/output is not available to this
+project).
+
+**Zero/near-zero reference value treatment:** `BENCHMARK PARAMETER
+UNRESOLVED` — neither the paper text extracted nor the repository README
+states how a zero or near-zero reference value is handled in the relative-
+error formula above (division by a tiny/zero reference would be singular).
+Inspection of the archived reference table shows no exact-zero values in
+either the Rayleigh or Aerosol+Surface columns, so this may not arise in
+practice for these two cases, but T030 must decide and document its own
+floor/handling (e.g. following the same machine-precision-derived pattern
+as `venus_rt.validation.convergence.relative_difference`'s `floor`
+parameter, T010/D008) rather than assume the author's unstated intent.
+
+## 6. Pre-registered tolerances
+
+**AUTHOR-REPORTED BENCHMARK TOLERANCE** (from the `korkins/gsit` repository
+README, THIRD_PARTY_NOTICES.md, D010 — corroborated but not independently
+re-confirmed cell-by-cell against the paper's own Table 3, whose exact
+numeric layout did not extract cleanly from the PDF text stream; both
+report the same metric — "relative absolute error vs. benchmark IPOL" — and
+the legible fragments of the paper's Table 3, `0.02` for Rayleigh and
+`0.09`/`0.06`/`0.12`/`0.06` for Aerosol, are consistent in order of
+magnitude with the README's values below):
+
+| Case | TOA max % | TOA mean % | BOA max % | BOA mean % |
+|---|---|---|---|---|
+| Rayleigh | 0.02 | 0.02 | 0.02 | 0.02 |
+| Aerosol + Lambertian surface | 0.10 | 0.07 | 0.12 | 0.06 |
+
+**OUR NUMERICAL SELF-CONSISTENCY TOLERANCE:** not defined by this task —
+`BENCHMARK PARAMETER UNRESOLVED` / explicitly deferred. This is a property
+of *our own* eventual T030 implementation (e.g. determinism, internal
+convergence as element-layer count or Gauss-node count increases, using the
+T010 utilities in `venus_rt.validation.convergence`), which cannot be
+meaningfully pre-registered before that implementation exists. T030 must
+define and justify this separately from (and never in place of) the
+author-reported table above, per this task's instruction 5.
+
+## 7. Publication vs. repository state (task instruction 3)
+
+**PARTIALLY RESOLVED** — see DECISIONS.md D011 for the full record. In
+summary: the paper's own Program Summary block states "License: MIT" and
+does not mention the phase-function-moment-truncation change at all (the
+manuscript describes using all phase-function moments implicitly, matching
+the repository's own description of the *original* behaviour before its
+documented change). The live GitHub repository's current HEAD documents
+(in its own README) that it has since truncated phase-function moments to
+`min(ng1*2, len(xk))` for efficiency, calling the change "numerically
+harmless." Both the Case A (`len(xk)=3`) and Case B (`len(xk)=36`,
+`ng1*2=16`) benchmark parameters above are read from the manuscript's
+`gsit.py` listing (i.e. the as-published parameterisation), not from the
+live repository's current code. Whether the archived reference-output table
+(`test_gsit_R&A_srf.txt`) reflects the as-published implementation, the
+current (truncated-moments) implementation, or is provably unaffected
+either way, could **not** be conclusively determined without executing
+either version of the code — which this task was explicitly instructed not
+to do. T030 therefore targets the **scientifically primary specification**
+(the published paper's parameters, as recorded above), not a silently
+chosen repository state — consistent with this task's instruction 3.
