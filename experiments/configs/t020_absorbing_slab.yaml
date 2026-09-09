@@ -1,0 +1,18 @@
+{
+  "description": "T020 absorbing-slab analytic validation case matrix (VALIDATION_MATRIX.md V1, DECISIONS.md D009). Frozen input for experiments/scripts/run_t020_absorbing_slab_validation.py -- do not silently edit (CLAUDE.md Section 30); if a case is found wrong, add a corrected version and document the change in DECISIONS.md.",
+  "rtol": 1e-12,
+  "rtol_rationale": "Pre-registered before the comparison was run; IEEE-754 double-precision floating-point error analysis (exp/division/multiplication accumulate to ~1e-15-level relative error), giving ~3 orders of magnitude headroom -- see DECISIONS.md D009.",
+  "reference_method": "python_stdlib_math.exp (independent of the numpy-based implementation under test)",
+  "case_matrix": [
+    {"i0": 1.0, "tau": 0.0,     "mu": 1.0,  "note": "tau = 0, normal incidence (zero-optical-depth limit)"},
+    {"i0": 1.0, "tau": 0.0,     "mu": 0.3,  "note": "tau = 0, oblique"},
+    {"i0": 2.5, "tau": 1e-6,    "mu": 1.0,  "note": "optically thin"},
+    {"i0": 2.5, "tau": 1e-3,    "mu": 0.5,  "note": "optically thin, oblique"},
+    {"i0": 1.0, "tau": 1.0,     "mu": 1.0,  "note": "tau ~ 1, normal incidence"},
+    {"i0": 3.0, "tau": 1.0,     "mu": 0.5,  "note": "tau ~ 1, oblique"},
+    {"i0": 1.0, "tau": 0.97,    "mu": 0.83, "note": "tau ~ 1, arbitrary mu"},
+    {"i0": 1.0, "tau": 20.0,    "mu": 1.0,  "note": "optically thick"},
+    {"i0": 5.0, "tau": 50.0,    "mu": 0.2,  "note": "optically thick, oblique (large effective tau)"},
+    {"i0": 1.0, "tau": 1000.0,  "mu": 1.0,  "note": "far past double-precision underflow"}
+  ]
+}

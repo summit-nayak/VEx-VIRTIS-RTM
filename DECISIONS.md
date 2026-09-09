@@ -367,3 +367,42 @@ Reversible?: Yes — ordinary version-controlled source/test additions; no prior
 Human approval required?: Yes — performed under explicit operator instruction (T010, this session), which itself required stopping before any RT physics implementation.
 
 References: None (all content is either elementary mathematics/numerical-analysis identities not requiring citation, e.g. `exp(-tau)`, Richardson extrapolation, or IEEE-754 floating-point behaviour verified directly against this installation's own `numpy`/Python floating-point arithmetic).
+
+---
+
+## D009 — T020 absorbing-slab optical-depth sign convention and validation methodology
+
+Date: 2026-09-09
+
+Status: ACCEPTED
+
+Question: T020 requires the exact formal solution `I(tau, mu) = I0 * exp(-tau/mu)` for upward radiation through a purely absorbing, non-scattering, non-emitting slab. What optical-depth coordinate and sign convention produces this formula (rather than one differing by a sign, per the more general atmospheric radiative-transfer equation), and how should the comparison against "the analytic solution" be made meaningfully independent, given the implementation *is* the closed-form expression?
+
+Evidence:
+
+* The general plane-parallel formal RTE is `mu * dI(tau,mu)/dtau = I(tau,mu) - S(tau,mu)`, conventionally with tau anchored at the top of atmosphere (tau=0 at TOA, increasing downward) and used, with differing effective signs, for both upward (mu>0) and downward (mu<0) beams simultaneously — this is the convention a later multilayer/multi-direction solver (T040+) will need, since it must represent both directions in one coordinate.
+* T020's stated scope is a single boundary, single upward direction, with I0 specified at the boundary the ray enters (the *lower* boundary) — a narrower problem than the general multilayer case. Anchoring tau at that same lower boundary instead (tau=0 where I0 is specified, increasing in the direction of propagation) and deriving the ODE for that coordinate gives `mu * dI/dtau = -I` for mu>0, S=0, whose solution subject to I(0,mu)=I0 is exactly `I(tau,mu) = I0*exp(-tau/mu)` — matching the target formula without needing an extra sign flip or case split for direction.
+* This derivation was worked out and documented (in `src/venus_rt/rt/absorbing_slab.py`'s module docstring and this entry) *before* writing the implementation, per this task's instruction 2, not reverse-engineered from a working implementation or copied from a reference code.
+* Because the implementation *is* the closed-form expression (no numerical discretisation), a naive "compare implementation to analytic formula" test would be circular if both sides used the same code path. Independence was instead achieved by writing the reference value in the test/validation script using Python's *standard-library* `math.exp` directly, deliberately not importing or reusing `beer_lambert_transmittance`/`absorbing_slab_intensity` or any numpy-based code — a genuinely separate code path evaluating the same mathematical expression, per CLAUDE.md §18's evidence hierarchy ("analytic solution" is the strongest tier).
+* Because both code paths evaluate the same closed form, the meaningful tolerance is a floating-point-agreement tolerance, not a physically-motivated one. Pre-registered (in VALIDATION_MATRIX.md V1, before running the comparison, per `tests/analytic/README.md`'s rule against post-hoc tolerances) as `rtol=1e-12`, derived from IEEE-754 double-precision error accumulation across a handful of elementary operations (~1e-15 expected), giving ~3 orders of magnitude headroom. The actual observed maximum relative error across the 10-case matrix was exactly `0.0` (numpy's and the platform libm's `exp` agreed bit-for-bit for every tested value) — well within the pre-registered bound, not a coincidence requiring the tolerance to be revisited.
+
+Decision:
+
+* Optical depth `tau` in `absorbing_slab_intensity` (and this module generally, for now) is anchored at the boundary where the specified incident intensity enters, increasing in the direction of propagation — **not** the general TOA-anchored convention. This is explicitly flagged in the module docstring as scoped to this single-beam problem; a future multilayer/multi-direction solver (T040+) must explicitly (re)establish whichever tau convention it needs, rather than assuming this one carries over unchanged.
+* `absorbing_slab_intensity` reuses the already-validated (T010, V0.1) `beer_lambert_transmittance(tau/mu)` kernel internally, rather than duplicating `exp(-x)` logic — implementation-level reuse of a validated utility, which does not compromise the independence of the *test*, since the test's reference value is computed via a wholly separate code path (stdlib `math.exp`), not by calling back into the implementation or its dependencies.
+* Invalid inputs (`mu<=0`, negative `tau`, non-finite values in any argument) are rejected with `ValueError`, never silently clipped or clamped — matching this task's explicit instruction and CLAUDE.md's general prohibition on manipulating inputs to force agreement.
+* Promoted VALIDATION_MATRIX.md V1 (Analytic scalar RT) from `NOT_STARTED` to `PASS` — genuine evidence: a real (if minimal) RT calculation validated against an independent analytic reference across a pre-registered case matrix, all passing, backed by a reproducible run artifact (`results/runs/T020_absorbing_slab_analytic_20260909T143153Z/`). Also promoted V0.1 (zero-optical-depth limit) and V0.2 (non-negative radiance) from `IMPLEMENTED` to `PASS`, since both are now verified against this actual RT calculation's output (not merely the standalone T010 utilities in isolation) — `test_zero_optical_depth_limit_gives_exact_incident_intensity` and `test_output_is_non_negative_for_physical_inputs` in `tests/analytic/test_absorbing_slab.py`. V0.3/V0.4 (layer/angular convergence) are deliberately left unchanged at `PARTIAL`: `absorbing_slab_intensity` evaluates the exact closed form with no numerical discretisation, so there is nothing to converge — inventing a fake convergence study here was explicitly prohibited by this task's instruction 6.
+
+Scientific consequence: The first genuinely validated (against an independent analytic reference) RT calculation now exists in this project, for the narrowest possible physical case (pure absorption, single beam, no emission/scattering/surface). No claim is made beyond that scope.
+
+Numerical consequence: None beyond what is recorded in the run artifact (all cases exact to floating-point precision).
+
+Alternatives rejected: Anchoring tau at the top of atmosphere with an explicit sign split by direction (the general convention) — rejected for T020 specifically as unnecessary complexity for a single-direction, single-boundary problem, and because it would not directly produce the target formula without an extra intermediate step; deferred to whichever future task actually needs multiple directions/layers simultaneously.
+
+Required validation: `tests/analytic/test_absorbing_slab.py` (26 tests: independent-reference matrix comparison, array/broadcasting, physical limits, T010-utility reuse, invalid-input rejection) — all passing. `experiments/scripts/run_t020_absorbing_slab_validation.py` run, producing `results/runs/T020_absorbing_slab_analytic_20260909T143153Z/` (manifest.json, config.yaml, metrics.json, stdout.log) — all 10 cases PASS, max relative error 0.0, rtol=1e-12.
+
+Reversible?: Yes — this is an additive module; the tau convention is explicitly scoped and documented, not silently assumed elsewhere.
+
+Human approval required?: Yes — performed under explicit operator instruction (T020, this session), which itself required deriving and documenting the convention before implementation.
+
+References: None (the formal plane-parallel RTE and Beer-Lambert law are elementary, universally-established radiative-transfer relations, not requiring a specific citation; no external source was consulted for this derivation).

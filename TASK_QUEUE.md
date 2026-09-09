@@ -155,7 +155,7 @@ Generic, solver-agnostic invariant/convergence utilities implemented and tested 
 
 ### T020 — Reproduce first analytic scalar RT case
 
-Status: BACKLOG
+Status: DONE
 
 Priority: P0
 
@@ -176,6 +176,10 @@ Implement and reproduce a simple independently calculable radiative-transfer lim
 Independent validation:
 
 Analytic solution.
+
+Definition of done (DECISIONS.md D009, VALIDATION_MATRIX.md V1/V0.1/V0.2):
+
+Exact formal solution for a purely absorbing, non-scattering, non-emitting plane-parallel slab (`src/venus_rt/rt/absorbing_slab.py`) implemented from a governing-equation derivation documented before coding, validated against an independently hand-derived analytic reference (stdlib `math.exp`, a separate code path from the numpy-based implementation) across a pre-registered 10-case matrix (tau=0/thin/~1/thick, multiple positive mu, scalar and array inputs) — all passing, max relative error 0.0 against a pre-registered rtol=1e-12. Invalid inputs (mu<=0, negative tau, non-finite values) explicitly rejected, never silently clipped. No scattering, thermal emission, surface source, Korkin GSIT, multilayer coupling, Venus profiles, spectroscopy, clouds or retrieval implemented. Reproducible run artifact saved (`results/runs/T020_absorbing_slab_analytic_20260909T143153Z/`). Full test suite passing.
 
 ---
 
