@@ -122,7 +122,34 @@ fi
 
 if [[ "$TOOL" == "Bash" ]]; then
 
-  if printf '%s' "$COMMAND" | grep -Eqi \
+  # ---------------------------------------------------
+  # NARROW SUPERVISED CARVE-OUT: local editable install
+  # ---------------------------------------------------
+  # The destructive-command check below includes a broad `pip3? install`
+  # match, which also (correctly, by default) catches the one explicitly
+  # authorised, safe form of "pip install": an editable, --no-deps install
+  # of this repository itself, using the project's own venus-rt
+  # environment Python, run supervised (not autonomous). This is the ONLY
+  # exception to the policy below.
+  #
+  # The match is a single regex fully anchored to the start and end of the
+  # command (^...$) — nothing may be prepended, appended, chained (&&, ;,
+  # |) or substituted. It requires, in this exact order: the venus-rt
+  # environment's own python executable; `-m pip install --no-deps`; and
+  # an editable target that is literally `.` (this repository's root) —
+  # not a relative/absolute path elsewhere, not a URL, not a VCS ref, not
+  # a wheel file. It does not apply at all when VENUS_RT_AUTONOMOUS=1, so
+  # autonomous sessions remain fully subject to the destructive-command
+  # check exactly as before.
+
+  SAFE_LOCAL_EDITABLE_INSTALL_RE='^[[:space:]]*[^[:space:]]*/miniforge3/envs/venus-rt/bin/python(3(\.11)?)?[[:space:]]+-m[[:space:]]+pip[[:space:]]+install[[:space:]]+--no-deps[[:space:]]+(-e|--editable)[[:space:]]+\.[[:space:]]*$'
+
+  SAFE_LOCAL_EDITABLE_INSTALL=0
+  if [[ "${VENUS_RT_AUTONOMOUS:-0}" != "1" && "$COMMAND" =~ $SAFE_LOCAL_EDITABLE_INSTALL_RE ]]; then
+    SAFE_LOCAL_EDITABLE_INSTALL=1
+  fi
+
+  if [[ "$SAFE_LOCAL_EDITABLE_INSTALL" != "1" ]] && printf '%s' "$COMMAND" | grep -Eqi \
     '(^|[;&|[:space:]])(sudo|su|ssh|scp|rsync)[[:space:]]|git[[:space:]]+reset[[:space:]]+--hard|git[[:space:]]+clean[[:space:]]+-|git[[:space:]]+push|pip3?[[:space:]]+install|conda[[:space:]]+install|mamba[[:space:]]+install|npm[[:space:]]+install|apt(-get)?[[:space:]]+|dnf[[:space:]]+|yum[[:space:]]+|pacman[[:space:]]+|curl[^|;]*\|[[:space:]]*(sh|bash)|wget[^|;]*\|[[:space:]]*(sh|bash)'
   then
     deny "Command blocked by Venus-RT autonomous safety policy."

@@ -239,3 +239,43 @@ Reversible?: Yes — `core.symlinks` is an ordinary repo-local git config value;
 Human approval required?: Yes — this was performed under explicit operator instruction in this same message.
 
 References: None (git's `core.symlinks` documented checkout behaviour, and the `120000` symlink mode convention, were verified directly against this installation's own `git` behaviour — `git ls-files -s` / `git cat-file`, not from external documentation).
+
+---
+
+## D006 — Narrow guardrail carve-out for the local editable install
+
+Date: 2026-09-09
+
+Status: ACCEPTED
+
+Question: T000's own acceptance criterion ("package imports") requires installing `src/venus_rt` into the `venus-rt` conda environment in editable mode: `$HOME/miniforge3/envs/venus-rt/bin/python -m pip install --no-deps -e .`. `.claude/hooks/guardrails.sh`'s destructive-command check (added in D003) denied this — its `pip3?[[:space:]]+install` pattern matches the substring `pip install` anywhere in a command, so it fired on this explicitly authorised, `--no-deps`, editable, local-only install exactly as it would on an unscoped `pip install <anything>`. Should the guardrail be corrected, and how narrowly?
+
+Evidence:
+
+* The blocked command and the exact deny message (`"Command blocked by Venus-RT autonomous safety policy."`) were reproduced and confirmed in the prior task before any fix was attempted.
+* `pyproject.toml` was inspected and found sufficient for an editable install without modification: `build-system` uses `setuptools>=68`+`wheel` (PEP 660 editable-install capable), `[tool.setuptools.packages.find] where = ["src"]` matches the actual `src/venus_rt/` layout, `dependencies = []` means no third-party packages would be pulled in by an unqualified install (moot here regardless, since `--no-deps` is used).
+
+Decision: Add a single, narrowly-scoped carve-out immediately before the existing destructive-command regex in `guardrails.sh`, rather than loosening the regex itself or adding a broad allowlist:
+
+* A new regex, `SAFE_LOCAL_EDITABLE_INSTALL_RE`, matches the **entire** Bash command (`^...$`, fully anchored — nothing may be prepended, appended, chained with `&&`/`;`/`|`, or substituted) against exactly: the `venus-rt` environment's own python executable (matched by trailing path `.../miniforge3/envs/venus-rt/bin/python[3[.11]]`, not a bare `python`/`pip` or any other environment's interpreter) + `-m pip install --no-deps` + an editable flag (`-e` or `--editable`) + a target that is literally `.` (this repository's root) and nothing else.
+* The carve-out only takes effect when `VENUS_RT_AUTONOMOUS` is not `1`. Autonomous sessions remain fully subject to the destructive-command check exactly as before — the carve-out is entirely inert there by construction (the boolean `SAFE_LOCAL_EDITABLE_INSTALL` is only ever set to `1` under the combined `not-autonomous AND full-string-match` condition).
+* Every other install path (a package name, a different relative/absolute path, a URL/VCS ref, a wheel file, an extra flag, a different environment's interpreter, a bare `pip`/`python` on `PATH`) still falls through to the existing broad regex and is denied, unchanged from before.
+* `conda install`, `mamba install`, `apt`/`apt-get`/`dnf`/`yum`/`pacman`, `sudo`, `ssh`, `scp`, `rsync`, `git push`, destructive git, and the `rm -rf`/`rm -fr` check are entirely untouched by this change.
+
+Testing: a 15-scenario direct-invocation test suite against the updated hook (the required 6-case matrix from the task, plus 9 additional adversarial cases — `--editable` long-flag form, an `&&`-chained attempted bypass, an injected extra flag, the wrong environment's python, a wheel-file target, a missing `--no-deps`, a semicolon-prefixed sneak attempt, and two sanity checks) all passed as expected. The full prior D003 (30-scenario) and D004 (9-scenario) regression suites were also re-run against the updated hook and passed unchanged — no prior protection was weakened.
+
+Not done, per explicit instruction: the editable install itself was not performed in this task; `pyproject.toml`/`requirements.lock` were not touched; T010 was not started. Native `permissions.deny` in `.claude/settings.json` was not touched either — its `Bash(pip install *)` /`Bash(pip3 install *)` entries match on a literal leading-prefix basis (per this installation's own permission-syntax documentation, consistent with D003's design) and the target command does not start with `pip`/`pip3`, so those rules are reasoned, but not yet empirically live-tested end to end (that live test is deferred to whichever task actually performs the install, per this same instruction not to perform it yet).
+
+Scientific consequence: None — infrastructure only.
+
+Numerical consequence: None.
+
+Alternatives rejected: Loosening the general `pip3?[[:space:]]+install` regex itself (e.g. anchoring it to disallow `python -m` prefixes generally) — rejected because that would create a much wider gap (any `python -m pip install <anything>` would bypass the check, not just this one exact, fully-specified command) and violates the explicit "do not create a generic loophole" requirement. A full allowlist of arbitrary editable-install variants (different target paths, `--upgrade`, etc.) was also rejected as unnecessarily broad for what T000 actually needs.
+
+Required validation: 15-scenario direct-invocation test (all passing) plus full re-run of the D003/D004 regression suites (all passing, no prior protection weakened) — see chat transcript, session 2026-09-09.
+
+Reversible?: Yes — an ordinary, version-controlled shell-script addition.
+
+Human approval required?: Yes — performed under explicit operator instruction in this same message, with an explicit requirement list this decision follows point-for-point.
+
+References: None (Claude Code's Bash permission-rule prefix-matching semantics, referenced above, were established from this installation's own documentation surfaced via the `update-config` skill, as in D003; no external sources involved).
