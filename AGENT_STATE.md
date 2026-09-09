@@ -22,7 +22,9 @@ Highest validation level passed: none (VALIDATION_MATRIX.md all NOT_STARTED)
 
 Task ID: none (infrastructure preflight, not a TASK_QUEUE item)
 
-Milestone: WSL2 SUPERVISED INFRASTRUCTURE MIGRATION preflight completed (2026-09-09) in `/home/summit_nayak/venus-rt`. Confirmed: git history/HEAD preserved and identical to the Windows checkout (`5f47a4f`), Windows checkout at `/mnt/d/CLAUDE_CODE/venus-rt` unmodified; Claude Code 2.1.266 native/linux-x64 authenticated and `claude -p` works non-interactively; all required infra tools present (jq, flock, sha256sum, python3 3.12.3; `find` is `bfs`, verified compatible with `morning_report.sh`'s `-printf`/`-mtime` usage; pytest intentionally not yet installed, deferred to T000). Added native `permissions.deny` + `disableBypassPermissionsMode` to `.claude/settings.json` and hardened `.claude/hooks/guardrails.sh` (order-independent `rm -rf`/`rm -fr` detection, Bash-level `data/raw` mutation check, `mamba install` coverage, fail-safe malformed-JSON handling) after a 30-scenario test suite surfaced and fixed two real gaps in the inherited hook. Live end-to-end tests in this session (real `Write` to `data/raw/`, `sudo`, `pip install`, `git push`, `git reset --hard`, `git clean -fd`) all refused as expected; repo state unaffected. Full report: DECISIONS.md D003. `--max-turns` confirmed unsupported in this installed CLI (absent from `claude --help`); `automation/autonomous_run.sh` still passes it — needs correction (see Blockers, B005) before autonomy is enabled.
+Milestone: Extended raw-data immutability protection to the planned external D: drive store, `/mnt/d/venus-rt/raw-data/` (2026-09-09), ahead of any symlink into it being created (DECISIONS.md D004). Added native `permissions.deny` entries (`Edit`/`Write` `//mnt/d/venus-rt/raw-data/**`) and extended `guardrails.sh`'s Edit/Write path check and Bash-level mutation check to cover that path alongside the existing `data/raw/**` (both remain unconditional, not just autonomous-gated, matching existing behaviour). 9-scenario direct-invocation test suite passed; live end-to-end tests in this session (real `Write` and Bash-redirect attempts into `/mnt/d/venus-rt/raw-data/`) were both refused, directory left empty, and a repeat live `Write` into `data/raw/` confirmed no regression. No symlink created, no files moved, no scientific code touched, per instruction.
+
+Prior milestone: WSL2 SUPERVISED INFRASTRUCTURE MIGRATION preflight completed (2026-09-09) in `/home/summit_nayak/venus-rt`. Confirmed: git history/HEAD preserved and identical to the Windows checkout (`5f47a4f`), Windows checkout at `/mnt/d/CLAUDE_CODE/venus-rt` unmodified; Claude Code 2.1.266 native/linux-x64 authenticated and `claude -p` works non-interactively; all required infra tools present (jq, flock, sha256sum, python3 3.12.3; `find` is `bfs`, verified compatible with `morning_report.sh`'s `-printf`/`-mtime` usage; pytest intentionally not yet installed, deferred to T000). Added native `permissions.deny` + `disableBypassPermissionsMode` to `.claude/settings.json` and hardened `.claude/hooks/guardrails.sh` (order-independent `rm -rf`/`rm -fr` detection, Bash-level `data/raw` mutation check, `mamba install` coverage, fail-safe malformed-JSON handling) after a 30-scenario test suite surfaced and fixed two real gaps in the inherited hook. Full report: DECISIONS.md D003. `--max-turns` confirmed unsupported in this installed CLI (absent from `claude --help`); `automation/autonomous_run.sh` still passes it — needs correction (see Blockers, B005) before autonomy is enabled. A T000 environment proposal (Miniforge3 + mamba, Python 3.11, numpy/scipy/pytest minimum, PyARTS deferred to V5) was presented to the operator and is awaiting approval — nothing installed, no files changed for it yet.
 
 Validation: not applicable (infrastructure, not scientific)
 
@@ -32,15 +34,15 @@ Associated run ID: none
 
 ## Current task
 
-Task ID: none — T000 has explicitly NOT started; this was a supervised infrastructure preflight only.
+Task ID: none — T000 has explicitly NOT started; all work so far has been supervised infrastructure preflight/hardening.
 
-Objective (immediate): Human operator reviews the WSL MIGRATION / INFRASTRUCTURE REPORT (this session, 2026-09-09), decides on the `--max-turns` correction for `automation/autonomous_run.sh` (B005), then authorizes starting T000.
+Objective (immediate): Human operator (a) reviews/approves the pending T000 environment proposal (Miniforge3/mamba, Python 3.11, numpy/scipy/pytest), (b) decides the `--max-turns` correction for `automation/autonomous_run.sh` (B005), (c) confirms `/mnt/d/venus-rt/raw-data/` as the final external raw-data path before any symlink/data-copy step.
 
-Status: awaiting operator review; not blocked on environment/safety-architecture issues.
+Status: awaiting operator review/approval; not blocked on environment/safety-architecture issues.
 
-Expected validation: none pending — WSL migration report delivered (hook discovery/execution PASS, pause-switch PASS, raw-data protection PASS, protected-file protection PASS, destructive-git protection PASS, dependency-install protection PASS, `claude -p` non-interactive PASS).
+Expected validation: none pending — WSL migration report delivered (hook discovery/execution PASS, pause-switch PASS, raw-data protection PASS, protected-file protection PASS, destructive-git protection PASS, dependency-install protection PASS, `claude -p` non-interactive PASS); D: drive raw-data extension verified live (native-layer and hook-layer denial, no artifacts left, `data/raw/**` regression-checked).
 
-Files/modules involved: `.claude/settings.json`, `.claude/hooks/guardrails.sh`, `DECISIONS.md` (D003). No `src/`, `tests/`, or scientific files touched.
+Files/modules involved: `.claude/settings.json`, `.claude/hooks/guardrails.sh`, `DECISIONS.md` (D003, D004). No `src/`, `tests/`, or scientific files touched; no symlinks created; no files moved.
 
 ## Blockers
 

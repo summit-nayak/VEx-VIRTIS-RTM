@@ -3,6 +3,8 @@
     "deny": [
       "Edit(data/raw/**)",
       "Write(data/raw/**)",
+      "Edit(//mnt/d/venus-rt/raw-data/**)",
+      "Write(//mnt/d/venus-rt/raw-data/**)",
 
       "Bash(git push)",
       "Bash(git push *)",

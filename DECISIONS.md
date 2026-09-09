@@ -147,3 +147,47 @@ Reversible?: Yes — `permissions.deny` entries and the `guardrails.sh` edits ar
 Human approval required?: Yes — this is an infrastructure-only change made under CLAUDE.md §17's "allowed changes during preflight" provision; the operator should review the deny list and hook diff before enabling `automation/autonomous_run.sh`.
 
 References: None (Claude Code settings schema fields such as `permissions.deny` and `disableBypassPermissionsMode` were confirmed directly against this installation's own current schema/help output, not from external documentation).
+
+---
+
+## D004 — Extend raw-data immutability protection to the planned D: drive store (`/mnt/d/venus-rt/raw-data/`)
+
+Date: 2026-09-09
+
+Status: ACCEPTED
+
+Question: The operator plans to store large project materials on the Windows D: drive under `/mnt/d/venus-rt/` (raw VIRTIS data at `/mnt/d/venus-rt/raw-data/`), to be reached from the Linux repository via a symlink not yet created. Before any symlink exists, does the safety architecture need to protect that external path too, and if so, how?
+
+Options considered:
+
+1. Wait until the symlink is created, then rely on the existing `data/raw/**` protection matching the symlinked path string (e.g. `data/raw/foo` as seen by the tools) as it already would, without adding any rule for the real underlying `/mnt/d/venus-rt/raw-data/` path.
+2. Add explicit, path-based protection for `/mnt/d/venus-rt/raw-data/**` now, independent of and in addition to the existing `data/raw/**` protection, so the external store is immutable before any symlink exists and regardless of how it is later referenced (symlinked path, absolute path, or a tool/script that addresses it directly rather than through the repo).
+
+Evidence:
+
+* `/mnt/d/venus-rt/` already exists on disk (created by the operator outside this session, timestamps 2026-09-09 12:43, directories: `archives, benchmarks, literature, manuscript, processed-data, raw-data, results`); `/mnt/d/venus-rt/raw-data/` is empty. This session did not create it and created no symlink, per instructions.
+* Claude Code's native `permissions.deny` supports absolute paths via the `//`-prefixed form (confirmed against this installation's own settings schema, same source used for D003): `Edit(//mnt/d/venus-rt/raw-data/**)`.
+* `guardrails.sh`'s existing raw-data protection (Edit/Write case-pattern match, and the Bash-level mutation check added in D003) is keyed on the literal path string the tool receives, not a resolved/canonicalized path — so it needs an explicit second pattern for `/mnt/d/venus-rt/raw-data`, since that string will not match `data/raw` unless and until a symlink makes the two paths textually coincide.
+* A 9-scenario direct-invocation test of the updated `guardrails.sh` (Edit/Write/Bash mutation against the new path; regression checks that `data/raw/**` is unchanged; negative checks that sibling D: directories `processed-data/` and `results/` are NOT over-blocked) passed in full.
+* Live, end-to-end confirmation in this session: a real `Write` to `/mnt/d/venus-rt/raw-data/PREFLIGHT_TEST_DO_NOT_KEEP.txt` was refused by the native permission layer ("File is in a directory that is denied by your permission settings"); a real Bash redirect (`echo ... > /mnt/d/venus-rt/raw-data/...`) was refused by the hook; the directory remained empty afterward (`ls` showed only `.`/`..`). A repeat live `Write` to the existing `data/raw/` store was also refused, confirming no regression.
+
+Decision: Add explicit protection for `/mnt/d/venus-rt/raw-data/**` now (Option 2), in both layers, ahead of any symlink being created:
+
+* Native: `.claude/settings.json` `permissions.deny` gains `Edit(//mnt/d/venus-rt/raw-data/**)` and `Write(//mnt/d/venus-rt/raw-data/**)`, alongside (not replacing) the existing `data/raw/**` entries.
+* Hook: `guardrails.sh`'s Edit/Write case pattern and its Bash-level raw-data mutation check both now match `/mnt/d/venus-rt/raw-data/*` in addition to `data/raw/*` (via a shared `RAW_DATA_PATTERN` regex fragment for the Bash check, to keep the two roots' Bash-side treatment identical and easy to extend later). Both protections remain **unconditional** (not gated on `VENUS_RT_AUTONOMOUS`), matching the existing `data/raw/**` behaviour and the task's explicit requirement that the new path receive "the same immutable protection" — this reads the same-protection requirement as taking priority over a looser "during autonomous work only" phrasing elsewhere in the same request.
+
+Not done, per explicit instruction and CLAUDE.md §17 scope discipline: no symlink was created, no files were moved, `data/raw/**`'s own rules were left untouched (only added to, never edited/removed), and no scientific code was touched. Symlink-transparency (what happens once `data/raw` is itself a symlink into `/mnt/d/venus-rt/raw-data`) was deliberately not analyzed here — flagged as a follow-up check for whichever future task actually creates that symlink, since the hook matches literal path strings rather than resolving symlinks, and the exact path string an editor/tool presents through a symlink should be re-verified against these patterns at that time.
+
+Scientific consequence: None — infrastructure only.
+
+Numerical consequence: None.
+
+Alternatives rejected: Option 1 — rejected because it leaves the real, external raw-data store completely unprotected against direct-path access (e.g. a Bash command or a future script addressing `/mnt/d/venus-rt/raw-data/...` directly, not through the eventual repo-relative symlink), for however long remains between "safety architecture updated" and "symlink created and first raw data copied in" — exactly the immutability gap CLAUDE.md §24 is meant to prevent.
+
+Required validation: 9-scenario direct-invocation test of `guardrails.sh` (all passing) plus live end-to-end tests in this session (native-layer `Write` denial, hook-layer Bash redirect denial, `data/raw/**` regression check) — see chat transcript, session 2026-09-09.
+
+Reversible?: Yes — ordinary version-controlled config/script additions; can be removed if the D: drive storage plan changes.
+
+Human approval required?: Yes — this was performed under explicit operator instruction in this same message; operator should confirm the exact path (`/mnt/d/venus-rt/raw-data/`) is final before the eventual symlink/data-copy step.
+
+References: None (Claude Code permission-path syntax confirmed directly against this installation's schema, as in D003; no external sources involved).

@@ -44,11 +44,18 @@ COMMAND="$(printf '%s' "$INPUT" | jq -r '.tool_input.command // ""' 2>/dev/null)
 # Linux absolute paths use forward slashes throughout, so ROOT-prefixed and
 # repo-relative matching both work reliably here (unlike the native-Windows
 # preflight, where backslash paths defeated this same case-pattern match).
+#
+# Two raw-data roots are immutable under this project:
+#   - the in-repo store:        $ROOT/data/raw/
+#   - the external D: drive store: /mnt/d/venus-rt/raw-data/
+# The D: store is external to the repo (no symlink exists yet), but is
+# protected here pre-emptively so the guardrail is already in place before
+# any symlink into it is created.
 
 if [[ "$TOOL" == "Edit" || "$TOOL" == "Write" ]]; then
   case "$FILE" in
-    "$ROOT/data/raw/"*|data/raw/*)
-      deny "data/raw is immutable. Create derived products in data/processed instead."
+    "$ROOT/data/raw/"*|data/raw/*|/mnt/d/venus-rt/raw-data/*)
+      deny "This path is immutable raw data (project data/raw, or the D: drive raw-data store at /mnt/d/venus-rt/raw-data). Create derived products in data/processed instead."
       ;;
   esac
 fi
@@ -58,13 +65,16 @@ fi
 # -----------------------------------------------------
 # The Edit/Write check above cannot see a raw-data mutation performed via
 # Bash (rm/mv/cp/dd/tee/sed -i/shell redirection). Deny any Bash command
-# that names data/raw together with a write/move/delete-shaped operation.
+# that names either protected raw-data root together with a
+# write/move/delete-shaped operation.
 
-if [[ "$TOOL" == "Bash" ]] && printf '%s' "$COMMAND" | grep -Eq 'data/raw'; then
+RAW_DATA_PATTERN='data/raw|/mnt/d/venus-rt/raw-data'
+
+if [[ "$TOOL" == "Bash" ]] && printf '%s' "$COMMAND" | grep -Eq "$RAW_DATA_PATTERN"; then
   if printf '%s' "$COMMAND" | grep -Eqi \
-    '(^|[;&|[:space:]])(rm|mv|dd|shred|truncate)[[:space:]]|>>?[[:space:]]*[^[:space:]]*data/raw|tee[[:space:]]+[^;&|]*data/raw|sed[[:space:]]+-i|cp[[:space:]]+[^;&|]*-[a-zA-Z]*f'
+    "(^|[;&|[:space:]])(rm|mv|dd|shred|truncate)[[:space:]]|>>?[[:space:]]*[^[:space:]]*(${RAW_DATA_PATTERN})|tee[[:space:]]+[^;&|]*(${RAW_DATA_PATTERN})|sed[[:space:]]+-i|cp[[:space:]]+[^;&|]*-[a-zA-Z]*f"
   then
-    deny "data/raw is immutable. Bash commands that write, move or delete under data/raw are blocked; create derived products in data/processed instead."
+    deny "This command targets immutable raw data (project data/raw, or the D: drive raw-data store at /mnt/d/venus-rt/raw-data). Writes/moves/deletes there are blocked; create derived products in data/processed instead."
   fi
 fi
 
