@@ -557,3 +557,45 @@ Reversible?: Yes — a decomposition plan and a data-inspection finding; no impl
 Human approval required?: Yes — performed under explicit operator instruction (T030B, this session).
 
 References: None beyond those already established in D009 (T020 convention), D010/D011 (paper, benchmark specification). The Gauss-Legendre quadrature and Legendre-polynomial recurrence mathematics referenced above are elementary, public-domain numerical analysis (also cited by Korkin2022CPC's own footnotes to Wolfram MathWorld/Wikipedia), not requiring independent verification as a scientific claim.
+
+---
+
+## D013 — T030C: double-Gauss node ordering, hemisphere-weight convention, and exactness-tolerance derivation
+
+Date: 2026-09-09
+
+Status: ACCEPTED
+
+Question: Implementing the double-Gauss hemisphere quadrature (T030C) requires two design choices with no single mathematically-forced answer — (a) how the `2*ng1` signed full-range nodes/weights are ordered and how hemisphere weights carry onto the full signed set, and (b) what numerical tolerance is defensible for "exact" polynomial-integration tests — without inspecting the unlicensed upstream repository's code to decide either.
+
+Evidence — node ordering / weight convention:
+
+* `numpy.polynomial.legendre.leggauss(n)` does not document/guarantee a particular node order, so relying on its native order would make downstream code's node-to-direction mapping depend on an unspecified NumPy implementation detail. `venus_rt.rt.korkin_single_layer.quadrature.double_gauss_hemisphere_quadrature` explicitly re-sorts (`numpy.argsort`) the hemisphere nodes into strictly increasing order before use, and constructs the full signed set as `mu_full = concatenate(-mu_hemisphere[::-1], mu_hemisphere)`, giving a strictly increasing full ordering: most-negative (ascending/TOA) node first, through to most-positive (descending/BOA) node last — matching the module's own `mu<0`=ascending, `mu>0`=descending convention (D011/D012).
+* Each hemisphere weight is carried onto *both* signs unchanged (`w_full = concatenate(w_hemisphere[::-1], w_hemisphere)`), documented explicitly as "hemisphere weights carried onto the full set, not independently-rescaled full-range weights" — i.e. `w_hemisphere` sums to the hemisphere measure (1), and `w_full` sums to the full-range measure (2) as a *consequence* of using each hemisphere weight twice, not as an independently-normalized quantity. This matches how the RTE's ascending/descending streams are actually used later (each hemisphere integrated on its own for boundary conditions, T030's later subtasks) and is standard double-Gauss practice (Sykes 1951, cited by Korkin2022CPC itself, not Korkin-specific).
+* This ordering/convention was designed from `numpy.polynomial.legendre.leggauss`'s documented behaviour and the frozen T030 sign convention alone — the upstream `korkins/gsit` repository's node-ordering code was not consulted (CLAUDE.md §5).
+
+Evidence — exactness-tolerance derivation (not fitted to one observed run, per this task's explicit instruction 4):
+
+* Derived a priori from three known floating-point error sources: (i) `leggauss`'s symmetric-tridiagonal-eigenproblem solver is backward-stable to `O(n*eps)` (standard eigensolver result); (ii) evaluating `x**k` accumulates `O(k*eps)` relative error via repeated multiplication (Higham, *Accuracy and Stability of Numerical Algorithms*); (iii) summing `n` (or `2n`) `O(1)`-magnitude weighted terms accumulates a further `O(n*eps)` absolute error (Higham's standard recursive-summation bound). Combined with a safety constant `C=20` (covering the unquantified constants in each bound, not fitted to any single run): `tol(ng1) = 20 * (2*ng1-1 + 2*ng1) * eps`; for the frozen benchmark's `ng1=8`, `tol ≈ 1.38e-13`.
+* Verified as a sanity check (not as the source of the tolerance) against the actual `ng1=8` run: observed maximum error for degree ≤ 15 was `6.11e-16` (full-range) / `3.05e-16` (hemisphere) — both ~200-450x *below* the a priori derived tolerance, i.e. real headroom rather than a tolerance reverse-engineered from one observation. Degree 16 (one past the theoretical exactness limit `2*ng1-1=15`) showed error `7.10e-10` — `~5159x` the derived tolerance, confirming the theoretical boundary (classical Gauss-quadrature remainder result: the `2n`-th derivative of `x**2n` is the nonzero constant `(2n)!`, so the remainder term is provably nonzero for every `n`) is real, not merely an artifact of one run. Full numbers: `results/runs/T030C_double_gauss_quadrature_20260909T204245Z/metrics.json`.
+* Per this task's instruction 6, degree `2*ng1` is recorded only as a demonstration that it lies outside the exactness guarantee (with the mathematical justification above), not used as a required-failure gate on the module's correctness.
+* A test-writing error was caught and corrected during this task: an early draft of `tests/korkin/test_quadrature.py` asserted odd-degree full-range integrals equal exactly `0.0` via bit-for-bit cancellation reasoning (mirrored terms `w_i*(-mu_i)**k` and `w_i*mu_i**k` are exact negatives of each other). This reasoning is correct *per mirrored pair*, but `numpy.sum`'s actual reduction order does not add those two mirrored terms adjacently (`mu_full`/`w_full` are ordered most-negative-to-most-positive, not paired), so a nonzero `O(eps)` residual is possible and was observed (`ng1=3, odd_degree=1`: `8.33e-17`). Fixed by asserting the value is within the same derived exactness tolerance as every other degree, rather than bit-exact — corrected rather than weakened away (CLAUDE.md §29).
+
+Decision:
+
+* Node ordering, hemisphere/full weight convention, and the exactness-tolerance derivation above are adopted as documented in `src/venus_rt/rt/korkin_single_layer/quadrature.py` and `tests/korkin/test_quadrature.py`.
+* V2 (VALIDATION_MATRIX.md) is **not** advanced by this task — quadrature is one pre-benchmark building block among twelve (T030C–N); no GSIT solver exists yet.
+
+Scientific consequence: None — a numerical-analysis utility with no RT physics (scattering, source function, surface reflection) implemented yet.
+
+Numerical consequence: None beyond this module's own exactness properties, verified above.
+
+Alternatives rejected: Using `leggauss`'s native (undocumented) node order directly — rejected because it would make the ascending/descending direction-to-index mapping depend on an unspecified implementation detail rather than an explicit, documented, tested ordering. Rescaling `w_full` to sum to some other normalization independent of the hemisphere weights — rejected as unnecessary and potentially confusing, since the hemisphere-measure-1/full-measure-2 relationship falls out naturally and correctly from reusing the same hemisphere weight on both signs. Fitting the exactness tolerance to the single observed `ng1=8` run — rejected per this task's explicit instruction 4; the tolerance above is derived from floating-point/algorithmic error bounds first, with the observed run used only to confirm real headroom exists.
+
+Required validation: `tests/korkin/test_quadrature.py` (105 parametrized cases, all passing); `results/runs/T030C_double_gauss_quadrature_20260909T204245Z/` (independent scripted validation, same exactness properties, ng1=8 nodes/weights recorded in full). Full repository pytest suite: 133 passed, 27 skipped, 0 failed.
+
+Reversible?: Yes — an isolated, additive module with no other code depending on it yet; `mu_full`/`w_full` ordering could be revised before any later T030 subtask consumes it, with a follow-up DECISIONS.md entry.
+
+Human approval required?: Yes — performed under explicit operator instruction (T030C, this session), resumed after a connection interruption per explicit operator instruction to continue rather than restart.
+
+References: Sykes (1951), cited by Korkin2022CPC's own bibliography for the double-Gauss technique (not independently verified as a citation by this task — the technique is standard/public and already cited via D012). Higham, *Accuracy and Stability of Numerical Algorithms* (standard numerical-analysis textbook result for summation/repeated-multiplication error bounds, not independently verified as a citation — elementary numerical analysis, CLAUDE.md §20's citation-verification requirement is intended for scientific/physical claims, not textbook floating-point error analysis).

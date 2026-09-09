@@ -257,7 +257,7 @@ Zero-reference question RESOLVED (no zero/negative/non-finite values in either b
 
 ### T030C — Gauss-Legendre quadrature (double-Gauss hemisphere nodes/weights)
 
-Status: READY
+Status: DONE (2026-09-09, DECISIONS.md D013)
 
 Priority: P0
 
@@ -292,6 +292,8 @@ Definition of done:
 All exact-math tests pass; function signature documented with the T030 sign/coordinate convention (even though this specific subtask has no direction-dependent physics yet, for consistency).
 
 Independent validation: Exact polynomial-integration identities (not the Korkin benchmark).
+
+**Completed** (D013): `src/venus_rt/rt/korkin_single_layer/{__init__.py,quadrature.py}` — `double_gauss_hemisphere_quadrature(ng1)` via `numpy.polynomial.legendre.leggauss`, deterministic strictly-increasing full-set ordering, hemisphere weights carried onto both signs. `tests/korkin/test_quadrature.py` — 105 parametrized cases (invalid-input rejection, node/weight positivity and symmetry, weight-sum identities, deterministic repeatability via T010's `assert_deterministic`, polynomial exactness up to degree `2*ng1-1` for `ng1` in {1,2,3,4,8}, odd-degree zero-integral property, low-order angular moments, `ng1=8` explicit verification, degree-`2*ng1` exactness-boundary demonstration) — all passing; tolerance derived from floating-point/algorithmic error bounds, not fitted to one run (DECISIONS.md D013). Validation artifact: `results/runs/T030C_double_gauss_quadrature_20260909T204245Z/`. Full repository suite: 133 passed, 27 skipped, 0 failed. V2 not advanced (still `NOT_STARTED`; no GSIT solver exists). T030D is next but not started.
 
 ---
 
