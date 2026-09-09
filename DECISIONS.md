@@ -320,3 +320,50 @@ Reversible?: Yes — ordinary version-controlled file renames/additions/edits.
 Human approval required?: Yes — the filename was explicitly decided by the operator via a presented choice; the rest performed under this task's detailed instruction list.
 
 References: None (conda's own `--explicit`/`@EXPLICIT` format and `conda list`/`create --file` behaviour were confirmed directly against this installation's own `conda` output, not external documentation).
+
+---
+
+## D008 — T010 physical-invariant testing architecture
+
+Date: 2026-09-09
+
+Status: ACCEPTED
+
+Question: T010 must create the physical-invariant testing framework that will validate the RT solver, without implementing any RT physics itself (CLAUDE.md §3/§4: no scattering, discrete ordinates, thermal RT, Venus atmosphere, spectroscopy, clouds or surface retrieval before a validated reference solver exists). What architecture lets a not-yet-built solver "plug in" later without the invariant tests being rewritten, and what — if anything — can be genuinely implemented and validated *now*, with no solver to test against?
+
+Options considered:
+
+1. A formal abstract interface (e.g. a `typing.Protocol`/ABC named something like `RTSolverProtocol`) that future solvers must implement, with invariant tests written against that interface.
+2. Plain, duck-typed functions operating on NumPy arrays and zero-argument callables, with no formal base class or protocol at all — any future solver "plugs in" simply by producing an array (or a callable returning one) for these functions to check.
+
+Evidence:
+
+* No RT solver design has been decided yet (T020+ is still `BACKLOG`); pre-committing to a specific interface signature (what arguments a solver's callable takes, how a "state" is represented) would itself be inventing solver architecture ahead of the stage where that architecture is actually decided — a risk this task's own instructions explicitly guard against ("do NOT invent RT physics implementations merely to satisfy these tests").
+* CLAUDE.md §8's invariant list (non-negative radiance, optical-depth limits, black-surface/reflecting-surface limits, energy conservation, layer/angular/spectral convergence, representation invariance, deterministic repeatability) is, by its own description, a list of properties of *output values* (arrays of numbers) and *of computations* (callables), not properties that require a specific object-oriented interface to state or check.
+* Of the required invariant categories, only some can be validated independently of a solver right now, using purely synthetic/mathematical data: non-negative-radiance and finiteness checks (generic array properties), deterministic-repeatability (generic callable property), and the zero-optical-depth/optically-thick limits (the elementary Beer-Lambert kernel `exp(-tau)` is pure calculus, not a solver — it carries no notion of layers, scattering, emission or boundary conditions). The generic *machinery* for layer/angular/spectral convergence checking (Richardson extrapolation order, convergent-sequence assertion) is likewise pure numerical analysis, testable against textbook mathematical sequences (a trapezoidal quadrature, a geometric series) with no RT content at all.
+* Black-surface limiting behaviour, conservative-scattering energy conservation, and layer/angular/spectral convergence *as actually applied to a solver's refinement* cannot be validated independently of a solver — there is nothing to refine or bound without one.
+
+Decision: Option 2 (plain duck-typed functions, no formal protocol/interface). Implemented in `src/venus_rt/validation/`:
+
+* `invariants.py` — `assert_non_negative`, `assert_finite`, `assert_deterministic` (generic array/callable property checks).
+* `convergence.py` — `relative_difference`, `richardson_observed_order`, `assert_convergent_sequence` (generic numerical-analysis utilities, method-agnostic).
+* `optical_depth.py` — `beer_lambert_transmittance` (the one piece of this module that touches RT vocabulary at all — kept in its own file for easy audit — an elementary mathematical kernel, not a solver).
+* `__init__.py` re-exports the public API.
+
+Every invariant genuinely testable now (per the evidence above) was implemented and tested against synthetic/mathematical data only — never RT solver output, since none exists (`tests/invariants/test_non_negative.py`, `test_finite.py`, `test_zero_optical_depth_limit.py`, `test_convergence_utilities.py`, `test_deterministic_repeatability.py`). Invariants that inherently require a solver (black-surface limit, conservative-scattering energy conservation, and the solver-refinement application of layer/angular/spectral convergence) were left as explicit `pytest.mark.skip` stubs (`test_solver_dependent_invariants_deferred.py`) rather than implemented with invented physics or silently omitted — CLAUDE.md §9 requires never claiming a validation level has passed without an actual physical calculation behind it, and a skip is honestly visible in the test suite in a way an omission is not.
+
+Tolerance policy followed throughout (per this task's instruction 5): every tolerance is either exact (`0.0` — e.g. `exp(-0) == 1.0`, `exp(-1000) == 0.0` via genuine IEEE-754 underflow), machine-precision-derived (`numpy.finfo(float).eps`, scaled by a small integer factor documented as standard floating-point error-analysis headroom), or explicitly marked provisional with its numerical justification stated in the test itself (e.g. the Richardson-order test's `±0.2` slack, and the geometric-series convergence test's `rtol=1e-4`, both derived from the actual computed values of those specific synthetic sequences, not guessed or taken from any RT literature).
+
+Scientific consequence: None — no RT physics implemented; the elementary Beer-Lambert kernel is pure mathematics, not a physical model requiring evidence beyond calculus itself.
+
+Numerical consequence: None.
+
+Alternatives rejected: Option 1 (formal protocol/interface) — rejected because it would require deciding solver-facing architecture (call signature, state representation) that hasn't been designed yet, risking a rewrite once T020+ actually designs the solver, and because the plain-function approach already satisfies "future solver implementations can plug in without rewriting tests" (instruction 6) with strictly less invented structure.
+
+Required validation: Full test suite run (`pytest tests/ -q` / `-v`): 24 passed, 5 skipped, 0 failed. One test-parameter bug was found and fixed during this task (a geometric-series convergence test asserted an `rtol` an order of magnitude tighter than the sequence's actual, exactly-computable final relative difference) — this was a mistake in the test's own chosen parameter, not a weakening of `assert_convergent_sequence`'s logic, and is recorded here per the two-attempt/failure-classification discipline (CLAUDE.md §31) even though it was resolved on the first diagnosis.
+
+Reversible?: Yes — ordinary version-controlled source/test additions; no prior code or physics touched.
+
+Human approval required?: Yes — performed under explicit operator instruction (T010, this session), which itself required stopping before any RT physics implementation.
+
+References: None (all content is either elementary mathematics/numerical-analysis identities not requiring citation, e.g. `exp(-tau)`, Richardson extrapolation, or IEEE-754 floating-point behaviour verified directly against this installation's own `numpy`/Python floating-point arithmetic).

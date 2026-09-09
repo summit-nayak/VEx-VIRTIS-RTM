@@ -10,43 +10,39 @@ Last autonomous run: none — project scaffold only, autonomy not yet enabled
 
 ## Current scientific phase
 
-Phase: 0 — Infrastructure (WSL2 migration preflight complete, see DECISIONS.md D002/D003; T000 environment freeze complete and documented, see D007 — T010 not yet started)
+Phase: 1 — Numerical foundation (Phase 0 infrastructure complete, D002/D003/D007; T010 physical-invariant test framework complete, see D008 — T020, first analytic RT case, not yet started)
 
 Objective: Establish reproducible repository scaffold, environment and autonomy guardrails before any scientific implementation begins.
 
 Trusted solver level: none
 
-Highest validation level passed: none (VALIDATION_MATRIX.md all NOT_STARTED)
+Highest validation level passed: none — no validation level has PASSED (no RT calculation exists yet; nothing here is a solver). V0.1/V0.2 are IMPLEMENTED (invariant-checking framework built and tested against synthetic data, not yet exercised against any RT output); V0.3/V0.4 are PARTIAL (generic convergence machinery only). See VALIDATION_MATRIX.md.
 
 ## Last completed milestone
 
-Task ID: T000 — Freeze project environment
+Task ID: T010 — Implement physical invariant test skeleton
 
-Milestone: T000 frozen and documented (2026-09-09, DECISIONS.md D007). `requirements.lock` renamed to `conda-linux-64.lock` (operator's explicit choice among 4 presented options, after this session flagged the old name/content as misleading for a conda explicit-spec lock and stopped for a decision rather than silently repurposing it) and populated with the real, freshly-captured `conda list -n venus-rt --explicit --md5` output (45 packages, linux-64, byte-diffed against a fresh live capture — no transcription error). Added `environment.yml` (human-readable intentional package list: `python=3.11, numpy, scipy, pytest, pip`, channel `conda-forge`). Updated `pyproject.toml` (`numpy>=2.4.6`, `scipy>=1.17.1` added to `dependencies`; `pytest` unchanged under `dev` extras). Updated `REPRODUCIBILITY.md`'s Environment section (Miniforge location convention, `environment.yml` creation, `conda-linux-64.lock` exact recreation + regeneration command, separate editable-install step, test command, explicit PyARTS-deferred note). The local `venus-rt` package install stays a separate, explicit step everywhere it's documented, not folded into the conda spec/lock.
+Milestone: T010 implemented and documented (2026-09-09, DECISIONS.md D008). Built generic, solver-agnostic invariant/convergence utilities in `src/venus_rt/validation/` (`invariants.py`: non-negative/finite/deterministic checks; `convergence.py`: relative-difference, Richardson-order, convergent-sequence utilities; `optical_depth.py`: the elementary Beer-Lambert `exp(-tau)` kernel) — plain functions on NumPy arrays/callables, deliberately no formal solver protocol/ABC (would have meant inventing not-yet-designed solver architecture). Tested exclusively against synthetic/mathematical data (never RT solver output — none exists) in `tests/invariants/`: non-negative, finiteness, zero-optical-depth-limit, generic-convergence-utility, and deterministic-repeatability tests all pass. Invariants that inherently require a real solver (black-surface limit, conservative-scattering energy conservation, and the solver-refinement application of layer/angular/spectral convergence) were left as explicit, visible `pytest.mark.skip` stubs rather than implemented with invented physics or silently omitted (`test_solver_dependent_invariants_deferred.py`). All tolerances are exact (0.0), machine-precision-derived (`numpy.finfo`), or explicitly marked provisional with their numerical justification stated inline — none literature-derived. One test-parameter bug (a geometric-series convergence test's `rtol` was an order of magnitude too tight for the sequence's actual computed final relative difference) was found and fixed during implementation — a mistake in the test's own chosen value, not a weakening of the underlying utility. Full suite: **24 passed, 5 skipped, 0 failed**. VALIDATION_MATRIX.md V0.1/V0.2 → IMPLEMENTED, V0.3/V0.4 → PARTIAL (not PASS — the framework exists and is validated against synthetic math; no actual RT calculation has been checked against it yet, since none exists). TASK_QUEUE.md T010 → DONE.
 
-T000 definition of done (CLAUDE.md §42 / TASK_QUEUE.md acceptance tests) satisfied: package imports (`venus_rt`, `numpy`, `scipy`, `pytest` all verified), baseline tests execute (`pytest tests/ -q` → 1 passed), dependency versions recorded (`environment.yml` + `conda-linux-64.lock` + `pyproject.toml`). `TASK_QUEUE.md`'s status field for T000 is now `DONE` (bookkeeping step, 2026-09-09).
+Prior milestone: T000 frozen and documented (DECISIONS.md D007) — `conda-linux-64.lock` (renamed from `requirements.lock`, operator's explicit choice), `environment.yml`, `pyproject.toml` numpy/scipy deps, `REPRODUCIBILITY.md` environment section. Before that: D006 (guardrail carve-out for the local editable install) and the install itself; Miniforge3 26.7.2-0 + `venus-rt` conda env built (`python=3.11.16`, `numpy=2.4.6`, `scipy=1.17.1`, `pytest=9.1.1`); D005 (D: drive storage symlinks + `core.symlinks` fix), D004, D002/D003 (WSL2 migration, safety architecture). `--max-turns` still unsupported in the installed CLI; `automation/autonomous_run.sh` still needs correction (B005, unresolved, unrelated to T000/T010).
 
-Prior milestone: fixed a guardrail false-positive blocking T000's editable install (D006) — narrowly-scoped, fully-anchored carve-out in `guardrails.sh`, supervised-only, 15-scenario tested plus full D003/D004 regression re-run. Then performed the editable install itself (`$HOME/miniforge3/envs/venus-rt/bin/python -m pip install --no-deps -e .`) — the first real attempt was blocked because it was issued as a wrapped/quoted multi-line command that didn't match the intentionally narrow carve-out (not a bug in D006, not the native permission layer — diagnosed via direct hook invocation before retrying); reissued exactly as authorized (bare, unquoted, single line) and it succeeded cleanly, `venus_rt` importable, tests passing, `git status` clean throughout (pip installs into the conda env's site-packages, not into tracked files).
+Validation: V0 framework-level only (see above) — not a scientific/RT validation result
 
-Earlier: Miniforge3 26.7.2-0 installed at `$HOME/miniforge3` (checksum-verified; one truncated download attempt correctly failed verification and was discarded, not a supply-chain issue). `venus-rt` conda env created (`python=3.11.16`, `numpy=2.4.6`, `scipy=1.17.1`, `pytest=9.1.1`, clean solve). D005 (D: drive storage symlinks + `core.symlinks` fix), D004 (D: raw-data protection ahead of the symlink), D002/D003 (WSL2 migration preflight, native `permissions.deny` + `guardrails.sh` hardening). `--max-turns` still unsupported in the installed CLI; `automation/autonomous_run.sh` still needs correction (B005, unresolved, unrelated to T000).
+Key numerical result: none (no RT physics implemented)
 
-Validation: not applicable (infrastructure, not scientific)
-
-Key numerical result: none
-
-Associated run ID: none
+Associated run ID: none (test-infrastructure task; no `results/runs/` artifact applicable)
 
 ## Current task
 
-Task ID: none — awaiting next supervised task. TASK_QUEUE.md's T000 status is now `DONE`. T010 has explicitly NOT started.
+Task ID: none — awaiting next supervised task. TASK_QUEUE.md's T010 status is now `DONE`. T020 (first analytic scalar RT case) has explicitly NOT started.
 
-Objective (immediate): human operator authorizes the next supervised step — most likely T010 (physical invariant test skeleton, TASK_QUEUE.md), and separately, whether/when to address B005 (`automation/autonomous_run.sh`'s unsupported `--max-turns`, unrelated to T000).
+Objective (immediate): human operator authorizes the next supervised step — most likely T020 (TASK_QUEUE.md, prerequisite T010 now satisfied), and separately, whether/when to address B005 (`automation/autonomous_run.sh`'s unsupported `--max-turns`, unrelated to T000/T010).
 
 Status: idle, awaiting operator instruction; nothing blocking.
 
-Expected validation: none pending for T000 — `import venus_rt`/`numpy`/`scipy`/`pytest` all verified, `pytest tests/ -q` passing, `environment.yml`/`conda-linux-64.lock` cross-checked against the live environment (python 3.11.16 matches `python=3.11`; all five `environment.yml` entries present and versioned in the lock).
+Expected validation: none pending for T010 — full test suite passing (24 passed, 5 honestly skipped, 0 failed) as recorded above.
 
-Files/modules involved this task: `conda-linux-64.lock` (renamed from `requirements.lock`, content replaced), `environment.yml` (new), `pyproject.toml`, `REPRODUCIBILITY.md`, `DECISIONS.md` (D007), this file. No `src/`, tests, or T010 work touched; no packages installed/upgraded (the environment was already built in prior tasks — this task only recorded/pinned it).
+Files/modules involved this task: `src/venus_rt/validation/{__init__.py,invariants.py,convergence.py,optical_depth.py}` (new), `tests/invariants/{conftest.py,test_non_negative.py,test_finite.py,test_zero_optical_depth_limit.py,test_convergence_utilities.py,test_deterministic_repeatability.py,test_solver_dependent_invariants_deferred.py}` (new), `tests/invariants/README.md`, `TASK_QUEUE.md`, `VALIDATION_MATRIX.md`, `DECISIONS.md` (D008), this file. No RT physics, no scattering/thermal/discrete-ordinates/Venus/spectroscopy/clouds/retrieval code; no dependency or environment changes.
 
 ## Blockers
 

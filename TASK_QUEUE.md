@@ -121,7 +121,7 @@ Environment information is reproducibly recorded and no unexplained dependency e
 
 ### T010 — Implement physical invariant test skeleton
 
-Status: BACKLOG
+Status: DONE
 
 Priority: P0
 
@@ -146,6 +146,10 @@ Required tests eventually include:
 Prerequisite:
 
 T000.
+
+Definition of done (DECISIONS.md D008, VALIDATION_MATRIX.md V0.1–V0.4):
+
+Generic, solver-agnostic invariant/convergence utilities implemented and tested against purely synthetic/mathematical data (no RT physics invented): non-negative-radiance and finiteness checks, deterministic-repeatability check, the elementary Beer-Lambert zero-optical-depth kernel, and generic convergence-order/sequence utilities. Invariants that inherently require a real solver (black-surface limit, conservative-scattering energy conservation, and layer/angular/spectral convergence *as applied to* a solver's refinement) are left as explicit, visible `skip` stubs rather than implemented or omitted. Full test suite passes (24 passed, 5 honestly skipped, 0 failed). Framework is designed so a future solver plugs in by producing plain arrays/callables — no rewrite of this module or its tests required.
 
 ---
 
