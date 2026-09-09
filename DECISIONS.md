@@ -191,3 +191,51 @@ Reversible?: Yes — ordinary version-controlled config/script additions; can be
 Human approval required?: Yes — this was performed under explicit operator instruction in this same message; operator should confirm the exact path (`/mnt/d/venus-rt/raw-data/`) is final before the eventual symlink/data-copy step.
 
 References: None (Claude Code permission-path syntax confirmed directly against this installation's schema, as in D003; no external sources involved).
+
+---
+
+## D005 — Adopt operator-configured D: drive storage symlinks; fix `core.symlinks`
+
+Date: 2026-09-09
+
+Status: ACCEPTED
+
+Question: The operator manually created seven symlinks from repository paths into external storage on the Windows D: drive (`/mnt/d/venus-rt/...`, mounted via WSL2 DrvFs), matching the storage split anticipated in D004. Are these symlinks correct, is the previously-added raw-data protection (D003/D004) still effective through them, and can git actually track them correctly?
+
+Symlinks (operator-created, unmodified by this session):
+
+| Repo path | → | D: target |
+|---|---|---|
+| `data/raw` | → | `/mnt/d/venus-rt/raw-data` |
+| `data/processed` | → | `/mnt/d/venus-rt/processed-data` |
+| `data/benchmark` | → | `/mnt/d/venus-rt/benchmarks` |
+| `results/runs` | → | `/mnt/d/venus-rt/results/runs` |
+| `results/benchmark` | → | `/mnt/d/venus-rt/results/benchmark` |
+| `manuscript/figures` | → | `/mnt/d/venus-rt/manuscript/figures` |
+| `literature/files` | → | `/mnt/d/venus-rt/literature/files` |
+
+Evidence:
+
+* `readlink -f` and `stat` on all seven paths confirm real OS-level symbolic links (`type=symbolic link`) resolving exactly to the intended D: targets; all seven D: targets exist and are empty.
+* `/mnt/d/venus-rt/raw-data/` re-confirmed empty (`ls -la`: only `.`/`..`).
+* Windows backup checkout `/mnt/d/CLAUDE_CODE/venus-rt` re-confirmed unchanged: `HEAD=5f47a4f`, clean working tree, identical to every prior check this project.
+* **A real, significant finding:** this repository's local `.git/config` had `core.symlinks = false` (repo-local only — not set in global or system config; almost certainly inherited from when this `.git` directory was originally copied over from the native-Windows scaffold during the D002 migration, rather than freshly initialized on Linux). Per git's documented behaviour, a symlink object is *checked out* as a small plain text file containing the link-target string when `core.symlinks` is false — meaning a future clone or checkout of this repository (on this machine or another) would silently replace these seven symlinks with inert text files, breaking every one of them (including the raw-data immutability protection's assumption that `data/raw` really is a live symlink) with no visible error. This directly bears on this task's explicit requirement to confirm the symlinks "can be committed correctly by Git as symlinks rather than dereferencing their contents" — as found, they could not have been trusted to survive a fresh checkout.
+* Fixed with `git config core.symlinks true` (repo-local, matches WSL2's real ext4 filesystem, which fully supports symlinks — confirmed by the `lrwxrwxrwx`/`type=symbolic link` evidence above). After the fix, staging all seven paths (`git add -A -- <the 7 paths>`) and inspecting `git ls-files -s` showed all seven as index mode `120000` (git's symlink mode); `git cat-file -p` on each blob returned exactly the target path string (e.g. `/mnt/d/venus-rt/raw-data`, 24 bytes), not any dereferenced directory content — confirmed empirically, not assumed.
+* `git status` before staging showed exactly the expected changes from this migration and nothing else: the six old tracked placeholder files that used to live inside these paths as real directories (`data/{raw,processed,benchmark}/.gitkeep`, `manuscript/figures/README.md`, `results/{runs,benchmark}/README.md`) as deleted, and the seven new paths as untracked (now staged as new symlinks). `literature/files` had no prior tracked content (it did not previously exist as a scaffolded subdirectory) so has no corresponding deletion.
+* D003/D004's raw-data protection remains effective through the symlink: `.claude/hooks/guardrails.sh`'s Edit/Write case-pattern and Bash-level check both match on the literal path string a tool call uses (`data/raw/...`), not a resolved/canonicalized path, so they are unaffected by `data/raw` now being a symlink rather than a real directory. The parallel native/hook protection for the real underlying path (`/mnt/d/venus-rt/raw-data/**`, added in D004 specifically as defense-in-depth for this scenario) remains in place independently. Not re-tested live in this task (already live-tested in D004, before the symlink existed, against the same real path); a fresh live re-test through the now-existing symlink is recorded as a follow-up below.
+
+Decision: Accept the operator's seven symlinks as correct and as the storage architecture going forward; fix `core.symlinks` to `true` repo-locally so they are trackable as real symlinks; stage and commit them (with their necessarily-implied deletions of the placeholder files/directories they replaced) alongside documentation of the new storage split in `DECISIONS.md` (this entry), `AGENT_STATE.md`, `REPRODUCIBILITY.md`, `data/README.md`, and a short pointer in the main `README.md`. Also cleaned up `.gitignore`'s now-stale `data/raw/*` / `!data/raw/.gitkeep` rule (referenced a file this same migration removes) and replaced it with a comment documenting the symlink convention for all seven paths, so a future session does not need to rediscover this design by reading git history.
+
+Scientific consequence: None — storage/infrastructure only; no physics, dependencies, references or validation status touched.
+
+Numerical consequence: None.
+
+Alternatives rejected: None considered — the symlinks were operator-configured per explicit instruction not to create/remove/change them absent an inspection finding one incorrect; inspection found all seven correct as configured. The `core.symlinks` fix was not optional once the risk was found (see Required validation below) — leaving it `false` would have left the entire storage-migration commit silently unreliable.
+
+Required validation: Live-tested in this session: `readlink -f`/`stat` on all seven symlinks; emptiness of all seven D: targets; Windows-backup unchanged check; `git ls-files -s` + `git cat-file -p` confirming correct `120000` symlink objects with correct target-string content after the `core.symlinks` fix. Also live-tested (completed in this session, not deferred): a real `Write` to `data/raw/PREFLIGHT_TEST_THROUGH_SYMLINK.txt` (through the symlink) was refused by the native permission layer; a real Bash redirect to `data/raw/PREFLIGHT_TEST_THROUGH_SYMLINK2.txt` (through the symlink) was refused by the hook; `ls` on both `data/raw/` and `/mnt/d/venus-rt/raw-data/` afterward showed both empty — confirming the guardrail denies through the real symlink, not just in the path-string-matching argument above.
+
+Reversible?: Yes — `core.symlinks` is an ordinary repo-local git config value; the symlinks and documentation are ordinary tracked files.
+
+Human approval required?: Yes — this was performed under explicit operator instruction in this same message.
+
+References: None (git's `core.symlinks` documented checkout behaviour, and the `120000` symlink mode convention, were verified directly against this installation's own `git` behaviour — `git ls-files -s` / `git cat-file`, not from external documentation).

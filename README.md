@@ -33,6 +33,19 @@ See CLAUDE.md and the directory tree itself; briefly:
 * `automation/` — nightly autonomous-run scripts, pause/resume switch, guardrail-adjacent tooling.
 * `.claude/` — Claude Code hooks, rules and settings enforcing the safety/process rules in CLAUDE.md.
 
+## Storage layout
+
+Code, git history, configs, tests, automation and the Python environment live on this
+machine's WSL2 Linux filesystem. Large observational data, processed data, benchmark
+payloads, run outputs, literature PDFs and generated figures live on the Windows D:
+drive, reached only through tracked symlinks (`data/raw`, `data/processed`,
+`data/benchmark`, `results/runs`, `results/benchmark`, `manuscript/figures`,
+`literature/files`). The D: path is machine-specific storage, not portable
+configuration — see [data/README.md](data/README.md) and the "External storage"
+section of [REPRODUCIBILITY.md](REPRODUCIBILITY.md) for details, and DECISIONS.md
+D003–D005 for the safety-architecture rationale. Raw data remains immutable always,
+regardless of which physical path holds it.
+
 ## Getting started
 
 1. Read [CLAUDE.md](CLAUDE.md) in full.

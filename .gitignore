@@ -9,11 +9,13 @@ logs/autonomous/*.log
 # Local autonomy timing configuration
 automation/autonomy.local.env
 
-# Raw mission data should normally not be committed
-data/raw/*
-
-# Preserve documentation file if required
-!data/raw/.gitkeep
+# data/raw, data/processed, data/benchmark, results/runs, results/benchmark,
+# manuscript/figures and literature/files are tracked symlinks (DECISIONS.md D005)
+# into external D: drive storage (/mnt/d/venus-rt/...). Git tracks each symlink
+# itself; nothing under its D: target is ever added — do not `git add` a path
+# reached through one of these symlinks, and do not add ignore rules for their
+# contents here (git does not traverse into a symlinked directory when
+# discovering untracked files, so none are needed).
 
 # Python
 __pycache__/
