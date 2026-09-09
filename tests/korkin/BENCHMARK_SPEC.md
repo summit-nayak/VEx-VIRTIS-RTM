@@ -215,16 +215,28 @@ its own output against the archived GSIT-vs-IPOL-validated table, not
 against IPOL directly (IPOL's own code/output is not available to this
 project).
 
-**Zero/near-zero reference value treatment:** `BENCHMARK PARAMETER
-UNRESOLVED` — neither the paper text extracted nor the repository README
-states how a zero or near-zero reference value is handled in the relative-
-error formula above (division by a tiny/zero reference would be singular).
-Inspection of the archived reference table shows no exact-zero values in
-either the Rayleigh or Aerosol+Surface columns, so this may not arise in
-practice for these two cases, but T030 must decide and document its own
-floor/handling (e.g. following the same machine-precision-derived pattern
-as `venus_rt.validation.convergence.relative_difference`'s `floor`
-parameter, T010/D008) rather than assume the author's unstated intent.
+**Zero/near-zero reference value treatment: RESOLVED (T030B, DECISIONS.md
+D012).** The archived reference table was inspected numerically in full
+(all 80 rows × 2 columns; `data/benchmark/korkin_gsit/test_gsit_Rayleigh_Aerosol_srf.txt`,
+not modified) before any T030 implementation exists, so this determination
+could not be influenced by future solver output:
+
+* No exact-zero values in either column.
+* No negative values in either column (both are physical intensities).
+* No non-finite (NaN/Inf) values.
+* Minimum absolute value, Rayleigh column: `0.0620719` (SZA=45°, AZA=180°, mu=+0.9).
+* Minimum absolute value, Aerosol+Surface column: `0.046025` (SZA=45°, AZA=180°, mu=+0.8).
+* Global minimum absolute reference intensity across both columns: **`0.046025`**.
+
+None of these values are anywhere near machine-precision noise (all are
+`O(0.05–0.6)`, comfortably within normal double-precision dynamic range) —
+there is no division-by-zero or division-by-tiny-value risk anywhere in
+this benchmark table. **The plain relative-error metric in Section 5 is
+therefore valid, unmodified, for every row of both benchmark cases.** No
+hybrid absolute/relative rule, floor, or threshold is needed for T030 —
+had one been needed, it would have had to be designed and pre-registered
+*before* seeing solver output (per instruction 2), but that situation does
+not arise here.
 
 ## 6. Pre-registered tolerances
 

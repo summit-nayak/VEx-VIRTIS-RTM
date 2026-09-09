@@ -221,9 +221,523 @@ MIT-license discrepancy between the paper's Program Summary and the live GitHub 
 
 ---
 
+### T030B — Implementation decomposition and final benchmark check
+
+Status: DONE
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: SMALL
+
+Scientific phase: GSIT validation (pre-implementation)
+
+Objective:
+
+Resolve the previously-open zero/near-zero benchmark reference-value question by direct numerical inspection, and decompose T030 into small, independently-testable subtasks, without inspecting the unlicensed upstream source's implementation structure.
+
+Prerequisites:
+
+T030A (DONE).
+
+Allowed modules/files:
+
+`tests/korkin/BENCHMARK_SPEC.md`, `experiments/configs/t030_korkin_single_layer_benchmark.yaml`, `TASK_QUEUE.md`, `DECISIONS.md`, `AGENT_STATE.md`. No `src/` code.
+
+Required scientific evidence:
+
+Full numerical inspection of `data/benchmark/korkin_gsit/test_gsit_Rayleigh_Aerosol_srf.txt` (read-only); decomposition grounded in the paper's own Section 3 structure and standard numerical-analysis identities only.
+
+Definition of done (DECISIONS.md D012):
+
+Zero-reference question RESOLVED (no zero/negative/non-finite values in either benchmark column; global minimum absolute reference intensity 0.046025) and recorded in `BENCHMARK_SPEC.md`/the frozen config, determined before any solver output exists. T030 decomposed into twelve ordered, independently-testable subtasks (T030C–T030N below), each with objective/prerequisites/mathematical source/pre-benchmark tests/definition of done/autonomy class. Sign/coordinate boundary between T030 and T020 (D009) explicitly documented; T020 not modified. V2 not advanced beyond `NOT_STARTED`.
+
+---
+
+### T030C — Gauss-Legendre quadrature (double-Gauss hemisphere nodes/weights)
+
+Status: READY
+
+Priority: P0
+
+Autonomy: AUTO
+
+Cost: SMALL
+
+Scientific phase: GSIT validation
+
+Objective:
+
+Implement double-Gauss quadrature nodes/weights on the hemisphere convention the benchmark uses (`ng1` positive nodes, mirrored to a symmetric `2*ng1`-node full set), as the angular-integration foundation for every later subtask.
+
+Prerequisites:
+
+T030B (DONE).
+
+Allowed modules/files:
+
+New module under `src/venus_rt/rt/` (exact name decided at implementation, distinct from `absorbing_slab.py`); new tests under `tests/korkin/`.
+
+Mathematical source:
+
+Standard Gauss-Legendre quadrature theory (BENCHMARK_SPEC.md Section 1, "Angular discretization requirements"; paper Section 3.1, itself citing standard sources, not Korkin-original). Implementation via `numpy.polynomial.legendre.leggauss` (DECISIONS.md D012) mapped to the [0,1] hemisphere by the standard affine transform — not a hand-derived root-finder, and not upstream code.
+
+Tests possible before full GSIT exists (exact mathematics, instruction 6):
+
+Quadrature exactly integrates polynomials up to degree `2*ng1-1` on [0,1] and [-1,1] (compare against closed-form `∫x^k`); node/weight symmetry for the mirrored full set; weight-sum equals the interval measure.
+
+Definition of done:
+
+All exact-math tests pass; function signature documented with the T030 sign/coordinate convention (even though this specific subtask has no direction-dependent physics yet, for consistency).
+
+Independent validation: Exact polynomial-integration identities (not the Korkin benchmark).
+
+---
+
+### T030D — Legendre and Schmidt semi-normalized associated-Legendre polynomials
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: AUTO
+
+Cost: SMALL
+
+Scientific phase: GSIT validation
+
+Objective:
+
+Implement ordinary Legendre polynomials `Pk(x)` and Schmidt semi-normalized associated Legendre polynomials `Qkm(x)` via their standard three-term recurrences, using the paper's specific normalization convention (BENCHMARK_SPEC.md/paper Eq. 12–15) since later moment-scaled quantities depend on it.
+
+Prerequisites:
+
+T030C (for orthogonality tests).
+
+Allowed modules/files:
+
+New module under `src/venus_rt/rt/`; new tests under `tests/korkin/`.
+
+Mathematical source:
+
+Standard recurrence relations for ordinary and associated Legendre polynomials (public-domain, the paper's own footnotes cite Wolfram MathWorld/Wikipedia, not upstream code) and the Schmidt semi-normalization (paper Eq. 14, chosen specifically for its orthogonality property, Eq. 15).
+
+Tests possible before full GSIT exists (exact mathematics):
+
+Closed-form low-order values (`P0=1, P1=x, P2=(3x²-1)/2`, ...); orthogonality `∫Pk*Pl = 2/(2k+1)*δkl` verified numerically via T030C's quadrature (two independently-derived pieces of standard mathematics checking each other, not circular); the Schmidt-specific orthogonality relation (paper Eq. 15).
+
+Definition of done:
+
+All exact-math tests pass to quadrature-order-appropriate precision.
+
+Independent validation: Closed-form polynomial values and orthogonality integrals (not the Korkin benchmark).
+
+---
+
+### T030E — Optical-depth (element-layer) grid
+
+Status: BACKLOG
+
+Priority: P1
+
+Autonomy: AUTO
+
+Cost: SMALL
+
+Scientific phase: GSIT validation
+
+Objective:
+
+Build the vertical element-layer grid (`tau` from 0 at TOA to `tau0` at BOA in `nlr` equal steps of `dtau`), per the T030 (not T020) coordinate convention.
+
+Prerequisites:
+
+T030B (DONE) — no other subtask dependency; trivial and independent.
+
+Allowed modules/files:
+
+New module under `src/venus_rt/rt/`; new tests under `tests/korkin/`.
+
+Mathematical source:
+
+BENCHMARK_SPEC.md Section 1 ("Vertical discretization"); paper Section 2.3.3/3.6.1.
+
+Tests possible before full GSIT exists (exact mathematics):
+
+Grid endpoints exactly `0` and `tau0`; uniform spacing to machine precision; length exactly `nlr+1`.
+
+Definition of done:
+
+Trivial exactness tests pass; docstring explicitly states the TOA-anchored convention (tau=0 at TOA), distinct from T020's boundary-anchored convention (D009).
+
+Independent validation: Trivial arithmetic exactness (not the Korkin benchmark).
+
+---
+
+### T030F — Scattering-angle geometry and phase-function reconstruction from moments
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: AUTO
+
+Cost: SMALL
+
+Scientific phase: GSIT validation
+
+Objective:
+
+Implement the scattering-angle cosine from incident/scattered zenith and azimuth (standard spherical-trigonometry addition formula) and phase-function reconstruction from Legendre moments.
+
+Prerequisites:
+
+T030D.
+
+Allowed modules/files:
+
+New module under `src/venus_rt/rt/`; new tests under `tests/korkin/`.
+
+Mathematical source:
+
+Standard spherical trigonometry (law of cosines on the sphere — not Korkin-specific) for the scattering-angle formula; Legendre-moment phase-function expansion (BENCHMARK_SPEC.md, paper Eq. 9/41).
+
+Tests possible before full GSIT exists (exact mathematics):
+
+**Rayleigh cross-check independent of the Korkin benchmark**: reconstructing the phase function from Case A's frozen moments `[1.0, 0.0, 0.5]` (`t030_korkin_single_layer_benchmark.yaml`) must match the well-known, textbook, non-Korkin analytic Rayleigh phase function `p(Θ) = 3/4*(1 + cos²Θ)` at several `Θ`; isotropic limiting case (`xk=[1,0,0,...]` gives `p=1` uniformly).
+
+Definition of done:
+
+Rayleigh cross-check and isotropic limit pass to numerical precision.
+
+Independent validation: Textbook analytic Rayleigh phase function (not the Korkin benchmark, not Korkin-specific mathematics).
+
+---
+
+### T030G — TOA-flux normalization and phase-function-moment scaling convention
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: SMALL
+
+Scientific phase: GSIT validation
+
+Objective:
+
+Document and implement, as an explicit, isolated, testable convention, the TOA-flux normalization choice and the resulting `omega_0/2` and `(2k+1)` folding into phase-function moments used by every downstream scattering computation (BENCHMARK_SPEC.md Section 1; paper Eq. 25–30) — isolated specifically because the repository's own errata list several convention-related mistakes (D010/D011), making this a documented, error-prone area worth its own unit rather than being buried inside a scattering-solution task.
+
+Prerequisites:
+
+T030F.
+
+Allowed modules/files:
+
+New module under `src/venus_rt/rt/`; new tests under `tests/korkin/`; may reference (not modify) `t030_korkin_single_layer_benchmark.yaml`'s `phase_function_moments_note` fields.
+
+Mathematical source:
+
+BENCHMARK_SPEC.md Section 1 ("TOA flux, scaling of the phase function and the bottom boundary condition"); paper Eq. 25–30. Independently derived from the described normalization choice, not from the repository's `0.5*ssa*xk` code pattern (that pattern is noted in BENCHMARK_SPEC.md only as *evidence of what convention the paper's own driver code uses*, not as an implementation source).
+
+Tests possible before full GSIT exists (partial exact mathematics / self-consistency):
+
+`omega_0 -> 0` yields no scattering contribution (a self-consistency invariant, reusable T010 `assert_finite`/`assert_non_negative`); documented derivation cross-checked against the frozen `xk` arrays' stated `(2k+1)`-scaling note in the config.
+
+Definition of done:
+
+Convention documented with its derivation; self-consistency invariant tests pass. SUPERVISED because getting a normalization convention subtly wrong is exactly the kind of error the upstream errata list repeatedly — human review of the derivation before it is relied on by later subtasks is warranted.
+
+Independent validation: Internal self-consistency invariants (not the Korkin benchmark — this convention is exercised, not independently validated, until T030N).
+
+---
+
+### T030H — Exact single-scattering solution (closed form, whole atmosphere)
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: AUTO
+
+Cost: MEDIUM
+
+Scientific phase: GSIT validation
+
+Objective:
+
+Implement the exact, closed-form single-scattering (first-order) solution for the whole homogeneous atmosphere (BENCHMARK_SPEC.md Section 1; paper Eq. 16, 18), including the `mu -> mu0` singularity-avoidance branch (paper: Taylor-series expansion), under the T030 sign/coordinate convention.
+
+Prerequisites:
+
+T030F, T030G.
+
+Allowed modules/files:
+
+New module under `src/venus_rt/rt/`; new tests under `tests/korkin/`.
+
+Mathematical source:
+
+Paper Eq. 16 (RTE reduced to single scattering, source integral omitted) and Eq. 18 (closed-form ascending/descending solution with the singularity-avoidance limit). This is conceptually similar to, but functionally and conventionally distinct from, T020's `absorbing_slab_intensity` (no scattering, opposite mu sign, different tau anchor) — **T020 is not reused, extended, or rewritten** (instruction 8).
+
+Tests possible before full GSIT exists (exact mathematics):
+
+`tau -> 0` limit gives zero single-scattering contribution (reuses T010's zero-optical-depth-limit pattern, D008/D009); the general formula and the `mu=mu0` Taylor-expansion branch must agree in the crossover region to a machine-precision-derived tolerance (an analytic L'Hopital-type consistency identity); non-negative/finite output for physical inputs (T010 utilities).
+
+Definition of done:
+
+All exact-math/consistency tests pass; docstring explicitly restates the T030 convention.
+
+Independent validation: Analytic limiting behaviour and branch-consistency (not the Korkin benchmark).
+
+---
+
+### T030I — Element-layer single-scattering accumulation
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: AUTO
+
+Cost: MEDIUM
+
+Scientific phase: GSIT validation
+
+Objective:
+
+Implement the element-layer-by-element-layer single-scattering accumulation (needed once multiple scattering is layered), summing contributions across the T030E grid with appropriate solar- and view-path attenuation.
+
+Prerequisites:
+
+T030E, T030H.
+
+Allowed modules/files:
+
+New module under `src/venus_rt/rt/`; new tests under `tests/korkin/`.
+
+Mathematical source:
+
+Paper Eq. 19 (element-layer single-scattering, alternative to the closed form for use inside the layered multiple-scattering scheme).
+
+Tests possible before full GSIT exists (exact mathematics — a **genuine** convergence study, unlike T020 where none existed to test, D008/D009):
+
+As `nlr -> infinity` at fixed `tau0`, the element-layer-accumulated result must converge to T030H's whole-atmosphere closed form — tested with T010's `richardson_observed_order`/`assert_convergent_sequence` utilities (D008), their first real application in this project.
+
+Definition of done:
+
+Convergence test passes with a pre-registered, machine-precision- or discretisation-error-derived tolerance (not chosen after seeing the result).
+
+Independent validation: Convergence to T030H's independently-derived closed form (not the Korkin benchmark).
+
+---
+
+### T030J — Direct-beam Lambertian surface-reflection term
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: SMALL
+
+Scientific phase: GSIT validation
+
+Objective:
+
+Implement the BOA reflection of the attenuated direct solar beam by a Lambertian surface — the erratum-flagged Eq. 17 (D010/D011: the paper's *printed* equation is missing a `pi/mu_0` factor; "the code also accounts for this factor properly").
+
+Prerequisites:
+
+T030G.
+
+Allowed modules/files:
+
+New module under `src/venus_rt/rt/`; new tests under `tests/korkin/`.
+
+Mathematical source:
+
+**Independently derived** from standard Lambertian-BRDF radiative-transfer boundary-condition theory (reflected diffuse radiance from an attenuated collimated beam off an isotropic reflector) — not from the paper's flawed printed Eq. 17, and not from the repository's code. The known erratum is used only as a cross-check on the independently-derived result, per instruction 1's "the paper/equations are the scientific specification" read together with the documented correction.
+
+Tests possible before full GSIT exists (partial exact mathematics):
+
+Zero-albedo gives zero reflection (exact); energy-boundedness (reflected contribution never exceeds `albedo * attenuated incident flux`, non-negativity via T010 utilities); the independently-derived formula's `pi/mu_0` dependence is checked against the erratum's description as a consistency cross-check (not blind trust of either source alone).
+
+Definition of done:
+
+Derivation documented; boundedness/limiting-case tests pass. SUPERVISED given this is precisely the erratum-flagged, historically error-prone equation.
+
+Independent validation: Standard Lambertian-BRDF theory and energy-boundedness (not the Korkin benchmark, not the paper's printed equation alone).
+
+---
+
+### T030K — Azimuthal/Fourier series representation and accumulation
+
+Status: BACKLOG
+
+Priority: P1
+
+Autonomy: AUTO
+
+Cost: SMALL
+
+Scientific phase: GSIT validation
+
+Objective:
+
+Implement the azimuthal Fourier-cosine decoupling and series-accumulation machinery (`cos(m*delta_phi)` weighting, Kronecker-delta-2 weighting for `m>0`) used to combine per-Fourier-order solutions into the final azimuth-dependent result.
+
+Prerequisites:
+
+T030B (DONE) — purely mathematical, no other subtask dependency.
+
+Allowed modules/files:
+
+New module under `src/venus_rt/rt/`; new tests under `tests/korkin/`.
+
+Mathematical source:
+
+Standard Fourier-series theory (paper Eq. 5–6, 24) — not Korkin-specific.
+
+Tests possible before full GSIT exists (exact mathematics):
+
+Reconstructing a synthetic, known band-limited azimuthal test function from its Fourier coefficients must be exact (a pure Fourier-analysis identity, no RT content at all).
+
+Definition of done:
+
+Exact reconstruction test passes.
+
+Independent validation: Fourier-analysis exactness (not the Korkin benchmark).
+
+---
+
+### T030L — Gauss-Seidel multiple-scattering iteration (per Fourier order)
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: LARGE
+
+Scientific phase: GSIT validation
+
+Objective:
+
+Implement the core numerical method: Gauss-Seidel iterative solution of the azimuthally-decoupled RTE at Gauss quadrature nodes and all vertical levels, for a given Fourier order `m`.
+
+Prerequisites:
+
+T030D, T030G, T030H, T030I.
+
+Allowed modules/files:
+
+New module under `src/venus_rt/rt/`; new tests under `tests/korkin/`.
+
+Mathematical source:
+
+Paper Section 3.6, Eq. 31–37 (scattering-integral matrix-vector formulation, iterative update).
+
+Tests possible before full GSIT exists (partial — this is the core method, full correctness ultimately needs T030N):
+
+Iteration-count convergence behaviour as `nit` increases (T010 convergence utilities); non-negativity/finiteness of intensities at every iteration for physical inputs (T010 utilities); a degenerate, analytically-tractable-by-hand case (e.g. minimal Gauss nodes, single element layer) as an additional sanity check.
+
+Definition of done:
+
+Convergence-behaviour and invariant tests pass; degenerate-case sanity check documented. SUPERVISED and LARGE cost given this is the highest-risk, most consequential subtask — human review before it is trusted is warranted, consistent with CLAUDE.md §37/§38's reservation of closer scrutiny for major numerical-method components.
+
+Independent validation: Convergence behaviour and physical invariants (full correctness only established at T030N against the benchmark — this subtask alone cannot claim more).
+
+---
+
+### T030M — Source-function integration at arbitrary (non-Gauss-node) direction
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: AUTO
+
+Cost: MEDIUM
+
+Scientific phase: GSIT validation
+
+Objective:
+
+Implement evaluation of the RTE solution at the benchmark's specific user-defined `mu` grid (which need not coincide with Gauss nodes), by numerical integration of the source function rather than interpolation, for both ascending and descending directions.
+
+Prerequisites:
+
+T030D, T030L.
+
+Allowed modules/files:
+
+New module under `src/venus_rt/rt/`; new tests under `tests/korkin/`.
+
+Mathematical source:
+
+Paper Section 3.6.2 (source-function integration, descending and ascending).
+
+Tests possible before full GSIT exists (exact-math-like internal consistency):
+
+Evaluating at a value coincident with an existing Gauss node must reproduce T030L's Gauss-node solution at that node, to numerical precision — an internal consistency check independent of the Korkin benchmark table.
+
+Definition of done:
+
+Internal consistency test passes.
+
+Independent validation: Self-consistency against T030L's independently-obtained Gauss-node solution (not the Korkin benchmark).
+
+---
+
+### T030N — Benchmark adapter: case assembly and comparison
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: GSIT validation
+
+Objective:
+
+Assemble the full pipeline (T030C–M) into the two frozen benchmark cases (Rayleigh, Aerosol+Lambertian-surface) exactly as parameterised in `t030_korkin_single_layer_benchmark.yaml`, compute TOA/BOA output at the benchmark's SZA/mu/azimuth grid, and compare against the archived reference table using the resolved error metric (this task, D012).
+
+Prerequisites:
+
+T030C–M (all).
+
+Allowed modules/files:
+
+New module under `src/venus_rt/rt/`; new tests under `tests/korkin/`; a provenance run under `results/runs/` (CLAUDE.md §23, matching the T020 pattern, D009).
+
+Mathematical source:
+
+The full frozen specification, `tests/korkin/BENCHMARK_SPEC.md`.
+
+Tests possible before full GSIT exists:
+
+None — this subtask *is* the benchmark comparison; by construction it can only be tested once T030C–M exist.
+
+Definition of done:
+
+Both cases run; relative errors (max/mean, TOA/BOA) computed and compared against the pre-registered AUTHOR-REPORTED BENCHMARK TOLERANCE (this task/D011); result — pass or fail — recorded honestly in VALIDATION_MATRIX.md V2 (PASS only if within tolerance; FAIL with documented failure classification, CLAUDE.md §31, otherwise) and a `results/runs/` provenance artifact saved regardless of outcome. SUPERVISED: promoting V2 to PASS is a scientifically significant claim warranting review.
+
+Independent validation: The archived Korkin benchmark table itself (`data/benchmark/korkin_gsit/test_gsit_Rayleigh_Aerosol_srf.txt`) — this is the one subtask where that comparison is the point, not a shortcut around independent implementation.
+
+---
+
 ### T030 — Reproduce original Korkin GSIT benchmark
 
-Status: BACKLOG (unblocked — benchmark specification frozen, T030A/D011; not yet implemented)
+Status: BACKLOG (parent/tracking task — decomposed into T030C–T030N, D012; satisfied when all subtasks are DONE and T030N's benchmark comparison is recorded, pass or fail, in VALIDATION_MATRIX.md V2)
 
 Priority: P0
 
@@ -235,15 +749,15 @@ Scientific phase: GSIT validation
 
 Prerequisites:
 
-T020. T030A (specification freeze, DONE).
+T020. T030A (specification freeze, DONE). T030B (decomposition + zero-reference resolution, DONE).
 
 Required evidence:
 
-Verified Korkin publication and benchmark definition — satisfied, see `tests/korkin/BENCHMARK_SPEC.md` and `experiments/configs/t030_korkin_single_layer_benchmark.yaml` (DECISIONS.md D011).
+Verified Korkin publication and benchmark definition — satisfied, see `tests/korkin/BENCHMARK_SPEC.md` and `experiments/configs/t030_korkin_single_layer_benchmark.yaml` (DECISIONS.md D011/D012).
 
 Definition of done:
 
-Calculated quantities satisfy a pre-defined, literature-supported numerical tolerance without modifying the benchmark definition. Implementation must be independent of the unlicensed upstream source code (reference-only; DECISIONS.md D011) — no copying, line-by-line translation, or structural mirroring of `korkins/gsit`.
+Calculated quantities satisfy a pre-defined, literature-supported numerical tolerance without modifying the benchmark definition. Implementation must be independent of the unlicensed upstream source code (reference-only; DECISIONS.md D011) — no copying, line-by-line translation, or structural mirroring of `korkins/gsit`. Concretely: T030C through T030N (below) each DONE per their own definitions of done, culminating in T030N's honest pass/fail record.
 
 ---
 

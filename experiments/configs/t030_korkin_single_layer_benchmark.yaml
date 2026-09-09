@@ -80,7 +80,7 @@
   "comparison_metric": {
     "formula": "relative_error_percent(sim, ref) = abs(sim - ref) / abs(ref) * 100",
     "aggregation": "computed per row, then separately for TOA (mu<0) and BOA (mu>0) subsets, and separately as max and mean, for each case independently",
-    "zero_reference_handling": "BENCHMARK PARAMETER UNRESOLVED -- not stated by the paper or repository; no exact-zero values observed in the archived reference table, but T030 must define and document its own floor/handling before implementation"
+    "zero_reference_handling": "RESOLVED (T030B, D012): full numerical inspection of all 80 rows in both columns found no zero, negative, or non-finite reference values; global minimum absolute reference intensity is 0.046025 (Aerosol+Surface, SZA=45 AZA=180 mu=+0.8), Rayleigh column minimum is 0.0620719 -- neither near machine precision. The plain relative-error formula above is valid unmodified for every benchmark row; no hybrid absolute/relative rule or floor is needed."
   },
 
   "tolerances": {
