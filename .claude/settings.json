@@ -1,4 +1,40 @@
 {
+  "permissions": {
+    "deny": [
+      "Edit(data/raw/**)",
+      "Write(data/raw/**)",
+
+      "Bash(git push)",
+      "Bash(git push *)",
+      "Bash(git reset --hard)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean -f)",
+      "Bash(git clean -f *)",
+      "Bash(git clean -fd)",
+      "Bash(git clean -fd *)",
+      "Bash(git clean --force)",
+      "Bash(git clean --force *)",
+
+      "Bash(rm -rf)",
+      "Bash(rm -rf *)",
+      "Bash(rm -fr)",
+      "Bash(rm -fr *)",
+
+      "Bash(pip install *)",
+      "Bash(pip3 install *)",
+      "Bash(conda install *)",
+      "Bash(mamba install *)",
+      "Bash(apt install *)",
+      "Bash(apt-get install *)",
+      "Bash(npm install *)",
+
+      "Bash(sudo *)",
+      "Bash(ssh *)",
+      "Bash(scp *)",
+      "Bash(rsync *)"
+    ],
+    "disableBypassPermissionsMode": "disable"
+  },
   "hooks": {
     "PreToolUse": [
       {

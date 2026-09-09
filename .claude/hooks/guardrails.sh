@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -uo pipefail
+# Note: deliberately NOT `set -e`. Every exit path below is explicit so that
+# an unexpected error still produces a well-formed hookSpecificOutput deny
+# decision instead of the script aborting silently with no output at all.
 
 INPUT="$(cat)"
 ROOT="${CLAUDE_PROJECT_DIR:-$(pwd)}"
-
-TOOL="$(printf '%s' "$INPUT" | jq -r '.tool_name // ""')"
-FILE="$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // ""')"
-COMMAND="$(printf '%s' "$INPUT" | jq -r '.tool_input.command // ""')"
 
 deny() {
   local reason="$1"
@@ -23,8 +22,28 @@ deny() {
 }
 
 # -----------------------------------------------------
-# UNIVERSAL RAW-DATA PROTECTION
+# FAIL SAFE ON MALFORMED / UNPARSEABLE INPUT
 # -----------------------------------------------------
+# If stdin is not valid JSON, or a field cannot be extracted, deny rather
+# than let `jq` errors propagate into ambiguous non-zero-exit behaviour.
+
+if ! printf '%s' "$INPUT" | jq empty >/dev/null 2>&1; then
+  deny "guardrails.sh received malformed/unparseable tool input; failing safe (deny)."
+fi
+
+TOOL="$(printf '%s' "$INPUT" | jq -r '.tool_name // ""' 2>/dev/null)" \
+  || deny "guardrails.sh could not read tool_name; failing safe (deny)."
+FILE="$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // ""' 2>/dev/null)" \
+  || deny "guardrails.sh could not read tool_input.file_path; failing safe (deny)."
+COMMAND="$(printf '%s' "$INPUT" | jq -r '.tool_input.command // ""' 2>/dev/null)" \
+  || deny "guardrails.sh could not read tool_input.command; failing safe (deny)."
+
+# -----------------------------------------------------
+# UNIVERSAL RAW-DATA PROTECTION — Edit/Write tools
+# -----------------------------------------------------
+# Linux absolute paths use forward slashes throughout, so ROOT-prefixed and
+# repo-relative matching both work reliably here (unlike the native-Windows
+# preflight, where backslash paths defeated this same case-pattern match).
 
 if [[ "$TOOL" == "Edit" || "$TOOL" == "Write" ]]; then
   case "$FILE" in
@@ -32,6 +51,21 @@ if [[ "$TOOL" == "Edit" || "$TOOL" == "Write" ]]; then
       deny "data/raw is immutable. Create derived products in data/processed instead."
       ;;
   esac
+fi
+
+# -----------------------------------------------------
+# UNIVERSAL RAW-DATA PROTECTION — Bash commands
+# -----------------------------------------------------
+# The Edit/Write check above cannot see a raw-data mutation performed via
+# Bash (rm/mv/cp/dd/tee/sed -i/shell redirection). Deny any Bash command
+# that names data/raw together with a write/move/delete-shaped operation.
+
+if [[ "$TOOL" == "Bash" ]] && printf '%s' "$COMMAND" | grep -Eq 'data/raw'; then
+  if printf '%s' "$COMMAND" | grep -Eqi \
+    '(^|[;&|[:space:]])(rm|mv|dd|shred|truncate)[[:space:]]|>>?[[:space:]]*[^[:space:]]*data/raw|tee[[:space:]]+[^;&|]*data/raw|sed[[:space:]]+-i|cp[[:space:]]+[^;&|]*-[a-zA-Z]*f'
+  then
+    deny "data/raw is immutable. Bash commands that write, move or delete under data/raw are blocked; create derived products in data/processed instead."
+  fi
 fi
 
 # -----------------------------------------------------
@@ -79,9 +113,22 @@ fi
 if [[ "$TOOL" == "Bash" ]]; then
 
   if printf '%s' "$COMMAND" | grep -Eqi \
-    '(^|[;&|[:space:]])(sudo|su|ssh|scp)[[:space:]]|rm[[:space:]]+-[^[:space:]]*r[^[:space:]]*f|git[[:space:]]+reset[[:space:]]+--hard|git[[:space:]]+clean[[:space:]]+-|git[[:space:]]+push|pip[[:space:]]+install|conda[[:space:]]+install|apt(-get)?[[:space:]]+|dnf[[:space:]]+|yum[[:space:]]+|pacman[[:space:]]+|curl[^|;]*\|[[:space:]]*(sh|bash)|wget[^|;]*\|[[:space:]]*(sh|bash)'
+    '(^|[;&|[:space:]])(sudo|su|ssh|scp|rsync)[[:space:]]|git[[:space:]]+reset[[:space:]]+--hard|git[[:space:]]+clean[[:space:]]+-|git[[:space:]]+push|pip3?[[:space:]]+install|conda[[:space:]]+install|mamba[[:space:]]+install|npm[[:space:]]+install|apt(-get)?[[:space:]]+|dnf[[:space:]]+|yum[[:space:]]+|pacman[[:space:]]+|curl[^|;]*\|[[:space:]]*(sh|bash)|wget[^|;]*\|[[:space:]]*(sh|bash)'
   then
     deny "Command blocked by Venus-RT autonomous safety policy."
+  fi
+
+  # `rm` recursive+force: checked independently of flag order/grouping so
+  # both `rm -rf` and `rm -fr` (and split `-r -f` / `--recursive --force`)
+  # are caught — a plain `-r...f` ordering regex misses the `-fr` spelling.
+  if printf '%s' "$COMMAND" | grep -Eqi '(^|[;&|[:space:]])rm[[:space:]]'; then
+    HAS_RECURSIVE=0
+    HAS_FORCE=0
+    printf '%s' "$COMMAND" | grep -Eq -- '(^|[;&|[:space:]])rm[[:space:]].*(-[a-zA-Z]*[rR][a-zA-Z]*([[:space:]]|$)|--recursive)' && HAS_RECURSIVE=1
+    printf '%s' "$COMMAND" | grep -Eq -- '(^|[;&|[:space:]])rm[[:space:]].*(-[a-zA-Z]*f[a-zA-Z]*([[:space:]]|$)|--force)' && HAS_FORCE=1
+    if [[ "$HAS_RECURSIVE" == "1" && "$HAS_FORCE" == "1" ]]; then
+      deny "Command blocked by Venus-RT autonomous safety policy."
+    fi
   fi
 fi
 

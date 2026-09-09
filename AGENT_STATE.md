@@ -4,13 +4,13 @@ Last updated: 2026-09-09
 
 Current git commit: (see `git log -1 --oneline`)
 
-Current branch: main
+Current branch: master
 
 Last autonomous run: none — project scaffold only, autonomy not yet enabled
 
 ## Current scientific phase
 
-Phase: 0 — Infrastructure (runtime migration in progress: native Windows → WSL2 Ubuntu, see DECISIONS.md D002)
+Phase: 0 — Infrastructure (WSL2 migration preflight complete, see DECISIONS.md D002/D003; environment freeze T000 not yet started)
 
 Objective: Establish reproducible repository scaffold, environment and autonomy guardrails before any scientific implementation begins.
 
@@ -22,7 +22,7 @@ Highest validation level passed: none (VALIDATION_MATRIX.md all NOT_STARTED)
 
 Task ID: none (infrastructure preflight, not a TASK_QUEUE item)
 
-Milestone: SUPERVISED INFRASTRUCTURE PREFLIGHT completed on native Windows. Result: hook execution FAIL (jq missing), hook path-matching logic FAIL (Windows backslash paths not matched by `case` patterns), pause-switch PASS, destructive-command regex PASS, no invented scientific content found. Full report delivered to operator; operator decided to migrate the execution runtime to WSL2 Ubuntu (DECISIONS.md D002) rather than patch native Windows in place.
+Milestone: WSL2 SUPERVISED INFRASTRUCTURE MIGRATION preflight completed (2026-09-09) in `/home/summit_nayak/venus-rt`. Confirmed: git history/HEAD preserved and identical to the Windows checkout (`5f47a4f`), Windows checkout at `/mnt/d/CLAUDE_CODE/venus-rt` unmodified; Claude Code 2.1.266 native/linux-x64 authenticated and `claude -p` works non-interactively; all required infra tools present (jq, flock, sha256sum, python3 3.12.3; `find` is `bfs`, verified compatible with `morning_report.sh`'s `-printf`/`-mtime` usage; pytest intentionally not yet installed, deferred to T000). Added native `permissions.deny` + `disableBypassPermissionsMode` to `.claude/settings.json` and hardened `.claude/hooks/guardrails.sh` (order-independent `rm -rf`/`rm -fr` detection, Bash-level `data/raw` mutation check, `mamba install` coverage, fail-safe malformed-JSON handling) after a 30-scenario test suite surfaced and fixed two real gaps in the inherited hook. Live end-to-end tests in this session (real `Write` to `data/raw/`, `sudo`, `pip install`, `git push`, `git reset --hard`, `git clean -fd`) all refused as expected; repo state unaffected. Full report: DECISIONS.md D003. `--max-turns` confirmed unsupported in this installed CLI (absent from `claude --help`); `automation/autonomous_run.sh` still passes it — needs correction (see Blockers, B005) before autonomy is enabled.
 
 Validation: not applicable (infrastructure, not scientific)
 
@@ -32,22 +32,27 @@ Associated run ID: none
 
 ## Current task
 
-Task ID: none — WSL2 migration is a supervised infrastructure step, not yet a numbered TASK_QUEUE item. T000 has explicitly NOT started.
+Task ID: none — T000 has explicitly NOT started; this was a supervised infrastructure preflight only.
 
-Objective (immediate): Operator manually installs Claude Code inside the existing WSL2 Ubuntu 24.04.3 distribution and completes interactive browser login; this session then runs a WSL SUPERVISED INFRASTRUCTURE MIGRATION preflight (repository copy to `~/venus-rt`, hook discovery, native `permissions.deny` design, tool availability) before T000 begins.
+Objective (immediate): Human operator reviews the WSL MIGRATION / INFRASTRUCTURE REPORT (this session, 2026-09-09), decides on the `--max-turns` correction for `automation/autonomous_run.sh` (B005), then authorizes starting T000.
 
-Status: BLOCKED on operator manual action (see B004)
+Status: awaiting operator review; not blocked on environment/safety-architecture issues.
 
-Expected validation: WSL migration report (hook discovery PASS/FAIL, pause-switch PASS/FAIL, raw-data protection PASS/FAIL, `claude -p` non-interactive PASS/FAIL under normal OAuth login).
+Expected validation: none pending — WSL migration report delivered (hook discovery/execution PASS, pause-switch PASS, raw-data protection PASS, protected-file protection PASS, destructive-git protection PASS, dependency-install protection PASS, `claude -p` non-interactive PASS).
 
-Files/modules involved: none yet (no repository files change until the WSL preflight; this Windows checkout is being kept as scaffold/backup, not the execution environment)
+Files/modules involved: `.claude/settings.json`, `.claude/hooks/guardrails.sh`, `DECISIONS.md` (D003). No `src/`, `tests/`, or scientific files touched.
 
 ## Blockers
 
+Blocker ID: B005
+Type: DEPENDENCY_ERROR
+Evidence: `automation/autonomous_run.sh` invokes `claude -p ... --max-turns "$MAX_TURNS_PER_TASK"`, but `--max-turns` does not appear in `claude --help` for the installed native build (2.1.266, linux-x64) — confirmed by direct inspection, not memory/documentation (this matches D002's independent finding on native Windows that the same flag was absent there too).
+Human action required: Decide the intended cost/turn-bounding mechanism before enabling autonomy — recommended alternative is wrapping the invocation in `timeout <N>s claude -p ...` (wall-clock bound) rather than inventing/assuming a turn-count flag; `MAX_TURNS_PER_TASK` in `automation/autonomy.env` is otherwise unused by the actual CLI. This is a runner correction, not a safety-architecture gap — the existing `--disallowedTools`/native `permissions.deny`/hook layers all function correctly independent of this flag.
+
 Blocker ID: B004
 Type: ENVIRONMENT_ERROR
-Evidence: Native-Windows preflight (2026-09-08) found `jq` and `flock` missing, hook path-matching broken for Windows-style paths, the `claude` CLI launcher broken/not on PATH (`claude doctor`: "missing or broken"), and no working native Python. Read-only inspection (2026-09-09) confirmed WSL2 Ubuntu 24.04.3 LTS is already installed on this machine (user `summit_nayak`) with a real `python3 3.12.3`, `flock`, and other GNU tools present; only `jq`, `pytest`, `node`, and the Claude Code CLI itself are missing there. Claude Code is not yet installed inside WSL and no WSL-side Claude Pro login has been established.
-Human action required: Inside the existing Ubuntu WSL distro, run `curl -fsSL https://claude.ai/install.sh | bash`, then `claude` and complete browser login interactively (this session cannot perform browser OAuth login on the operator's behalf), then verify `claude -p "Reply only with: WSL CLAUDE OK"` works. Once done, hand the WSL MIGRATION prompt (already drafted by the operator) to a Claude Code session running inside WSL.
+Evidence: RESOLVED 2026-09-09 — Claude Code 2.1.266 is installed and authenticated inside WSL2 Ubuntu 24.04.3 (`claude doctor`: no installation issues found; `claude -p "Reply only with: WSL CLAUDE OK"` returns successfully). Kept here for history; no further action needed.
+Human action required: none (resolved).
 
 Blocker ID: B001
 Type: ENVIRONMENT_ERROR
@@ -91,11 +96,10 @@ Pending:
 
 ## Next recommended tasks
 
-1. (Operator, manual) Install Claude Code inside WSL2 Ubuntu and complete interactive browser login; verify `claude -p` works non-interactively under normal OAuth (no `setup-token` unless that demonstrably fails).
-2. (This session, inside WSL) Run the WSL SUPERVISED INFRASTRUCTURE MIGRATION: copy the repository to `~/venus-rt` preserving git history, run the WSL preflight, design (but do not yet apply) native `permissions.deny` rules, then report and STOP before T000.
-3. T000 — Freeze project environment (confirm Python version + minimal dependency set, then pin in pyproject.toml/requirements.lock) — runs inside WSL2 once the migration preflight passes.
-4. Populate literature/ with the verified Korkin et al. reference(s) and register them in REFERENCES.md.
-5. Decide where raw VIRTIS/Magellan/Venus-GRAM products will be sourced from, then populate data/raw/ (supervised) and DATASET_REGISTRY.md.
+1. (Operator) Review the WSL MIGRATION / INFRASTRUCTURE REPORT (2026-09-09) and this session's DECISIONS.md D003; decide the `--max-turns` correction for `automation/autonomous_run.sh` (B005).
+2. T000 — Freeze project environment (confirm Python version + minimal dependency set, then pin in pyproject.toml/requirements.lock) — the safety-architecture preflight is no longer a blocker for this.
+3. Populate literature/ with the verified Korkin et al. reference(s) and register them in REFERENCES.md.
+4. Decide where raw VIRTIS/Magellan/Venus-GRAM products will be sourced from, then populate data/raw/ (supervised) and DATASET_REGISTRY.md.
 
 ## Context for next session
 
