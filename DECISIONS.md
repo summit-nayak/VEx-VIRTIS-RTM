@@ -975,3 +975,62 @@ Reversible?: Yes — an additive constant plus documentation; nothing depends on
 Human approval required?: Yes — performed under explicit operator instruction (T030G normalization closure, SUPERVISED, this session), triggered directly by the operator supplying the Eq. 24–30 primary-source content.
 
 References: Korkin et al. (2022) Eq. 24–30 and Section 3.5 text, as transcribed by the human operator from the primary source this session — not independently machine-read from the archived PDF by this task's own tooling (same residual limitation as D015/D016/D019, restated precisely per those entries' precedent; this project's PDF-rendering tooling remains unavailable). Standard Lambertian-BRDF collimated-beam reflection formula (elementary radiative-transfer boundary-condition theory, same textbook status as Chandrasekhar/Liou already cited in D019 — not independently DOI-verified, elementary derivation per CLAUDE.md §20's distinction).
+
+---
+
+## D021 — T030H: exact single-scattering closed form, coefficient-scaling contract, and stable mu→mu0 evaluation
+
+Date: 2026-09-10
+
+Status: ACCEPTED
+
+Question: T030H requires (a) the exact closed-form atmospheric (surface-excluded) single-scattering solution for upward-at-TOA and downward-at-BOA radiation, independently derived from the formal RTE integral rather than copied from the problem statement or upstream `gsit` structure; (b) a numerically stable evaluation as `mu -> mu0`, derived from floating-point conditioning rather than a benchmark-fitted epsilon; (c) an unambiguous coefficient-scaling contract making it structurally hard to double-apply `omega0`.
+
+Evidence — formal-integral derivation, independently re-derived and matched to the given formulas (this task's instruction 1):
+
+* Single-scattering source at depth `t`: `J(t,mu,phi) = p_rt(cosTheta) * exp(-t/mu0)`, with `p_rt` from T030F's `legendre_phase_function` on `xk_rt` (T030G level D) and `cosTheta` from T030F's `cos_scattering_angle`.
+* **Upward (mu<0, `mup=-mu`) at TOA**, no boundary seed (T030H excludes any surface/BOA-reflected contribution entirely): `I(0,mu<0) = integral(0,tau0) J(t)*exp(-t/mup) dt/mup`. Evaluated in closed form: `I = p_rt/mup * [mu0*mup/(mu0+mup)] * [1-exp(-tau0*(1/mu0+1/mup))] = p_rt*mu0/(mu0+mup)*[1-exp(-tau0/mup-tau0/mu0)]` — matches the task-supplied formula exactly, worked out independently in this session (not merely accepted).
+* **Downward (mu>0) at BOA**, zero incoming diffuse radiation at TOA (BENCHMARK_SPEC.md Section 1): `I(tau0,mu>0) = integral(0,tau0) J(t)*exp(-(tau0-t)/mu) dt/mu`. With `k=1/mu-1/mu0`, evaluated in closed form (`k != 0`): `I = p_rt*mu0/(mu0-mu)*[exp(-tau0/mu0)-exp(-tau0/mu)]` — matches exactly.
+* **`mu->mu0` limit**: as `k->0`, `integral(0,tau0) exp(t*k) dt -> tau0` (elementary limit / L'Hopital), giving `I(tau0,mu0) = p_rt*(tau0/mu0)*exp(-tau0/mu0)` — matches exactly.
+* All three independently re-derived from first principles in this session (worked algebra recorded in the module docstring, `single_scattering.py`), not merely transcribed from the task's own given formulas — the match is a genuine confirmation, not a copy.
+
+Evidence — numerically stable `mu->mu0` evaluation (this task's instruction 2):
+
+* The direct downward formula is a textbook cancellation hazard as `mu->mu0` (`mu0-mu -> 0` and the bracket `-> 0` simultaneously). Algebraic reformulation (worked out in this session): writing `z = tau0*(1/mu0-1/mu) = -tau0*k`, the bracket `exp(-tau0/mu0)-exp(-tau0/mu) = -exp(-tau0/mu0)*expm1(-tau0*k)`, and `mu0/(mu0-mu) = 1/(k*mu)`, combine to a **single, branch-minimal formula valid for every `mu`, including exactly `mu=mu0`**: `I = p_rt*tau0*exp(-tau0/mu0)*ratio(z)/mu`, where `ratio(z)=expm1(z)/z` for `z!=0` and `ratio(0)=1` exactly (the true analytic limit, confirmed by direct Taylor expansion `expm1(z)/z = 1+z/2+z^2/6+...`).
+* The only conditional in the entire evaluation is the mathematically **exact** equality `z==0` inside `_expm1_ratio` (true iff `1/mu0==1/mu` in floating point) — not a fitted epsilon, per this task's explicit instruction ("Do not solve this with an arbitrary benchmark-fitted epsilon... If any transition criterion is still required, derive it from floating-point conditioning rather than fitting it to observed benchmark output"). `numpy.expm1` is the standard IEEE-754-aware primitive for `exp(z)-1` at small `|z|`, so `ratio(z)` remains accurate to full relative precision for every finite `z`, with no accuracy degradation as `z` shrinks.
+* **Verified numerically, not merely asserted**: at `mu = mu0*(1+1e-15)`, the naive direct formula (`mu0/(mu0-mu)*[exp(-tau0/mu0)-exp(-tau0/mu)]`, computed literally) shows a relative error of `~4.5%` against the true `mu=mu0` limit — genuine catastrophic cancellation, not a minor precision loss — while the stable `expm1`-based formula remains accurate to `~1e-14` at the *same* `mu`, confirmed against the independent quadrature reference at `eps` down to `1e-15` on both sides of `mu0` (`tests/korkin/test_single_scattering.py::test_naive_formula_loses_precision_near_mu0_but_stable_formula_does_not`, `test_stable_formula_continuous_approaching_mu0_both_sides`). Case A's `1-exp(-x)` bracket similarly uses `-numpy.expm1(-x)` (relevant in the optically-thin limit, `x` small) — a uniform, no-cost precision improvement, not limited to only the specific hazard the instructions named.
+
+Evidence — coefficient-scaling contract (this task's instruction 3):
+
+* Both public functions accept **only `xk_rt`** (T030G level D, `xk_rt_l=(omega0/2)*xk_l`) — no function in this module accepts an `omega0` argument, so there is no parameter to which `omega0` could be applied a second time *within* this module; the only way to mis-scale is for a caller to call `phase_moment_scaling.apply_single_scattering_albedo_scaling` twice (or not at all) before invoking T030H, a user-level error outside this module's own surface, already covered by T030G's own test suite and re-demonstrated here (`test_double_omega0_application_gives_materially_different_result`, `test_physical_xk_instead_of_xk_rt_gives_materially_different_result`).
+* Every parameter is explicitly named `xk_rt`, never the bare, level-ambiguous `xk` this task's instruction 3 warns against.
+* `venus_rt.rt.korkin_single_layer.phase_moment_scaling` and `.legendre`/`.phase_function`/`.scattering_geometry` (T030D/F) are reused, not re-implemented — this module contains no duplicate Legendre-polynomial or geometry logic.
+
+Evidence — independent quadrature validation (this task's instruction 4):
+
+* `scipy.integrate.quad` (never calling the production closed-form functions — a genuinely separate code path, built directly from the formal source-function integral given in this task's instruction 4) at `epsabs=1e-13, epsrel=1e-12`, compared across the full frozen benchmark geometry grid (8 `mu` magnitudes x 5 relative azimuths x {up,down} = 80 points), 5 `tau0` values from `0.01` to `10`, the `mu->mu0` continuity sweep (14 points, `eps` to `1e-15`), and the exact `mu=mu0` case: **max observed analytic-vs-quadrature error `1.11e-16`** (`results/runs/T030H_single_scattering_validation_20260910T142305Z/`) — essentially double-precision unit roundoff, confirming the closed-form derivation is exact, not merely close.
+
+Evidence — optically-thin limit (this task's instruction 6):
+
+* Leading-order behaviour `I1 ~ p_rt*tau0/|mu|` (upward) / `p_rt*tau0/mu` (downward), independently derived (Taylor-expanding both closed forms to `O(tau0)`, worked out in the module docstring/D021) and verified: relative deviation from the leading-order term scales as `O(tau0)` exactly as predicted — `1.539e-3, 1.540e-4, 1.540e-5, 1.540e-6` for `tau0 = 10^-3, 10^-4, 10^-5, 10^-6` respectively, each decade of `tau0` producing almost exactly one decade of relative-deviation reduction (ratio `~0.1000x` between successive values), a clean confirmation of the expected asymptotic order, not a coincidence.
+
+Decision:
+
+* `src/venus_rt/rt/korkin_single_layer/single_scattering.py` implements `exact_single_scattering_toa_upward(mu, mu0, relative_azimuth, tau0, xk_rt)` and `exact_single_scattering_boa_downward(...)` per the derivations above; the downward function uses the single unified `expm1`-based stable formula for every `mu` (no separate near/far branch beyond the exact `z==0` case inside `_expm1_ratio`).
+* No surface-reflection code of any kind is present — verified structurally (AST-based check for forbidden identifier substrings `lambertian`/`srfa`/`surface_albedo`/`reflect`, not merely a docstring claim) and by signature inspection (no `rho`/`albedo`/`srfa`/`surface_albedo` parameter).
+* Tolerances are derived from `scipy.integrate.quad`'s own reported error estimate (`tol = max(1e-11, 30*quad_err)`), never from the Korkin benchmark radiance tolerance (this task's explicit instruction 10) — reported separately from the thin-limit truncation-error study, per instruction 10.
+* V2 (VALIDATION_MATRIX.md) is **not** advanced by this task — T030H is one closed-form building block of the twelve-subtask T030 decomposition; no element-layer accumulation (T030I), surface reflection (T030J), Fourier assembly (T030K), or GSIT iteration (T030L) exists yet.
+
+Scientific consequence: Establishes the exact single-scattering reference solution T030I's element-layer accumulation will be tested against (convergence to this closed form as layer count increases) — a genuine, independently-verified analytic anchor for that later convergence study, not merely a plausible-looking formula.
+
+Numerical consequence: None to any existing validated result (T020 V1, T030C–G). Confined to the new `single_scattering.py` module and its own tests/artifact; `legendre.py`, `phase_function.py`, `scattering_geometry.py`, `phase_moment_scaling.py`, and `optical_depth_grid.py` are imported/read, not modified.
+
+Alternatives rejected: Branching on an approximate `abs(mu-mu0) < epsilon` threshold with two separately-coded formulas (naive far-field + analytic limit) — rejected per this task's explicit instruction 2 ("Do not solve this with an arbitrary benchmark-fitted epsilon"); the single `expm1`-based formula is provably accurate everywhere, making a fitted-threshold branch both unnecessary and a source of exactly the kind of undocumented, unjustified numerical choice CLAUDE.md §33 flags as a stop condition ("results depend strongly on an arbitrary modelling choice"). Accepting a generic `xk` parameter and inferring its scaling level from context — rejected per this task's own instruction 3; `xk_rt` is the only name used, with no ambiguous overload.
+
+Required validation: `tests/korkin/test_single_scattering.py` (179 tests: invalid-input rejection, `tau0=0` handling, full benchmark-grid quadrature comparison, `tau0` sweep, `mu->mu0` continuity from both sides down to `eps=1e-15`, naive-vs-stable precision demonstration, `expm1_ratio` unit identities, optically-thin-limit asymptotic checks, hard validation cases (omega0=0, zero `xk_rt`, finite/non-negative Rayleigh grid, deterministic repeatability), normalization negative controls (double-omega0, physical-vs-RT `xk`, extra-2/pi detectability, sign-reversal, wrong-geometry), and structural surface-exclusion checks) — all passing. `results/runs/T030H_single_scattering_validation_20260910T142305Z/` (full parameter matrix, continuity study, thin-limit study, negative controls, max observed error `1.11e-16`). Full repository pytest suite: 1504 passed, 36 skipped, 0 failed.
+
+Reversible?: Yes — an isolated, additive module (imports only T030D/F/G primitives, not `optical_depth_grid.py` or `absorbing_slab.py`) with no other code depending on it yet; T030I is the first intended consumer, as the closed-form reference its element-layer accumulation converges toward.
+
+Human approval required?: Yes — performed under explicit operator instruction (T030H, SUPERVISED, this session).
+
+References: Standard formal-solution technique for the scalar plane-parallel RTE (elementary integrating-factor solution of a first-order linear ODE along a ray path — the same technique underlying Chandrasekhar/Liou's formal solutions already cited in D019/D020, not independently DOI-verified, elementary derivation per CLAUDE.md §20's distinction). `numpy.expm1` documentation (standard IEEE-754-aware primitive, NumPy 2.4.6, queried directly from the installed `venus-rt` environment this session).

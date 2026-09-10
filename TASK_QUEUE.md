@@ -481,7 +481,7 @@ TOA solar-flux normalization (paper Eq. 25/17/28–30) **RESOLVED 2026-09-10, DE
 
 ### T030H — Exact single-scattering solution (closed form, whole atmosphere)
 
-Status: BACKLOG
+Status: DONE (2026-09-10, DECISIONS.md D021)
 
 Priority: P0
 
@@ -516,6 +516,8 @@ Definition of done:
 All exact-math/consistency tests pass; docstring explicitly restates the T030 convention.
 
 Independent validation: Analytic limiting behaviour and branch-consistency (not the Korkin benchmark).
+
+**Completed** (D021): `src/venus_rt/rt/korkin_single_layer/single_scattering.py` — `exact_single_scattering_toa_upward(mu, mu0, relative_azimuth, tau0, xk_rt)` and `exact_single_scattering_boa_downward(...)`, both derived independently from the formal RTE source integral (not copied from `gsit` or from the task's given formulas — worked out from first principles and confirmed to match, module docstring + D021). **Atmosphere only, no surface reflection** — verified structurally (AST identifier check + signature inspection, not merely a docstring claim). **Coefficient contract**: both functions accept ONLY `xk_rt` (T030G level D, already `omega0/2`-scaled) — no `omega0` parameter anywhere in this module, making double-application of the albedo scaling structurally impossible from within it. **Numerically stable `mu->mu0` evaluation**: a single, branch-minimal `expm1`-based reformulation (`I = p_rt*tau0*exp(-tau0/mu0)*ratio(z)/mu`, `ratio(z)=expm1(z)/z`, exact `1.0` at `z=0`) used uniformly for *every* `mu`, with the only conditional being the mathematically exact equality `z==0` — no fitted epsilon. Demonstrated the naive direct formula loses `~4.5%` precision at `mu=mu0*(1+1e-15)` while the stable formula remains accurate to `~1e-14` at the same point. `tests/korkin/test_single_scattering.py`: 179 tests — invalid-input rejection, `tau0=0` handling, full 80-point benchmark-grid quadrature comparison (`scipy.integrate.quad`, independent code path, never calling the production functions), `tau0` sweep (0.01 to 10), `mu->mu0` continuity from both sides down to `eps=1e-15`, `expm1_ratio` unit identities, optically-thin-limit checks (leading-order `p_rt*tau0/|mu|`, relative deviation confirmed `O(tau0)`), hard validation cases, normalization negative controls (double-omega0, physical-vs-RT `xk`, extra-2/pi, sign-reversal, wrong-geometry — all detectable), deterministic repeatability — all passing. Max observed analytic-vs-quadrature error `1.11e-16`. Validation artifact: `results/runs/T030H_single_scattering_validation_20260910T142305Z/`. Full repository pytest suite: 1504 passed, 36 skipped, 0 failed. VALIDATION_MATRIX.md V2 **not** advanced (still `NOT_STARTED`). T030I is next but not started.
 
 ---
 
