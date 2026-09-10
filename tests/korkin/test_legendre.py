@@ -334,18 +334,54 @@ def test_korkin_q_parity(l, m, x):
 
 
 # ---------------------------------------------------------------------------
+# Korkin Table 2: literal primary-source low-order Q_k^m expressions
+#
+# DECISIONS.md D016: the human operator supplied these three expressions
+# as a direct transcription of Korkin et al. (2022) Table 2 (NTRS-indexed
+# manuscript). This project's own tooling still has not machine-read the
+# literal typeset PDF (no poppler/PDF-text library available in this
+# environment -- see module docstring / D015/D016); these values are
+# recorded here as a human-operator primary-source transcription, tested
+# against this module's output as an independent regression fixture
+# distinct from (though numerically identical to) the hand-derived
+# closed forms below -- a second, differently-sourced confirmation of the
+# same convention, not a re-derivation of it.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("x", _X_SAMPLES)
+def test_korkin_q_matches_table2_primary_source(x):
+    """Korkin et al. (2022) Table 2 (primary-source transcription,
+    DECISIONS.md D016), literal expressions as given, k=1..2:
+
+        Q_1^1(x) = sqrt((1-x^2)/2)
+        Q_2^1(x) = 3*x*sqrt((1-x^2)/6)
+        Q_2^2(x) = 3*(1-x^2)/sqrt(24)
+    """
+    q_1_1 = korkin_normalized_assoc_legendre(x, lmax=1, m=1)[0]
+    table2_q11 = np.sqrt((1.0 - x**2) / 2.0)
+    assert q_1_1 == pytest.approx(table2_q11, abs=ATOL_CLOSED_FORM)
+
+    q_2_1 = korkin_normalized_assoc_legendre(x, lmax=2, m=1)[1]
+    table2_q21 = 3.0 * x * np.sqrt((1.0 - x**2) / 6.0)
+    assert q_2_1 == pytest.approx(table2_q21, abs=ATOL_CLOSED_FORM)
+
+    q_2_2 = korkin_normalized_assoc_legendre(x, lmax=2, m=2)[0]
+    table2_q22 = 3.0 * (1.0 - x**2) / np.sqrt(24.0)
+    assert q_2_2 == pytest.approx(table2_q22, abs=ATOL_CLOSED_FORM)
+
+
+# ---------------------------------------------------------------------------
 # Korkin Eq. 14: closed-form low-order Q_l^m values
 #
 # Derived by hand by applying Eq. 14 (Q_l^m = (-1)^m sqrt[(l-m)!/(l+m)!]
 # P_l^m) to the same standard, independently-typed low-order associated-
-# Legendre closed forms used above (correction task instruction 6: "Add
-# explicit low-order checks against Korkin's Table 2 / equations where
-# legible" -- the paper's printed Table 2 numeric values themselves
-# remain inaccessible to this task, since PDF rendering is still
-# unavailable in this environment (see module docstring / DECISIONS.md
-# D015); these checks instead independently verify the *equation* Eq. 14
-# itself, applied by hand to standard tabulated P_l^m forms, which is the
-# strongest check available without PDF access).
+# Legendre closed forms used above. These coincide exactly with the
+# Table 2 primary-source values tested immediately above (as they must,
+# since Table 2's own Q_k^m follows from the paper's own Eq. 14) --
+# retained separately because this block independently verifies the
+# *equation* itself (Eq. 14 applied to standard tabulated P_l^m forms),
+# distinct from the direct Table 2 transcription above.
 # ---------------------------------------------------------------------------
 
 
