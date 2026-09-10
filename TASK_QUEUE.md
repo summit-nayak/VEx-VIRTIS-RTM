@@ -647,9 +647,51 @@ Independent validation: Fourier-analysis exactness (not the Korkin benchmark).
 
 ---
 
+### T030L0 — Gauss-Seidel multiple-scattering algorithm freeze (derivation/specification only)
+
+Status: DONE (2026-09-10, DECISIONS.md D025)
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: GSIT validation
+
+Objective:
+
+Eliminate every algorithmic ambiguity in the T030L Gauss-Seidel multiple-scattering recurrence (discrete unknown, Fourier scattering source, element-layer formal solution/source-integration rule, single-scattering initialization, sweep ordering, BOA Lambertian boundary, iteration semantics, return-value bookkeeping) before any T030L implementation code is written, using the published Korkin mathematics, T030A/B, T030C-K's own validated primitives, and the archived primary-source manuscript — explicitly not the upstream `korkins/gsit` repository structure.
+
+Prerequisites:
+
+T030D, T030G, T030H, T030I, T030J, T030K (all DONE).
+
+Allowed modules/files:
+
+Documentation/specification only: `tests/korkin/BENCHMARK_SPEC.md` (additive Section 10), `DECISIONS.md` (D025), `TASK_QUEUE.md`, `AGENT_STATE.md`, a new evidence-only `results/runs/T030L0_.../` directory (extraction script + extracted manuscript text + manifest). No `src/` changes.
+
+Mathematical source:
+
+Paper Section 3.6.1 (Fig. 12a-12j code listing and narrative, newly successfully extracted this task — a targeted re-extraction of the archived manuscript, not the GitHub repository), cross-checked against T030C/D/F/G/H/I/J/K's own already-validated implementations.
+
+Tests possible before full GSIT exists:
+
+None (specification-only task; no executable code produced). Evidence is the extracted manuscript text itself, cross-checked point-by-point against existing validated primitives (D025).
+
+Definition of done:
+
+All 15 instruction items resolved with documented evidence (primary-source extraction and/or independent derivation from standard RT theory), none guessed; unresolved items explicitly flagged (none remained fully unresolved — see D025). SUPERVISED given this gates T030L, the "highest-risk, most consequential subtask."
+
+Independent validation: Cross-checked against T030C/D/F/G/H/I/J/K (no contradiction found; several independent corroborations, D025). A future T030L4 independent linear-system (`numpy.linalg.solve`) validation gate was confirmed mathematically feasible for a small case, not yet built.
+
+**Completed** (D025): All 15 items resolved — see DECISIONS.md D025 and `tests/korkin/BENCHMARK_SPEC.md` Section 10 for the full frozen specification (discrete unknown, Fourier source equation, element-layer source-integration rule — resolved as thin-layer-constant/boundary-average, matching the paper's own cited "widely used in GS and SO codes for dtau=0.01-0.02" technique — single-scattering-at-Fourier-order initialization identified as a missing-but-derivable primitive, complete BOA boundary for `m=0`/`m>0`, sweep orderings, iteration semantics with `nit=10` confirmed as a fixed, non-adaptive count, and return-value bookkeeping preventing first-order double-counting). Recommended decomposition: T030L1 (Fourier-order `W`-matrix operator) -> T030L2 (Fourier-order single-scattering interface initialization) -> T030L3 (one sweep) -> T030L4 (iterative driver + independent linear-system validation). Validation evidence: `results/runs/T030L0_gs_algorithm_freeze_20260910T210500Z/`. No `src/` code changed; T030L remains BACKLOG, now fully specified and ready for implementation authorization.
+
+---
+
 ### T030L — Gauss-Seidel multiple-scattering iteration (per Fourier order)
 
-Status: BACKLOG
+Status: BACKLOG (fully specified/ready — T030L0 algorithm freeze complete, D025; awaiting human authorization to begin implementation, consistent with its own SUPERVISED/LARGE designation)
 
 Priority: P0
 
@@ -665,7 +707,7 @@ Implement the core numerical method: Gauss-Seidel iterative solution of the azim
 
 Prerequisites:
 
-T030D, T030G, T030H, T030I.
+T030D, T030G, T030H, T030I, T030J, T030K, T030L0 (all DONE).
 
 Allowed modules/files:
 
@@ -673,17 +715,17 @@ New module under `src/venus_rt/rt/`; new tests under `tests/korkin/`.
 
 Mathematical source:
 
-Paper Section 3.6, Eq. 31–37 (scattering-integral matrix-vector formulation, iterative update).
+Paper Section 3.6, Eq. 31–37 (scattering-integral matrix-vector formulation, iterative update) — algorithm now fully frozen, T030L0/D025, `tests/korkin/BENCHMARK_SPEC.md` Section 10.
 
 Tests possible before full GSIT exists (partial — this is the core method, full correctness ultimately needs T030N):
 
-Iteration-count convergence behaviour as `nit` increases (T010 convergence utilities); non-negativity/finiteness of intensities at every iteration for physical inputs (T010 utilities); a degenerate, analytically-tractable-by-hand case (e.g. minimal Gauss nodes, single element layer) as an additional sanity check.
+Iteration-count convergence behaviour as `nit` increases (T010 convergence utilities, now genuinely applicable per D025's error-category separation — unlike T030I's exact-partition case); non-negativity/finiteness of the accumulated (not per-Fourier-order) intensity at every iteration for physical inputs (T010 utilities); the T030L0/D025-identified independent small-case linear-system (`numpy.linalg.solve`) oracle; `omega0=0`, `rho=0`, and zero-phase-coupling degenerate cases (D025 item 10); the first-iteration "two orders down, one order up" structural check (D025 item 7).
 
 Definition of done:
 
-Convergence-behaviour and invariant tests pass; degenerate-case sanity check documented. SUPERVISED and LARGE cost given this is the highest-risk, most consequential subtask — human review before it is trusted is warranted, consistent with CLAUDE.md §37/§38's reservation of closer scrutiny for major numerical-method components.
+Convergence-behaviour and invariant tests pass; the T030L0-identified single-scattering-at-Fourier-order primitive (item 4/D025) is implemented and independently cross-checked (Fourier-summing across all `m` must reproduce T030H/I's own full closed form exactly); the independent linear-system oracle passes for at least one small case; degenerate-case sanity checks documented. SUPERVISED and LARGE cost given this is the highest-risk, most consequential subtask — human review before it is trusted is warranted, consistent with CLAUDE.md §37/§38's reservation of closer scrutiny for major numerical-method components.
 
-Independent validation: Convergence behaviour and physical invariants (full correctness only established at T030N against the benchmark — this subtask alone cannot claim more).
+Independent validation: Convergence behaviour, physical invariants, and the small-case linear-system oracle (full correctness only established at T030N against the benchmark — this subtask alone cannot claim more).
 
 ---
 

@@ -436,3 +436,114 @@ mathematical cross-check — not invented.
   reconstruct_phase_function_fourier`'s own `m_max` parameter makes this
   truncation explicit and controllable, defaulting to the *complete*
   count (`K`) unless a caller deliberately passes a smaller value.
+
+## 10. Gauss-Seidel multiple-scattering algorithm freeze (T030L0, DECISIONS.md D025)
+
+**Derivation/specification only — no solver code exists yet.** T030L0
+eliminated the algorithmic ambiguities in the Gauss-Seidel multiple-
+scattering iteration (paper Section 3.6.1) before T030L implements it,
+using a newly successful targeted re-extraction of the manuscript's own
+Section 3.6.1 explanatory code listing (Fig. 12a-12j) — see D025 for the
+full record and methodological note (the paper's *code* figures, using a
+plain font, decode where its inline math-*symbol* display equations
+still do not; this is a code listing published as part of the peer-
+reviewed manuscript itself, not an inspection of the unlicensed
+`korkins/gsit` GitHub repository, which remains untouched). Evidence
+archived: `results/runs/T030L0_gs_algorithm_freeze_20260910T210500Z/`.
+
+**Discrete unknown**: for fixed Fourier order `m`, two arrays,
+`I_down^m(tau_i, mu_g_j)` and `I_up^m(tau_i, mu_g_j)`, each shape
+`(nlr+1, ng1)` (`i`=T030E interface index, `j`=T030C per-hemisphere
+Gauss index) — matching both the paper's own `Idn`/`Iup` array pair and
+this project's existing T030H/I/J ascending/descending-split
+convention. Each array stores the **accumulated (1st+2nd+...+nth order)
+diffuse intensity**, redefined in place every iteration — not
+single-scattering-only, not "2nd-and-higher-only."
+
+**Fourier scattering source** (independently derived from standard
+azimuthal-Fourier RT theory, confirmed character-for-character against
+the extracted `wpij` code):
+
+    J_i^m(mu_a) = p_rt^m(mu_a, mu0) * exp(-tau_i/mu0)
+                + sum_{j=1}^{2*ng1} w_full[j] * p_rt^m(mu_a, mu_full[j]) * I_i^m(mu_full[j])
+
+using T030K's `phase_fourier_moment_rt_xk` and T030C's `w_full`/
+`mu_full` directly — no leftover factor of 2, pi, or 1/2 anywhere;
+`omega0` enters only through the already-`(omega0/2)`-scaled `p_rt^m`.
+
+**Element-layer source-integration rule** (the paper's own stated,
+cited rule, "widely used in GS and SO codes for dtau=0.01-0.02" — not
+invented): the multiple-scattering source is treated as **constant
+across each thin element layer, equal to the arithmetic mean of the
+source evaluated at the layer's own two bounding interfaces**
+(`J_avg^m = 0.5*(J_a^m + J_b^m)`, equivalently `W` applied to the
+boundary-averaged intensities), then integrated **exactly** via the
+standard extinction kernel `(1 - exp(-delta_tau/mu))`. Single scattering
+is never subject to this averaging — it always uses the exact,
+`p_rt^m`-generalised T030H/I closed form (see below).
+
+**Single-scattering-at-Fourier-order initialization**: a currently
+missing primitive, identified (not implemented) by T030L0 — T030H/I's
+own closed-form derivation treats the (non-Fourier-decomposed) phase
+factor as a `(mu,mu0)`-only scalar prefactor, so by linearity the
+identical closed form holds with `p_rt` replaced by `p_rt^m(mu,mu0)`
+for every order `m`. Confirmed line-for-line against the extracted code.
+`m=0` differs from `m>0` only in the BOA boundary: at `m=0` with
+`rho>0`, the direct-beam Lambertian term (T030J, unchanged) seeds
+`I_up^{m=0}(BOA) = 2*rho*mu0*exp(-tau0/mu0)`; for `m>0` (or `rho=0`),
+`I_up^m(BOA)=0` exactly (T030I's existing boundary condition, unchanged).
+
+**BOA Lambertian boundary, complete equation** (recomputed every GS
+iteration, before that iteration's upward sweep, `m=0` only):
+
+    I_up^{m=0}(BOA) = 2*rho * sum_{j=1}^{ng1} w_hemisphere[j]*mu_hemisphere[j]*I_down^{m=0}(BOA, mu_hemisphere[j])
+                     + 2*rho*mu0*exp(-tau0/mu0)
+
+(diffuse term via the per-hemisphere `(mu_hemisphere, w_hemisphere)`
+pair over the `ng1` downward directions, plus T030J's direct term,
+D023). The diffuse term's factor of `2` (azimuthal-integral bookkeeping)
+and the direct term's factor of `2` (from `I0=2*pi`) remain distinct in
+origin, per D020/D023. Only `m=0` couples to a Lambertian surface at
+all, because a Lambertian BRDF has no `cos(n*phi)` dependence for any
+`n>=1`; `I_up^m(BOA)=0` for every `m>=1`, every iteration.
+
+**Downward sweep**: `I_down^m(0,mu)=0` (TOA, unconditional); `i=1..nlr`;
+`J` uses the previous iteration's `I_up` boundary average and the
+current sweep's freshly-updated `I_down[i-1]` together with the previous
+iteration's `I_down[i]`. **Upward sweep**: BOA set per above; `i=nlr-1..0`;
+`J` uses the current sweep's freshly-updated `I_up[i+1]` together with
+the previous iteration's `I_up[i]`, and the *already-fully-updated-this-
+iteration* `I_down` array throughout. This immediate reuse of
+just-computed values (rather than deferring to a full previous-iteration
+array) is what makes the method Gauss-Seidel rather than Jacobi/pure
+successive orders — confirmed verbatim from the paper's own narrative.
+
+**Iteration semantics**: one iteration = downward sweep -> BOA update
+(`m=0` only) -> upward sweep, confirmed as the code's own literal,
+unconditional order. `nit=10` means exactly 10 complete such cycles;
+**no adaptive convergence check exists in the published benchmark path**
+(a plain `for itr in range(nit):` loop, confirmed). The paper's own
+function returns only the converged, accumulated `I_up`/`I_down` (plus
+Gauss nodes/weights for reuse) — not separate single-scattering/
+higher-order arrays.
+
+**Return-value bookkeeping (avoiding first-order double-counting)**:
+T030L must retain both the converged accumulated field and the
+per-Fourier-order single-scattering seed used to initialize it, so a
+later step (T030M) can form the Fourier-truncated second-and-higher-
+order residual as `I_converged^m - I_ss^m` and combine it with the
+*exact*, non-Fourier-truncated T030H/I single-scattering field —
+confirmed to be exactly the paper's own mechanism (`return
+Iup[nb-1] - I1up[nb-1]`, extracted from the arbitrary-direction
+integration code).
+
+**Recommended implementation decomposition** (T030L, not yet started):
+T030L1 (Fourier-order `W`-matrix/source operator) -> T030L2
+(Fourier-order single-scattering interface initialization) -> T030L3
+(one downward+BOA+upward sweep) -> T030L4 (iterative driver + an
+independent small-case linear-system (`numpy.linalg.solve`) validation
+gate, confirmed mathematically feasible by D025). See D025 for the full
+per-item evidence, the six-way error-category separation (element/
+source-discretization, GS-iteration, floating-point, angular-
+quadrature, Fourier-truncation, final-benchmark), and the conservation-
+test scope note (requires the completed solver, not T030L alone).
