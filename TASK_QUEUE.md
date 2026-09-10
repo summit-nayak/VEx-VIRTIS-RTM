@@ -391,7 +391,7 @@ Independent validation: Trivial arithmetic exactness (not the Korkin benchmark).
 
 ### T030F — Scattering-angle geometry and phase-function reconstruction from moments
 
-Status: BACKLOG
+Status: DONE (2026-09-10, DECISIONS.md D018)
 
 Priority: P0
 
@@ -426,6 +426,8 @@ Definition of done:
 Rayleigh cross-check and isotropic limit pass to numerical precision.
 
 Independent validation: Textbook analytic Rayleigh phase function (not the Korkin benchmark, not Korkin-specific mathematics).
+
+**Completed** (D018): `src/venus_rt/rt/korkin_single_layer/scattering_geometry.py` — `cos_scattering_angle(mu, mu0, relative_azimuth)` (`= mu*mu0 + sqrt(1-mu^2)*sqrt(1-mu0^2)*cos(relative_azimuth)`, derived from explicit 3-D propagation-direction unit vectors in the T030 downward-positive frame — a `+` sign between the two terms, following from this project's own `mu` convention, not a textbook default) and `mu0_from_solar_zenith_angle_deg(sza_deg)` (`= cos(radians(sza_deg))`, no sign flip — see D018 for the full derivation of why). `src/venus_rt/rt/korkin_single_layer/phase_function.py` — `legendre_phase_function(cos_theta, xk)` (`= sum_l xk[l]*P_l(cos_theta)`, **no `(2*l+1)` factor**, since the frozen `xk` already carries it per BENCHMARK_SPEC.md; reuses T030D's `ordinary_legendre`). Neither module imports `absorbing_slab.py`; `phase_function.py` imports only `legendre.py`, not `scattering_geometry.py`/`optical_depth_grid.py`. **Rayleigh hard gate PASSED**: `xk=[1.0,0.0,0.5]` reconstructs `p(c)=3/4*(1+c^2)` to `2.22e-16` max error over 2001 points. `tests/korkin/test_scattering_geometry.py`: 373 tests (invalid-input rejection, all requested limiting cases incl. identical/opposite directions, azimuth periodicity, direction-exchange symmetry, `mu=+/-1`/`mu=0` limits, output-range invariant, full benchmark-grid coverage, and comparison against an **independently-constructed 3-D vector-dot-product reference** — a genuinely different code path, per instruction 3). `tests/korkin/test_phase_function.py`: 49 tests (Rayleigh closed-form/dense-grid/non-negativity/even-symmetry/isotropic-limit, angular normalization via Gauss-Legendre quadrature, three synthetic `(2l+1)`-scaling-detection cases, degree-35 synthetic-and-frozen-aerosol stability checks — finiteness only, explicitly **not** claiming aerosol physical validation, deterministic repeatability, scalar/array behaviour) — all passing. Aerosol's 36 moments confirmed already frozen (T030A/D011), not missing, not invented. Max observed error `2.22e-16`. Validation artifact: `results/runs/T030F_scattering_phase_validation_20260910T085733Z/`. Full repository pytest suite: 1251 passed, 36 skipped, 0 failed. VALIDATION_MATRIX.md V2 **not** advanced (still `NOT_STARTED`). T030G is next but not started.
 
 ---
 
