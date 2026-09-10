@@ -565,7 +565,7 @@ Independent validation: Convergence to T030H's independently-derived closed form
 
 ### T030J — Direct-beam Lambertian surface-reflection term
 
-Status: BACKLOG
+Status: DONE (2026-09-10, DECISIONS.md D023)
 
 Priority: P0
 
@@ -600,6 +600,8 @@ Definition of done:
 Derivation documented; boundedness/limiting-case tests pass. SUPERVISED given this is precisely the erratum-flagged, historically error-prone equation.
 
 Independent validation: Standard Lambertian-BRDF theory and energy-boundedness (not the Korkin benchmark, not the paper's printed equation alone).
+
+**Completed** (D023): `src/venus_rt/rt/korkin_single_layer/direct_beam_surface_reflection.py` — `direct_beam_surface_flux_down(mu0, tau0)` (`=mu0*I0*exp(-tau0/mu0)`), `direct_beam_lambertian_reflection_boa(rho, mu0, tau0)` (`=(rho/pi)*E=2*rho*mu0*exp(-tau0/mu0)` after substituting `I0=2*pi`, D020), and optional `direct_beam_reflected_intensity_at_toa(rho, mu0, tau0, mu)` (pure-attenuation BOA-to-TOA propagation, no source terms added). Independently re-derived from standard Lambertian-BRDF theory, not from the flawed printed Eq. 17. **Factor-2 provenance explicitly traced and distinguished**: the `2` in Eq. 28 originates entirely from `I0=2*pi`'s specific numeric value — a *different* object from the `2` in `phase_moment_scaling.fourier_azimuthal_weight`'s `deltm0` Fourier weight (D019/D020's distinction, re-confirmed from T030J's own vantage point). **Isotropy enforced structurally**: `direct_beam_lambertian_reflection_boa` accepts no outgoing direction/azimuth parameter at all. **Independent hemispheric-flux-conservation check** (instruction 6, "a hard normalization gate"): reusing T030C's `double_gauss_hemisphere_quadrature` directly (exact for the degree-1 `mu` integrand), verified `F_up=rho*E_direct_surface` across 80 `(rho,mu0,tau0)` combinations, max error `8.88e-16`. Benchmark case (`rho=0.3, tau0=1.0, SZA=45deg`): reflected/incident flux ratio `0.29999999999999993`, matching `rho` to `5.55e-17` — explicitly NOT compared to the Korkin benchmark radiance table (includes atmospheric scattering not yet implemented). All instruction-8 negative controls (missing/extra factor 2, accidental `pi`, double-division-by-`pi`, missing `mu0`, missing attenuation, wrong incoming-direction attenuation, multiplying by outgoing `|mu|`) constructed and shown detectable. **T030I not modified** (verified: `element_layer_single_scattering.py` does not import this module; its `I_up(BOA)=0` boundary condition unaffected). `tests/korkin/test_direct_beam_surface_reflection.py`: 213 tests — all passing. Validation artifact: `results/runs/T030J_direct_beam_surface_reflection_validation_20260910T145807Z/`. Full repository pytest suite: 2360 passed, 36 skipped, 0 failed. VALIDATION_MATRIX.md V2 **not** advanced (still `NOT_STARTED`). T030K is next but not started.
 
 ---
 

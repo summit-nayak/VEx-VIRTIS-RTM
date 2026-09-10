@@ -1088,3 +1088,54 @@ Reversible?: Yes — an isolated, additive module (imports T030E's `ElementLayer
 Human approval required?: Yes — performed under explicit operator instruction (T030I, SUPERVISED, this session). The supersession of T030B/D012's framing is itself flagged here for human visibility, per this task's own instruction to report rather than silently implement around any such finding.
 
 References: Elementary property of definite integrals (additivity over a partition of the integration domain, `integral(a,c) = integral(a,b) + integral(b,c)`) — standard calculus, not independently DOI-verified, elementary mathematics per CLAUDE.md §20's distinction. Higham, *Accuracy and Stability of Numerical Algorithms* (recursive-computation floating-point error bound, same treatment as D013/D017).
+
+---
+
+## D023 — T030J: direct-beam Lambertian surface reflection, factor-2 provenance, and hemispheric-flux conservation
+
+Date: 2026-09-10
+
+Status: ACCEPTED
+
+Question: T030J requires the direct-solar-beam Lambertian surface-reflection term at BOA, independently derived from standard Lambertian-BRDF theory (not from the paper's erratum-flagged printed Eq. 17, and not from upstream `gsit` code, per T030B/D012's original framing of this subtask), with the factor of `2` in Korkin's Eq. 28 explicitly traced to its source and distinguished from the unrelated factor of `2` in the diffuse `deltm0` Fourier weight (D019/D020).
+
+Evidence — derivation (this task's instruction 1):
+
+* Direct-beam intensity at optical depth `t` (from TOA): `I0*exp(-t/mu0)` (the same attenuated-beam factor T030H's own source-function derivation uses, D021). At BOA, the flux delivered to a horizontal surface is the beam intensity projected by the standard cosine factor: `E_direct_surface = mu0*I0*exp(-tau0/mu0)`.
+* Standard Lambertian reflection: `I_reflected = (rho/pi)*E`. Substituting: `I_direct_surface_BOA = (rho/pi)*mu0*I0*exp(-tau0/mu0)`.
+* Substituting `I0=2*pi` (T030G, D020): `(rho/pi)*mu0*(2*pi)*exp(-tau0/mu0) = rho*mu0*(2*pi/pi)*exp(-tau0/mu0) = 2*rho*mu0*exp(-tau0/mu0)` — matching Korkin Eq. 28 exactly, worked out explicitly in this task (not merely cited from D020's earlier check, though consistent with it) — verified numerically across 64 `(rho,mu0,tau0)` combinations, max error `1.11e-16` (`results/runs/T030J_direct_beam_surface_reflection_validation_20260910T145807Z/`).
+* **Factor-2 provenance, explicitly distinguished** (this task's instruction 1's explicit warning): the `2` here comes entirely from the numeric choice `I0=2*pi` — it would be a different number under any other TOA-flux normalization. This is a **different** mathematical object from the `2` in `phase_moment_scaling.fourier_azimuthal_weight(m>0)` (the `deltm0` Fourier-reconstruction weight, D019), whose origin is azimuthal-integral bookkeeping independent of `I0`'s numeric value. D020 already flagged this Eq.28-vs-Eq.29/30 distinction when TOA-flux normalization was first resolved; this task re-confirms it from T030J's own, narrower vantage point and encodes it in both the module docstring and a dedicated test.
+
+Evidence — isotropy and independent hemispheric-flux conservation (this task's instructions 5/6, "a hard normalization gate"):
+
+* `direct_beam_lambertian_reflection_boa(rho, mu0, tau0)` accepts **no outgoing direction/azimuth parameter at all** — isotropy enforced structurally (verified by signature inspection), not merely claimed in prose.
+* Flux conservation `F_up = rho*E_direct_surface` derived analytically (`integral(hemisphere) mu domega = pi` for an isotropic radiance field, a public-domain solid-angle identity) and verified **independently and numerically** via T030C's own `double_gauss_hemisphere_quadrature` (reused directly, not re-derived) integrating the degree-1 polynomial `mu` — exact for any `ng1>=1`. Tested across 80 `(rho,mu0,tau0)` combinations: max flux-conservation error `8.88e-16`. This check is explicitly capable of catching accidental factors of `pi`, `2`, `1/2`, or an erroneous outgoing-`mu` dependence, per this task's own framing — confirmed by the accompanying negative-control tests (below), all of which perturb the correct value by amounts the flux-conservation check would also have caught.
+
+Evidence — benchmark case (this task's instruction 7, `rho=0.3, tau0=1.0, SZA=45deg`):
+
+* Direct-beam intensity reaching surface: `1.5275474937265363`. Surface flux `E_direct_surface`: `1.080139191398549`. Reflected BOA intensity: `0.10314569492301714`. Reflected hemispheric flux: `0.32404175741956465`. **Reflected/incident flux ratio: `0.29999999999999993`**, matching `rho=0.3` to `5.55e-17` — the hard gate this task's instruction 7 requires. Explicitly **not** compared against the Korkin benchmark radiance table (which includes atmospheric scattering physics not yet implemented, T030K/L's scope) — per this task's own instruction.
+
+Evidence — negative controls (this task's instruction 8):
+
+* Missing factor 2, extra factor 2, accidental `pi`, accidental double-division-by-`pi`-after-simplification, missing `mu0`, missing direct-beam attenuation, wrong incoming-attenuation direction (`exp(-tau0/|mu|)` for an arbitrary outgoing `mu` in place of `exp(-tau0/mu0)`), and multiplying the isotropic BOA intensity by an outgoing `|mu|` — all constructed explicitly and shown to differ materially from the correct value (relative/absolute differences `>1e-6`, typically several percent to a factor of 2), not merely asserted as different in principle.
+
+Decision:
+
+* `src/venus_rt/rt/korkin_single_layer/direct_beam_surface_reflection.py` implements `direct_beam_surface_flux_down(mu0, tau0)`, `direct_beam_lambertian_reflection_boa(rho, mu0, tau0)`, and the optional `direct_beam_reflected_intensity_at_toa(rho, mu0, tau0, mu)` (pure-attenuation BOA-to-TOA propagation, no source terms added along the path, per this task's instruction 3). All three reuse `TOA_INCIDENT_FLUX_I0` (T030G) and T030H's own `mu0`/`tau0`/upward-`mu` validators directly, rather than re-deriving equivalent validation logic.
+* **Direct beam only** — no diffuse-reflection term, no Fourier/associated-Legendre machinery, no Gauss-Seidel coupling exists in this module (verified structurally: AST identifier check for forbidden substrings `diffuse`/`fourier`/`deltm0`/`associated_legendre`/`gauss_seidel`), per this task's instruction 11.
+* **T030I is not modified.** `element_layer_single_scattering.py` does not import this module (verified via AST import check); its own `I_up(BOA)=0` atmosphere-only boundary condition (D022) is unaffected. This module produces a separate surface-boundary seed for a later composition step (T030L or beyond) to combine explicitly, per this task's instruction 10.
+* V2 (VALIDATION_MATRIX.md) is **not** advanced by this task — a single boundary-condition term, no GSIT solver exists yet.
+
+Scientific consequence: Establishes, with an independent hemispheric-flux-conservation proof (not merely a formula match), that the direct-beam Lambertian reflection term conserves energy exactly as required (`rho` fraction reflected, by construction) before this term is ever combined with atmospheric fields in a later task — closing off an entire class of possible surface-boundary-condition errors (missing/extra factors, wrong direction-dependence) before they could propagate into T030L/N.
+
+Numerical consequence: None to any existing validated result (T020 V1, T030C–I). Confined to the new `direct_beam_surface_reflection.py` module and its own tests/artifact; `phase_moment_scaling.py`, `single_scattering.py`, and `quadrature.py` are imported/reused, not modified.
+
+Alternatives rejected: Deriving the reflection term from the paper's printed Eq. 17 directly — rejected per this task's own instruction 1 and the pre-existing erratum record (D010/D011: the printed Eq. 17 is known to be missing a `pi/mu_0` factor relative to what the code actually computes); an independent standard-theory re-derivation avoids inheriting that specific, already-documented defect. Accepting an outgoing-direction parameter "for API consistency" with other T030 functions — rejected per this task's instruction 2/5; Lambertian isotropy is a physical fact the API should enforce structurally, not merely happen to satisfy for a particular set of test inputs.
+
+Required validation: `tests/korkin/test_direct_beam_surface_reflection.py` (213 tests: invalid-input rejection, the Lambertian-BRDF derivation identity across a parameter matrix, hard limiting cases, isotropy structural check, independent hemispheric-flux-conservation check across 80 combinations, the full benchmark case, every negative control this task's instruction 8 lists, T030I non-modification checks, and diffuse-term-exclusion structural checks) — all passing. `results/runs/T030J_direct_beam_surface_reflection_validation_20260910T145807Z/` (derivation matrix, benchmark case, flux-conservation matrix, limiting cases, negative controls, optional TOA-propagation results; max observed error `8.88e-16`). Full repository pytest suite: 2360 passed, 36 skipped, 0 failed.
+
+Reversible?: Yes — an isolated, additive module (imports only `phase_moment_scaling.py`'s `TOA_INCIDENT_FLUX_I0` constant and three of `single_scattering.py`'s private validators, no other T030 module) with no other code depending on it yet; T030L is the first intended consumer, as the surface-boundary seed its own multiple-scattering composition will combine with T030I's atmospheric field.
+
+Human approval required?: Yes — performed under explicit operator instruction (T030J, SUPERVISED, this session) — SUPERVISED precisely because this is the erratum-flagged, historically error-prone equation (D010/D011).
+
+References: Standard Lambertian-BRDF reflection formula and the hemispheric flux-radiance identity `integral(hemisphere) mu domega = pi` (elementary radiative-transfer boundary-condition theory, same textbook status as the formal-solution technique already cited in D019-D022 — not independently DOI-verified, elementary derivation per CLAUDE.md §20's distinction).
