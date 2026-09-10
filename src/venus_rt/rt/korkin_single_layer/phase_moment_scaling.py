@@ -1,16 +1,16 @@
-"""Phase-function-moment coefficient hierarchy and single-scattering-
-albedo scaling for the Korkin single-layer benchmark (T030G,
-TASK_QUEUE.md, DECISIONS.md D019).
+"""Phase-function-moment coefficient hierarchy, single-scattering-albedo
+scaling, and TOA incident-flux normalization for the Korkin single-layer
+benchmark (T030G, TASK_QUEUE.md, DECISIONS.md D019/D020).
 
 **This module is a normalization/convention gate, not a radiative-transfer
-module.** It implements NO source-function integration, NO radiance, NO
-Fourier-series summation (T030K), and NO TOA-flux/intensity
-normalization (see "UNRESOLVED" below) -- only the algebraic
-relationships between the several distinct coefficient concepts the
-Korkin single-scattering formulation uses, so that later subtasks
-(T030H onward) consume an unambiguous, explicitly-named quantity instead
-of one overloaded ``xk`` array meaning different things in different
-places (this task's instruction 2).
+module.** It implements NO source-function integration, NO radiance, and
+NO Fourier-series summation (T030K) -- only the algebraic relationships
+between the several distinct coefficient concepts the Korkin single-
+scattering formulation uses (including, as of D020, the TOA incident-flux
+normalization constant itself), so that later subtasks (T030H onward)
+consume an unambiguous, explicitly-named quantity instead of one
+overloaded ``xk`` array meaning different things in different places
+(this task's instruction 2).
 
 -------------------------------------------------------------------------
 Coefficient hierarchy (TASK_QUEUE.md T030G instruction 2 -- five distinct,
@@ -53,22 +53,39 @@ rather than changing correct mathematics unnecessarily" -- T030F's own
 implementation IS this level C already, and needed no code change).
 
 **D. Single-scattering-albedo-scaled moments** ``xk_l^RT = (omega0/2) *
-xk_l``. The known primary-source fact (human-operator transcription this
-session, DECISIONS.md D019): the Korkin manuscript states, in its
-single-scattering examples, that the moments supplied to those routines
-are "scaled by half of the single scattering albedo" -- i.e. exactly this
-``omega0/2`` factor applied to the level-C (already `(2l+1)`-scaled)
-``xk``, matching BENCHMARK_SPEC.md's pre-existing note (T030A/D011) that
-`xk` is "not yet scaled by `omega_0/2` -- that scaling is applied by the
-solver, not stored in `xk` itself." This ``omega0/2`` factor is also
-independently confirmable from standard (non-Korkin) plane-parallel
-scattering-integral theory: the ``m=0`` azimuthal Fourier component of
-the scattering source function picks up exactly a factor
-``(omega0/4pi) * integral(0,2pi) dphi' = omega0/2`` after the trivial
-azimuthal integral (Chandrasekhar 1960; Liou 2002, Ch. 6) -- this is
-*not* a Korkin-specific convention, so its physical origin can be
-verified independent of reading the paper's own symbols. See D019 for
-the full derivation.
+xk_l``. **Now derived two independent ways, both confirmed (D020):**
+
+1. *Direct from the paper's own Eq. 24/25/26/27* (human-operator
+   primary-source transcription, this session): Eq. 24's direct-beam
+   single-scattering source contains the factor ``omega0/(4*pi) * I0``,
+   where ``I0`` is the paper's own TOA incident-flux normalization
+   constant. Eq. 25 explicitly sets ``I0 = 2*pi`` (see
+   ``TOA_INCIDENT_FLUX_I0`` below) -- the paper states this overall RTE
+   scaling is arbitrary, and ``2*pi`` is simply the value chosen for
+   ``gsit``. Substituting: ``omega0/(4*pi) * 2*pi = omega0/2`` exactly
+   (Eq. 26) -- verified algebraically in this session, not merely
+   transcribed. Eq. 27 then absorbs this factor into the phase-function
+   expansion moments, giving exactly ``xk_l^RT = (omega0/2) * xk_l``, in
+   particular ``x0_RT = omega0/2`` (since ``xk_0 = chi_0 = 1`` always,
+   level B above).
+2. *Independently, from standard (non-Korkin) plane-parallel scattering-
+   integral theory*: the ``m=0`` azimuthal Fourier component of the
+   *diffuse multiple-scattering* source integral picks up exactly
+   ``(omega0/4pi) * integral(0,2pi) dphi' = omega0/2`` after the trivial
+   azimuthal integral (Chandrasekhar 1960; Liou 2002, Ch. 6) -- a
+   *different* RTE term from (1)'s direct-beam source, and one whose
+   ``omega0/2`` factor holds for *any* choice of ``I0`` (it comes from
+   ``2*pi/(4*pi)``, not from ``I0`` at all).
+
+Both routes land on the identical numeric factor ``1/2``, which is
+presumably why a single ``xk_l^RT`` array can serve both the direct-beam
+and diffuse source terms in the paper's own scheme without inconsistency
+-- a plausible, though not explicitly paper-confirmed, reason for the
+paper's own choice of ``I0 = 2*pi`` (this project's own observation,
+D020, not claimed as the paper's stated rationale). Matches
+BENCHMARK_SPEC.md's pre-existing note (T030A/D011) that `xk` is "not yet
+scaled by `omega_0/2` -- that scaling is applied by the solver, not
+stored in `xk` itself." See D019/D020 for the full derivation.
 
 **E. Fourier-order (``m``) source-function moments.** For ``m > 0``, the
 same level-D scaling (``omega0/2``, per-degree-``l``, unchanged from
@@ -93,38 +110,80 @@ Transformation formulas (all pure, non-mutating -- return new arrays):
     xk_l           = xk_l^RT * (2 / omega0)               [D -> C, omega0 != 0]
 
 -------------------------------------------------------------------------
-UNRESOLVED (this task's instruction 5): TOA solar-flux / benchmark-
-intensity absolute normalization
+TOA incident-flux normalization: RESOLVED (D020, closes Blocker B006)
 -------------------------------------------------------------------------
 
-**This module does NOT determine, assume, or implement any TOA
-solar-flux normalization** (e.g. whether the benchmark's reported
-"intensity" corresponds to a convention with ``F0 = 1``, ``pi*F0 = 1``,
-``mu0*F0 = 1``, or another specific dimensionless choice). Every relevant
-project record (BENCHMARK_SPEC.md, established independently across
-T030A/D011, T030B/D012, and re-checked again in this task) states that
-the paper's Eq. 25 (and the related BOA reflection terms, Eq. 17/28-30)
-could not be read for their literal symbolic content -- only the
-surrounding narrative prose extracted cleanly, which establishes
-*qualitatively* that Eq. 25's normalization choice introduces factors of
-2 into the BOA reflection terms and interacts with an erratum-flagged
-``pi/mu_0`` factor in Eq. 17, but not the *quantitative* relationship
-between "intensity" and a physical incident flux. This project's PDF-
-rendering tooling remains unavailable in this environment (re-confirmed
-this session; see D019) and no new primary-source evidence pinning this
-down was supplied for this task (unlike the `omega0/2` fact and the
-Eq. 14/15 and Table 2 facts supplied in earlier sessions, D015/D016).
-**Per this task's own explicit instruction, this is recorded as
-EVIDENCE REQUIRED / EXTERNAL RESEARCH REQUIRED, not guessed** -- see
-DECISIONS.md D019 and TASK_QUEUE.md T030G for the full record. T030H
-(the exact single-scattering closed-form solution) cannot correctly
-reproduce absolute benchmark intensities until this is resolved, even
-though the coefficient-hierarchy machinery in this module is unaffected
-by it (every transformation above is a pure ratio/scaling of moments,
-with no dependence on the absolute flux normalization).
+A human-operator primary-source transcription of the paper's Section 3.5
+(this session) supplied the literal content of Eq. 25: the paper chooses
+the TOA incident-flux normalization ``I0 = 2*pi`` (exposed here as
+``TOA_INCIDENT_FLUX_I0``), explicitly stating that the overall RTE
+scaling is arbitrary -- ``2*pi`` is simply the value ``gsit`` uses, not a
+physically-derived constant. Consequences, verified algebraically in this
+session (not merely transcribed):
+
+* Eq. 24's direct-beam source factor ``omega0/(4*pi) * I0`` becomes
+  ``omega0/(4*pi) * 2*pi = omega0/2`` (Eq. 26) -- see level D above.
+* Eq. 27 absorbs this into the phase-function moments:
+  ``xk_l^RT = (omega0/2) * xk_l``, matching this module's own
+  ``apply_single_scattering_albedo_scaling`` exactly (no code change was
+  needed -- D019's implementation already matched this, now confirmed by
+  a second, independent, paper-specific derivation route).
+* Eq. 28's BOA direct-beam Lambertian reflection term,
+  ``2*rho*mu0*exp(-tau0/mu0)`` (``rho`` = surface albedo), is exactly
+  reproduced by the standard Lambertian-BRDF formula
+  ``L_reflected = (rho/pi) * [mu0 * I0 * exp(-tau0/mu0)]`` (flux hitting
+  a horizontal surface, reflected isotropically) with ``I0 = 2*pi``
+  substituted: ``(rho/pi) * mu0 * 2*pi * exp(...) = 2*rho*mu0*exp(...)``
+  -- independently re-derived and verified algebraically in this session,
+  not merely accepted from the transcription. This is a **different**
+  appearance of the factor ``2`` from level D's ``omega0/2`` (it comes
+  from ``I0/pi = 2`` in the reflection formula, not from
+  ``omega0/(4pi)*I0``) -- this module records the distinction but does
+  **not** implement the reflection term itself (T030J's scope).
+* Eq. 29/30's BOA *diffuse* Lambertian reflection term separately carries
+  a factor of ``2`` from azimuthal averaging converting the diffuse
+  contribution to *twice the m=0 Fourier component* -- i.e. structurally
+  the same kind of factor as this module's own
+  ``fourier_azimuthal_weight(m>0) = 2.0`` (the ``deltm0`` weight, level
+  E above), not the direct-beam reflection term's ``I0/pi``-derived
+  ``2`` (previous bullet). Two factors of ``2``, in the *same* pair of
+  boundary-condition terms (Eq. 30), for two **distinct** mathematical
+  reasons -- confirming, not contradicting, this module's existing
+  structural separation between level D/E's ``omega0/2`` scaling and the
+  separate ``fourier_azimuthal_weight``.
+
+**Physical-units distinction (this task's instruction 4 -- no SI units
+introduced):**
+
+* ``I0 = 2*pi`` is a **normalized, arbitrary bookkeeping constant** in
+  Korkin's own calculation, not a physical solar irradiance in W/m^2 or
+  any other SI unit -- the paper itself states the overall scaling is
+  arbitrary.
+* The archived benchmark reference table's "intensity" values
+  (`data/benchmark/korkin_gsit/test_gsit_Rayleigh_Aerosol_srf.txt`) are
+  therefore **normalized RT intensities under this chosen incident-flux
+  convention** -- comparable to each other, and to this project's own
+  future T030 solver output computed under the *same* convention, but
+  **not** physical SI radiances, and not directly comparable to an
+  absolute-radiometric VIRTIS measurement without a separately-supplied
+  physical flux-scaling factor (a future, explicitly-flagged step, not
+  part of T030 at all).
+* This module still implements NO absolute-flux/SI conversion -- only
+  the normalized-convention bookkeeping above.
+
+See DECISIONS.md D020 and BENCHMARK_SPEC.md Section 8 for the complete
+record, including the algebraic verification and Blocker B006's closure.
+T030J (BOA Lambertian surface reflection, not yet implemented) should
+independently re-derive Eq. 28/29/30's reflection terms from standard
+Lambertian-BRDF theory using ``TOA_INCIDENT_FLUX_I0`` and
+``fourier_azimuthal_weight``, cross-checked against the algebra recorded
+here -- not implemented by this module (out of T030G's own scope,
+instruction 8's "Do not implement... Lambertian reflection").
 """
 
 from __future__ import annotations
+
+import math
 
 import numpy as np
 
@@ -136,13 +195,36 @@ __all__ = [
     "remove_single_scattering_albedo_scaling",
     "fourier_azimuthal_weight",
     "AZIMUTHAL_M0_ALBEDO_FACTOR",
+    "TOA_INCIDENT_FLUX_I0",
 ]
 
-#: The `1/2` in `xk_l^RT = (omega0/2)*xk_l` -- the standard, non-Korkin-
-#: specific `m=0` azimuthal-integral normalization factor (see module
-#: docstring, level D). Exposed as a named constant so its origin is
-#: documented in exactly one place, not re-derived ad hoc by callers.
+#: The paper's own chosen TOA incident-flux normalization constant
+#: (Korkin et al. 2022, Eq. 25 -- human-operator primary-source
+#: transcription, DECISIONS.md D020, closing Blocker B006). The paper
+#: states this overall RTE scaling is arbitrary: `I0` is NOT a physical
+#: solar irradiance in any SI unit, only `gsit`'s own bookkeeping choice
+#: -- see module docstring, "TOA incident-flux normalization: RESOLVED".
+TOA_INCIDENT_FLUX_I0 = 2.0 * math.pi
+
+#: The `1/2` in `xk_l^RT = (omega0/2)*xk_l`. Confirmed two independent
+#: ways (module docstring, level D / "RESOLVED" section, D020): (1)
+#: directly from the paper's own Eq. 24-27, `omega0/(4*pi) * I0` with
+#: `I0 = TOA_INCIDENT_FLUX_I0 = 2*pi` gives exactly `omega0/2`; (2)
+#: independently, the standard non-Korkin `m=0` azimuthal-integral factor
+#: for the diffuse scattering source (Chandrasekhar/Liou). Exposed as a
+#: named constant so its origin is documented in exactly one place, not
+#: re-derived ad hoc by callers.
 AZIMUTHAL_M0_ALBEDO_FACTOR = 0.5
+
+# Self-consistency, verified at import time (not merely by a test): the
+# paper-specific derivation (I0/(4*pi)) and the constant actually used
+# above must agree exactly -- if they ever diverge (e.g. a future edit
+# changes one without the other), this fails loudly rather than silently
+# scaling xk_rt by a value inconsistent with the frozen I0=2*pi.
+assert TOA_INCIDENT_FLUX_I0 / (4.0 * math.pi) == AZIMUTHAL_M0_ALBEDO_FACTOR, (
+    "TOA_INCIDENT_FLUX_I0/(4*pi) must equal AZIMUTHAL_M0_ALBEDO_FACTOR exactly "
+    "(D020: omega0/(4*pi)*I0 = omega0/2 requires I0/(4*pi) = 1/2)"
+)
 
 
 def _validated_1d_finite(xk, name: str) -> np.ndarray:

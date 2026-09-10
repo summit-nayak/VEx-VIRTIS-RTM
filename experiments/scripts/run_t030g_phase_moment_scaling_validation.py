@@ -1,14 +1,15 @@
 #!/usr/bin/env python
-"""T030G validation run: phase-function-moment coefficient hierarchy and
-single-scattering-albedo scaling (TASK_QUEUE.md T030G, DECISIONS.md D019).
+"""T030G validation run: phase-function-moment coefficient hierarchy,
+single-scattering-albedo scaling, and TOA incident-flux normalization
+(TASK_QUEUE.md T030G, DECISIONS.md D019/D020).
 
 This is a normalization/convention-gate validation, NOT a radiative-
 transfer calculation. Records the full coefficient hierarchy (levels
 A-E), the Rayleigh and benchmark-omega0 transformation examples, the
 Fourier `deltm0` weight, the aerosol-array semantic classification, and
--- explicitly -- the UNRESOLVED status of TOA solar-flux normalization
-(this task's instruction 5), so that status is recorded in a reproducible
-artifact, not only in prose.
+-- as of D020 -- the RESOLVED TOA solar-flux normalization (`I0 = 2*pi`,
+closing Blocker B006), with the Eq. 24->26->27 and Eq. 28 algebra
+verified numerically, not merely transcribed.
 
 Usage::
 
@@ -17,7 +18,11 @@ Usage::
 
 Writes ``results/runs/<run_id>/{manifest.json, config.yaml, metrics.json,
 stdout.log}`` per CLAUDE.md §23. Never overwrites a prior successful run --
-each execution creates a fresh timestamped run_id.
+each execution creates a fresh timestamped run_id; the D019 run
+(`T030G_phase_moment_scaling_validation_20260910T100554Z/`, recorded when
+TOA-flux normalization was still unresolved) is retained on disk
+unmodified as historical evidence of that earlier, honestly-incomplete
+state -- not deleted or overwritten (this task's instruction 6).
 """
 
 from __future__ import annotations
@@ -43,6 +48,7 @@ from venus_rt.rt.korkin_single_layer.phase_function import (  # noqa: E402
 )
 from venus_rt.rt.korkin_single_layer.phase_moment_scaling import (  # noqa: E402
     AZIMUTHAL_M0_ALBEDO_FACTOR,
+    TOA_INCIDENT_FLUX_I0,
     apply_single_scattering_albedo_scaling,
     fourier_azimuthal_weight,
     physical_moments_from_scaled_moments,
@@ -162,20 +168,60 @@ def main() -> int:
 
     log("")
     log("=" * 78)
-    log("TOA SOLAR-FLUX NORMALIZATION -- UNRESOLVED (this task's instruction 5)")
+    log("TOA SOLAR-FLUX NORMALIZATION -- RESOLVED (D020, closes Blocker B006)")
     log("=" * 78)
-    log("BENCHMARK_SPEC.md (T030A/D011, re-checked this session): the paper's Eq. 25")
-    log("(and the related BOA reflection terms, Eq. 17/28-30) could not be read for their")
-    log("literal symbolic content in this environment (no poppler/PDF-text tooling available,")
-    log("re-confirmed this session: pypdf/PyPDF2/fitz/pdfminer/pdfplumber/pdftoppm/pdftotext all absent).")
-    log("Known QUALITATIVELY: Eq. 25's normalization introduces factors of 2 into the BOA")
-    log("reflection terms and interacts with an erratum-flagged pi/mu_0 factor in Eq. 17.")
-    log("NOT known QUANTITATIVELY: whether benchmark 'intensity' corresponds to F0=1, pi*F0=1,")
-    log("mu0*F0=1, or another specific dimensionless choice. No new primary-source evidence")
-    log("pinning this down was supplied for this task (unlike the omega0/2 fact and the Eq.")
-    log("14/15 / Table 2 facts supplied for T030D). Per this task's own explicit instruction,")
-    log("this is recorded as EVIDENCE REQUIRED / EXTERNAL RESEARCH REQUIRED, not guessed.")
-    log("Status: T030G finishes BLOCKED on this item specifically -- see DECISIONS.md D019.")
+    log(f"I0 (TOA_INCIDENT_FLUX_I0, paper Eq. 25) = {TOA_INCIDENT_FLUX_I0!r} = 2*pi")
+    log("Human-operator primary-source transcription (this session) of paper Section 3.5:")
+    log("the paper explicitly chooses I0=2*pi for gsit, stating the overall RTE scaling is")
+    log("arbitrary -- I0 is NOT a physical SI flux, only the paper's own bookkeeping choice.")
+    log("")
+    toa_results = []
+    for omega0 in (0.0, 0.3, 0.5, 1.0, omega0_benchmark):
+        lhs_eq24_26 = omega0 / (4.0 * np.pi) * TOA_INCIDENT_FLUX_I0
+        rhs_expected = omega0 / 2.0
+        err = abs(lhs_eq24_26 - rhs_expected)
+        max_error = max(max_error, err)
+        passed = err <= ATOL_CLOSED_FORM
+        all_passed &= passed
+        toa_results.append({"omega0": omega0, "eq24_26_lhs": lhs_eq24_26, "expected_omega0_over_2": rhs_expected, "error": err, "passed": passed})
+        log(f"  Eq.24->26: omega0={omega0!r}: omega0/(4pi)*I0={lhs_eq24_26!r} vs omega0/2={rhs_expected!r} "
+            f"error={err:.3e} ({'PASS' if passed else 'FAIL'})")
+    self_consistency_err = abs(TOA_INCIDENT_FLUX_I0 / (4.0 * np.pi) - AZIMUTHAL_M0_ALBEDO_FACTOR)
+    max_error = max(max_error, self_consistency_err)
+    self_consistency_passed = self_consistency_err == 0.0
+    all_passed &= self_consistency_passed
+    log(f"Self-consistency I0/(4pi) == AZIMUTHAL_M0_ALBEDO_FACTOR: error={self_consistency_err:.3e} "
+        f"({'PASS' if self_consistency_passed else 'FAIL'})")
+
+    log("")
+    eq28_results = []
+    for rho in (0.0, 0.3, 0.7, 1.0):
+        for mu0_val in (0.2, 0.5, 0.9):
+            tau0_arbitrary = 1.0
+            attenuation = np.exp(-tau0_arbitrary / mu0_val)
+            standard_form = (rho / np.pi) * mu0_val * TOA_INCIDENT_FLUX_I0 * attenuation
+            paper_eq28_form = 2.0 * rho * mu0_val * attenuation
+            err = abs(standard_form - paper_eq28_form)
+            max_error = max(max_error, err)
+            passed = err <= ATOL_CLOSED_FORM
+            all_passed &= passed
+            eq28_results.append({"rho": rho, "mu0": mu0_val, "standard_lambertian_form": standard_form, "paper_eq28_form": paper_eq28_form, "error": err, "passed": passed})
+    max_eq28_err = max(r["error"] for r in eq28_results)
+    log(f"Eq.28 direct-beam BOA reflection: (rho/pi)*mu0*I0*exp(-tau0/mu0) vs 2*rho*mu0*exp(-tau0/mu0), "
+        f"{len(eq28_results)} (rho,mu0) combinations: max error {max_eq28_err:.3e} "
+        f"({'PASS' if max_eq28_err <= ATOL_CLOSED_FORM else 'FAIL'})")
+    log("Eq.28's factor of 2 = I0/pi (direct-beam term). Eq.29/30's diffuse-reflection factor of 2")
+    log("= fourier_azimuthal_weight(m>0) (deltm0 Fourier-reconstruction weight) -- numerically equal,")
+    log("algebraically DISTINCT origins; this module keeps them structurally separate (D020).")
+    log("")
+    log("PHYSICAL-UNITS DISTINCTION (instruction 4, no SI units introduced):")
+    log("  I0=2*pi is a normalized/arbitrary bookkeeping constant, NOT a physical solar")
+    log("  irradiance in W/m^2 or any SI unit. The archived benchmark reference-table")
+    log("  'intensity' values are normalized RT intensities under this chosen convention --")
+    log("  comparable to each other and to a future T030 solver computed under the SAME")
+    log("  convention, but NOT absolute SI radiances without a separate physical flux scaling")
+    log("  (not part of T030).")
+    log("Status: TOA-flux normalization RESOLVED -- Blocker B006 CLOSED. See DECISIONS.md D020.")
 
     log("")
     log("=" * 78)
@@ -231,16 +277,22 @@ def main() -> int:
 
     log("")
     log(f"Overall max observed error: {max_error:.3e}")
-    log(f"Overall (excluding the deliberately-unresolved TOA-flux item): {'PASS' if all_passed else 'FAIL'}")
-    log("FINAL T030G STATUS: BLOCKED (TOA solar-flux normalization, instruction 5, unresolved) "
-        "-- all OTHER items (1-4, 6, 9, 10) resolved and validated above.")
+    log(f"Overall: {'PASS' if all_passed else 'FAIL'}")
+    log("FINAL T030G STATUS: DONE -- all items (1-6, 9, 10) resolved and validated above, "
+        "including TOA solar-flux normalization (I0=2*pi, D020, closes Blocker B006).")
 
     config = {
         "task": "T030G",
+        "decision": "D019 + D020 (closes Blocker B006)",
         "atol_closed_form": ATOL_CLOSED_FORM,
         "xk_rayleigh": xk_rayleigh,
         "omega0_benchmark": omega0_benchmark,
-        "source": "experiments/configs/t030_korkin_single_layer_benchmark.yaml",
+        "toa_incident_flux_i0": TOA_INCIDENT_FLUX_I0,
+        "source": "experiments/configs/t030_korkin_single_layer_benchmark.yaml; "
+        "I0=2*pi (Eq. 25) per human-operator primary-source transcription, DECISIONS.md D020",
+        "superseded_run_note": "T030G_phase_moment_scaling_validation_20260910T100554Z "
+        "(D019, TOA-flux normalization still unresolved at that time) retained unmodified "
+        "as historical evidence; not deleted or overwritten",
     }
     config_path = run_dir / "config.yaml"
     config_path.write_text(json.dumps(config, indent=2) + "\n")
@@ -248,8 +300,12 @@ def main() -> int:
     metrics = {
         "max_observed_error": max_error,
         "all_resolved_items_passed": all_passed,
-        "final_status": "BLOCKED",
-        "blocked_reason": "TOA solar-flux normalization (Eq. 25 symbolic form unread; instruction 5)",
+        "final_status": "DONE",
+        "toa_incident_flux_i0": TOA_INCIDENT_FLUX_I0,
+        "toa_flux_eq24_26_checks": toa_results,
+        "toa_flux_eq28_checks_max_error": max_eq28_err,
+        "toa_flux_eq28_n_cases": len(eq28_results),
+        "b006_status": "CLOSED",
         "chi_rayleigh": chi_rayleigh,
         "xk_rt_benchmark": xk_rt_benchmark,
         "xk_rt_omega0_zero": xk_rt_zero,

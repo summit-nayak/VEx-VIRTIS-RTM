@@ -337,18 +337,60 @@ asymmetry value exactly — independent corroboration of the
 classification. Physical provenance of the array remains **UNVERIFIED**
 (unchanged); no value in it was altered by this task.
 
-**TOA solar-flux normalization: UNRESOLVED — EVIDENCE REQUIRED /
-EXTERNAL RESEARCH REQUIRED.** The exact symbolic form of Eq. 25 (and the
-related Eq. 17/28–30) remains unread in this environment (see
-"Extraction limitations" above; re-confirmed this session — no
-poppler/PDF-text tooling available). Known *qualitatively*: Eq. 25's
-normalization introduces factors of `2` into the BOA reflection terms and
-interacts with the erratum-flagged `pi/mu_0` factor in the printed Eq.
-17. **Not** known *quantitatively*: whether the benchmark's reported
-"intensity" corresponds to `F0=1`, `pi*F0=1`, `mu0*F0=1`, or another
-specific dimensionless choice. **No convention is assumed or invented**
-(T030G's own governing instruction forbids this). This blocks any future
-task that needs to reproduce *absolute* benchmark intensities (T030H
-onward, ultimately T030N) until resolved — tracked as Blocker B006
-(AGENT_STATE.md). It does **not** block the coefficient-hierarchy
-machinery above, none of which depends on the absolute flux scale.
+**TOA solar-flux normalization: RESOLVED (T030G closure, DECISIONS.md
+D020, closes Blocker B006).** A human-operator primary-source
+transcription of the paper's Section 3.5 (Eq. 25) supplied the literal
+content this project's own tooling still cannot read directly (no
+poppler/PDF-text rendering available in this environment — unchanged):
+the paper chooses the TOA incident-flux normalization **`I0 = 2*pi`**,
+explicitly stating the overall RTE scaling is arbitrary — `2*pi` is
+simply the value `gsit` uses, not a physically-derived constant.
+Consequences, **verified algebraically in this session** (not merely
+transcribed):
+
+* Eq. 24's direct-beam source factor `omega0/(4*pi) * I0` becomes, with
+  `I0=2*pi` substituted, exactly `omega0/2` (Eq. 26) —
+  `omega0/(4*pi)*2*pi = omega0/2`, confirmed numerically to machine
+  precision for `omega0 in {0, 0.3, 0.5, 1, 0.99999999}`.
+* Eq. 27 absorbs this into the phase-function moments:
+  `xk_l^RT = (omega0/2) * xk_l`, exactly matching the `xk_l^RT`
+  transformation already implemented (T030G, D019) — **no code change
+  was needed**; this closure independently confirms, via a second,
+  paper-specific derivation route, a factor T030G had already derived
+  from standard (non-Korkin) RT theory alone.
+* Eq. 28's BOA direct-beam Lambertian reflection term,
+  `2*rho*mu0*exp(-tau0/mu0)` (`rho`=surface albedo), is exactly
+  reproduced by the standard Lambertian-BRDF formula
+  `(rho/pi) * mu0 * I0 * exp(-tau0/mu0)` with `I0=2*pi` substituted —
+  independently re-derived and verified algebraically (12 `(rho,mu0)`
+  combinations, max error `2.78e-17`), not merely accepted from the
+  transcription. **Not implemented here** (T030J's own scope).
+* Eq. 29/30's BOA *diffuse* Lambertian reflection term separately carries
+  a factor of `2` from azimuthal averaging converting the diffuse
+  contribution to twice the `m=0` Fourier component — the *same kind* of
+  factor as this project's `fourier_azimuthal_weight(m>0)=2.0` (the
+  `deltm0` weight, Section 1 above), but a **mathematically distinct
+  origin** from Eq. 28's `I0/pi`-derived `2`. Two factors of `2`, in the
+  same boundary condition (Eq. 30), for two different reasons — this
+  project's existing structural separation between `omega0/2` scaling
+  and the separate `deltm0`/Fourier weight (established T030B/D012,
+  T030G/D019) is confirmed, not contradicted, by this new evidence.
+
+**Physical-units distinction (no SI units introduced):** `I0=2*pi` is a
+normalized, arbitrary bookkeeping constant in Korkin's own calculation —
+not a physical solar irradiance in W/m² or any SI unit (the paper itself
+says the scaling is arbitrary). **The archived benchmark reference
+table's "intensity" values are therefore normalized RT intensities under
+this chosen incident-flux convention** — comparable to each other, and to
+this project's own future T030 solver output computed under the *same*
+convention, but **not** absolute SI radiances, and not directly
+comparable to an absolute-radiometric VIRTIS measurement without a
+separately-supplied physical flux-scaling factor (a distinct future step,
+not part of T030).
+
+**Blocker B006 is CLOSED.** No remaining T030G blocker. T030H may now
+proceed, using `TOA_INCIDENT_FLUX_I0` (`src/venus_rt/rt/
+korkin_single_layer/phase_moment_scaling.py`) and the coefficient
+hierarchy above, to both develop its closed-form structure *and*
+reproduce benchmark-comparable normalized intensities (within the
+resolved convention) — see DECISIONS.md D020 for the full record.

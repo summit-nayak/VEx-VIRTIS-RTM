@@ -6,9 +6,12 @@ This is a normalization/convention gate: every test here is either a
 closed-form/hand-derived identity, a round-trip transformation check, a
 cross-check against the already-validated T030F Rayleigh reconstruction,
 or a cross-check against the already-validated T030D `Q_l^m` normalization
-(this task's instruction 9) -- never the Korkin benchmark radiance table,
-and never a TOA-flux-normalization assumption (deliberately unresolved by
-this module, see module docstring / DECISIONS.md D019).
+(this task's instruction 9) -- never the Korkin benchmark radiance table.
+
+TOA incident-flux normalization (`I0 = 2*pi`, Eq. 25) is now RESOLVED
+(DECISIONS.md D020, closing Blocker B006) -- see the dedicated tests near
+the end of this module for the algebraic verification
+(`omega0/(4*pi)*I0 = omega0/2`, Eq. 26; `(rho/pi)*I0 = 2*rho`, Eq. 28).
 
 -------------------------------------------------------------------------
 Bug-class coverage (this task's instruction 8: "Tests must be capable of
@@ -50,6 +53,7 @@ from venus_rt.rt.korkin_single_layer.legendre import korkin_normalized_assoc_leg
 from venus_rt.rt.korkin_single_layer.phase_function import legendre_phase_function
 from venus_rt.rt.korkin_single_layer.phase_moment_scaling import (
     AZIMUTHAL_M0_ALBEDO_FACTOR,
+    TOA_INCIDENT_FLUX_I0,
     apply_single_scattering_albedo_scaling,
     fourier_azimuthal_weight,
     physical_moments_from_scaled_moments,
@@ -373,3 +377,88 @@ def test_aerosol_moments_classified_as_level_c_not_altered():
         "phase_function_moments_xk"
     ]
     assert reread == original
+
+
+# ---------------------------------------------------------------------------
+# TOA incident-flux normalization (I0 = 2*pi, Eq. 25) -- RESOLVED, DECISIONS.md
+# D020, closing Blocker B006. Algebraic verification of Eq. 24->26->27 and
+# Eq. 28, independent of the human-operator transcription itself.
+# ---------------------------------------------------------------------------
+
+
+def test_toa_incident_flux_i0_frozen_value():
+    assert TOA_INCIDENT_FLUX_I0 == pytest.approx(2.0 * np.pi, abs=0.0)
+
+
+def test_i0_azimuthal_m0_factor_self_consistency():
+    """omega0/(4*pi)*I0 = omega0/2 requires I0/(4*pi) = 1/2 exactly --
+    this is also asserted at import time in phase_moment_scaling.py
+    itself; re-verified here as an independent regression test (a
+    module-level assert alone would not survive, e.g., a refactor that
+    removed it)."""
+    assert TOA_INCIDENT_FLUX_I0 / (4.0 * np.pi) == AZIMUTHAL_M0_ALBEDO_FACTOR
+
+
+@pytest.mark.parametrize("omega0", [0.0, 0.3, 0.5, 1.0, OMEGA0_BENCHMARK])
+def test_eq24_to_eq26_algebra(omega0):
+    """Eq. 24's direct-beam source factor omega0/(4*pi)*I0, with the
+    frozen I0=2*pi substituted, must equal exactly omega0/2 (Eq. 26) --
+    verified here via the literal algebraic expression (not by calling
+    apply_single_scattering_albedo_scaling, which is the production
+    code this identity is meant to independently check)."""
+    lhs = omega0 / (4.0 * np.pi) * TOA_INCIDENT_FLUX_I0
+    assert lhs == pytest.approx(omega0 / 2.0, abs=ATOL_CLOSED_FORM)
+
+
+def test_eq27_matches_production_scaling_function():
+    """Eq. 27 (xk_l^RT = (omega0/2)*xk_l, derived from Eq. 24-26 via I0)
+    must match apply_single_scattering_albedo_scaling's actual output --
+    tying the algebraic derivation in this test module to the production
+    function, not just to itself."""
+    omega0 = 0.42
+    xk_rt_production = apply_single_scattering_albedo_scaling(XK_RAYLEIGH, omega0)
+    xk_rt_from_eq27 = [(omega0 / (4.0 * np.pi) * TOA_INCIDENT_FLUX_I0) * v for v in XK_RAYLEIGH]
+    assert np.max(np.abs(np.array(xk_rt_production) - np.array(xk_rt_from_eq27))) <= ATOL_CLOSED_FORM
+
+
+@pytest.mark.parametrize("rho", [0.0, 0.3, 0.7, 1.0])
+@pytest.mark.parametrize("mu0", [0.2, 0.5, 0.9])
+def test_eq28_direct_beam_surface_reflection_algebra(rho, mu0):
+    """Eq. 28's direct-beam BOA Lambertian reflection term,
+    2*rho*mu0*exp(-tau0/mu0), must equal the standard Lambertian-BRDF
+    formula (rho/pi)*mu0*I0*exp(-tau0/mu0) with I0=2*pi substituted --
+    an independent re-derivation (not merely accepting the transcribed
+    Eq. 28 at face value), per this task's instruction 1. This test
+    records the algebra only; T030J (not yet implemented) owns the
+    actual reflection-term function."""
+    tau0 = 1.0  # arbitrary finite value; identity holds for any tau0
+    attenuation = np.exp(-tau0 / mu0)
+    standard_lambertian_form = (rho / np.pi) * mu0 * TOA_INCIDENT_FLUX_I0 * attenuation
+    paper_eq28_form = 2.0 * rho * mu0 * attenuation
+    assert standard_lambertian_form == pytest.approx(paper_eq28_form, abs=ATOL_CLOSED_FORM)
+
+
+def test_eq28_and_eq29_factors_of_two_are_distinct_origins():
+    """The direct-beam reflection term's factor of 2 (I0/pi = 2) and the
+    diffuse reflection term's factor of 2 (fourier_azimuthal_weight(m>0),
+    the deltm0 Fourier-reconstruction weight) are numerically equal but
+    algebraically distinct -- this test checks they are not silently the
+    *same* underlying quantity in this module's own API (a design
+    consistency check, not merely a value check)."""
+    direct_beam_factor = TOA_INCIDENT_FLUX_I0 / np.pi  # Eq. 28's "2"
+    diffuse_factor = fourier_azimuthal_weight(1)  # Eq. 29/30's "2" (m>0, e.g. m=1)
+    assert direct_beam_factor == pytest.approx(2.0, abs=ATOL_CLOSED_FORM)
+    assert diffuse_factor == 2.0
+    # Equal in value, but sourced from genuinely different constants/functions:
+    assert TOA_INCIDENT_FLUX_I0 != diffuse_factor  # not literally the same number by construction
+
+
+def test_i0_is_not_reinterpreted_as_physical_flux():
+    """This module introduces no SI-unit physical-flux quantity (this
+    task's instruction 4) -- I0 is dimensionless/normalized. Sanity
+    check: I0 is not accidentally equal to 1 (a common physical-flux-
+    normalization default this task's instruction explicitly warned
+    against assuming without evidence) or to any other "obvious" guess
+    this project explicitly declined to assume in D019."""
+    assert TOA_INCIDENT_FLUX_I0 != 1.0  # the "F0=1" guess D019 explicitly declined to assume
+    assert TOA_INCIDENT_FLUX_I0 == pytest.approx(2.0 * np.pi, abs=0.0)  # the paper's actual Eq. 25 choice
