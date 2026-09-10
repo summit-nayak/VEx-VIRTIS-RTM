@@ -749,3 +749,47 @@ Reversible?: Yes — a documentation/test-only change. A future literal PDF mach
 Human approval required?: Yes — performed under explicit operator instruction (T030D evidence closure, SUPERVISED, this session), triggered directly by the operator supplying the Table 2 primary-source values.
 
 References: Korkin et al. (2022) Table 2 values as transcribed by the human operator from the primary source this session — not independently machine-read from the archived PDF by this task's own tooling (same residual limitation as D015, restated precisely per this task's instruction 4). Same standard/textbook associated-Legendre closed-form references as D014/D015.
+
+---
+
+## D017 — T030E: element-layer optical-depth grid construction and layer-center omission
+
+Date: 2026-09-10
+
+Status: ACCEPTED
+
+Question: T030E requires building the `nlr`-element-layer optical-depth grid (TOA at `tau=0`, BOA at `tau=tau0`, `nlr` equal-thickness element layers) with the T030 sign/coordinate convention made explicit and independent of the upstream `korkins/gsit` array layout (per this task's instruction 4). Two design choices have no single mathematically-forced answer: (a) how the boundary array is numerically constructed (repeated addition of `dtau` vs. an endpoint-exact method), and (b) whether to implement per-layer "center" optical depths alongside boundaries/thicknesses.
+
+Evidence — boundary construction:
+
+* `numpy.linspace(0.0, tau0, nlr+1)` is documented to set its first and last output elements to exactly the requested `start`/`stop` values, not merely to within rounding of them. This gives the TOA (`tau_boundaries[0] == 0.0`) and BOA (`tau_boundaries[-1] == tau0`) identities *by construction*, testable as exact equalities rather than needing their own closure-tolerance guard.
+* The alternative — building `tau_boundaries[i] = i * dtau` via a Python/NumPy loop or `numpy.arange`-style repeated multiplication/addition with `dtau = tau0/nlr` computed once — offers no such guarantee for the final element: `nlr * (tau0/nlr)` is not guaranteed to equal `tau0` bit-for-bit in IEEE-754 arithmetic (division followed by multiplication is not generally the identity), so the BOA boundary would need a tolerance-guarded test instead of an exact one, for no benefit (both approaches have the same interior-node floating-point rounding regardless).
+* `layer_thickness = numpy.diff(tau_boundaries)` (not `numpy.full(nlr, dtau)`) so tests exercise the actual per-element floating-point behaviour of the constructed grid, not a value trivially equal to itself by construction.
+
+Evidence — layer-center omission:
+
+* Neither `tests/korkin/BENCHMARK_SPEC.md` (Section 1, "Angular discretization requirements" paragraph describing the vertical/element-layer scheme) nor this task's cited mathematical source (paper Section 2.3.3/3.6.1, as described narratively in BENCHMARK_SPEC.md — literal PDF symbols still unavailable, same standing limitation as D015/D016) mentions a per-layer representative/"center" optical depth as part of the grid itself. T030E's own downstream consumers identified in TASK_QUEUE.md (T030I "element-layer single-scattering accumulation", T030L "Gauss-Seidel multiple-scattering iteration") are described in terms of layer boundaries/thicknesses, not centers.
+* This task's own instruction 3 ("Do not create quantities that are not yet needed by downstream equations") is explicit; instruction 5's test list phrases the center check as conditional ("centers, if implemented"), confirming centers are optional for this subtask, not a required deliverable.
+* Decision: `ElementLayerGrid` exposes `tau_boundaries` and `layer_thickness` only; no `tau_centers` field. If a later subtask's own governing equation is found to need a representative per-layer optical depth, it will be added then with its own explicitly-documented convention (arithmetic midpoint of `tau` is trivial to compute, but *which* representative point is appropriate for approximating the RTE's source-function integrand over a layer is a real numerical-method choice, not one to pre-empt here).
+
+Decision:
+
+* `element_layer_grid(tau0, nlr)` returns `ElementLayerGrid(nlr, tau0, dtau, tau_boundaries, layer_thickness)`, `tau_boundaries` via `numpy.linspace(0.0, tau0, nlr+1)`, `layer_thickness` via `numpy.diff(tau_boundaries)`, `dtau = tau0/nlr` as a convenience nominal scalar (documented as *not* the authoritative per-layer value — `layer_thickness` is).
+* Layer indexing: layer `i` spans `[tau_boundaries[i], tau_boundaries[i+1]]` for `i = 0..nlr-1` — layer `0` is TOA-most, layer `nlr-1` is BOA-most, matching the natural read order of `tau_boundaries` itself (a design choice, not inferred from `korkins/gsit`, which was not consulted for this module).
+* `tau0` must be finite and `> 0`; `nlr` must be a positive plain integer (non-bool) — both validated explicitly, never silently coerced/clipped (matching T030C/T030D's established input-validation style).
+* Tolerances: `tol_spacing = 20*eps*max(|tau0|,1)` (single-subtraction rounding bound) and `tol_closure = 20*nlr*eps*max(|tau0|,1)` (Higham recursive-summation bound over `nlr` terms) — same `C=20` safety constant and derivation style as T030C (D013)/T030D (D015), not fitted to any observed run; actual observed errors (max `1.56e-15` across 7 test cases including `nlr=1000`) confirm real headroom.
+* V2 (VALIDATION_MATRIX.md) is **not** advanced by this task — the optical-depth grid is one pre-benchmark building block among the remaining T030 subtasks; no scattering/phase-function/GSIT solver code exists yet.
+
+Scientific consequence: None — a pure vertical-grid utility, no RT physics (scattering, source function, surface reflection) implemented. Establishes the `tau` axis T030C/T030D's docstrings anticipated but did not yet instantiate.
+
+Numerical consequence: None beyond this module's own tested properties.
+
+Alternatives rejected: Building boundaries via repeated addition/`numpy.arange` — rejected per the boundary-construction evidence above (no endpoint-exactness guarantee, no offsetting benefit). Implementing `tau_centers` pre-emptively "for completeness" — rejected per this task's own instruction 3 and the absence of any current downstream requirement for it; speculative API surface is exactly what that instruction warns against.
+
+Required validation: `tests/korkin/test_optical_depth_grid.py` (80 tests: invalid-input rejection, TOA/BOA exactness, shape identities, positivity/monotonicity, spacing/closure tolerance checks across 7 cases spanning the frozen benchmark and 6 non-benchmark cases including `nlr=1` and `nlr=1000`, frozen-benchmark cross-check against the actual config file, deterministic repeatability, and a structural check that no `absorbing_slab` import exists) — all passing. `results/runs/T030E_optical_depth_grid_validation_20260910T084546Z/` (all 7 cases + explicit benchmark case, max observed error `1.56e-15`). Full repository pytest suite: 829 passed, 36 skipped, 0 failed.
+
+Reversible?: Yes — an isolated, additive module (imports nothing from `quadrature.py`/`legendre.py`/`absorbing_slab.py`) with no other code depending on it yet; a future subtask needing layer centers can add them with a follow-up DECISIONS.md entry documenting the chosen representative-point convention.
+
+Human approval required?: Yes — performed under explicit operator instruction (T030E, SUPERVISED, this session).
+
+References: `numpy.linspace` documentation (endpoint-exactness guarantee, NumPy 2.4.6, queried directly from the installed `venus-rt` environment this session). Higham, *Accuracy and Stability of Numerical Algorithms* (recursive-summation error bound, same treatment as D013).

@@ -349,7 +349,7 @@ Independent validation: Closed-form polynomial values and orthogonality integral
 
 ### T030E — Optical-depth (element-layer) grid
 
-Status: BACKLOG
+Status: DONE (2026-09-10, DECISIONS.md D017)
 
 Priority: P1
 
@@ -384,6 +384,8 @@ Definition of done:
 Trivial exactness tests pass; docstring explicitly states the TOA-anchored convention (tau=0 at TOA), distinct from T020's boundary-anchored convention (D009).
 
 Independent validation: Trivial arithmetic exactness (not the Korkin benchmark).
+
+**Completed** (D017): `src/venus_rt/rt/korkin_single_layer/optical_depth_grid.py` — `ElementLayerGrid` dataclass (`nlr`, `tau0`, `dtau`, `tau_boundaries` shape `(nlr+1,)`, `layer_thickness` shape `(nlr,)`) and `element_layer_grid(tau0, nlr)`. Boundaries via `numpy.linspace(0.0, tau0, nlr+1)` (endpoint-exactness guarantee, not repeated addition — see D017); `layer_thickness = numpy.diff(tau_boundaries)`. Layer `i` spans TOA-to-BOA order (`0`=TOA-most, `nlr-1`=BOA-most), a design choice made independently of `korkins/gsit`. **Layer centers deliberately not implemented** — no current downstream requirement identified (T030I/T030L consume boundaries/thicknesses), per this task's own instruction 3 against speculative API surface; documented in D017, to be added later with its own convention if a governing equation is found to need one. `tau0`/`nlr` input validation explicit (finite positive `tau0`, positive plain-int `nlr`; never silently coerced). `tests/korkin/test_optical_depth_grid.py`: 80 tests — invalid-input rejection, TOA (`==0.0` exact)/BOA (`==tau0` exact) boundary identities, `nlr+1`/`nlr` shape checks, positivity, strict monotonicity, equal-spacing and closure identities (floating-point-derived tolerance, `tol=20*eps*max(|tau0|,1)` / `tol=20*nlr*eps*max(|tau0|,1)`), frozen-benchmark `tau0=1,nlr=100→dtau=0.01` verified both as a hard-coded constant and cross-checked directly against `t030_korkin_single_layer_benchmark.yaml`, 6 non-benchmark cases (`nlr=1`, non-unit `tau0`, `nlr` up to 1000), deterministic repeatability, and a structural (AST-based) check that no `absorbing_slab` import exists — all passing. Max observed error `1.56e-15` across all cases (validation artifact `results/runs/T030E_optical_depth_grid_validation_20260910T084546Z/`). Full repository pytest suite: 829 passed, 36 skipped, 0 failed. VALIDATION_MATRIX.md V2 **not** advanced (still `NOT_STARTED`). T030F is next but not started.
 
 ---
 
