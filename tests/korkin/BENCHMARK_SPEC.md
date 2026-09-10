@@ -394,3 +394,45 @@ korkin_single_layer/phase_moment_scaling.py`) and the coefficient
 hierarchy above, to both develop its closed-form structure *and*
 reproduce benchmark-comparable normalized intensities (within the
 resolved convention) — see DECISIONS.md D020 for the full record.
+
+## 9. Fourier-order truncation `nm` semantics (T030K, DECISIONS.md D024)
+
+**Additive precision, no frozen parameter value altered.** Sections 2/3
+above already freeze `nm=3` (Case A) and `nm=10` (Case B), described only
+as "Number of Fourier moments." T030K resolved exactly which Fourier
+orders `m` this retains, from evidence already on record plus a direct
+mathematical cross-check — not invented.
+
+* Case A (Rayleigh): `nk=3` moments means the phase function's Legendre
+  degree is `K=2` (`l=0,1,2`). Since the associated-Legendre/Schmidt
+  functions `Q_l^m` require `l>=m`, a degree-`K` phase function has *no*
+  azimuthal Fourier content beyond order `m=K` — this is a mathematical
+  necessity, not a modelling choice. `nm=3` exactly equals `K+1=3`: the
+  *complete*, untruncated count of every possible nonzero order
+  (`m=0,1,2`), confirmed directly (`m=3` gives exactly zero;
+  reconstructing with `m=0,1,2` alone already reproduces the full phase
+  function to machine precision).
+* Case B (Aerosol): `nk=36` moments means `K=35`, so the analogous
+  complete count would be `nm=36`. The frozen `nm=10` is far smaller —
+  confirmed genuinely non-trivial (orders `m=9` and `m=10` are both
+  nonzero for this array, so orders `m>=10` are not trivially absent
+  from the true phase function). `nm=10` therefore cannot mean "the
+  complete count" the way it does for Rayleigh; it is a deliberate
+  Fourier-order truncation.
+* **Resolution**: `nm` retained Fourier moments means **`m = 0, 1, ...,
+  nm-1`** (0-indexed, `nm` values total) — for the aerosol case,
+  **`m=0..9`**. This is the standard 0-indexed convention already used
+  uniformly throughout every other T030 index (`l=0..K`,
+  `tau_boundaries[0]=TOA`, etc.), applied consistently, not a new
+  convention invented for this purpose, and matches this document's own
+  pre-existing narrative describing `nm` as a truncation count (Section
+  1, "Angular discretization requirements": "truncated at `nm` moments").
+* **Consequence, stated explicitly** (not to be silently assumed away):
+  reconstructing the aerosol phase function using only `m=0..9` does
+  **not** reproduce the complete degree-35 phase function at an
+  arbitrary azimuth — orders `m=10..35`, while individually small, are
+  not zero and their omission is a genuine (if numerically modest)
+  approximation. `venus_rt.rt.korkin_single_layer.phase_fourier.
+  reconstruct_phase_function_fourier`'s own `m_max` parameter makes this
+  truncation explicit and controllable, defaulting to the *complete*
+  count (`K`) unless a caller deliberately passes a smaller value.

@@ -607,7 +607,7 @@ Independent validation: Standard Lambertian-BRDF theory and energy-boundedness (
 
 ### T030K — Azimuthal/Fourier series representation and accumulation
 
-Status: BACKLOG
+Status: DONE (2026-09-10, DECISIONS.md D024)
 
 Priority: P1
 
@@ -642,6 +642,8 @@ Definition of done:
 Exact reconstruction test passes.
 
 Independent validation: Fourier-analysis exactness (not the Korkin benchmark).
+
+**Completed** (D024): `src/venus_rt/rt/korkin_single_layer/phase_fourier.py` — `phase_fourier_moment_physical_xk(mu, mu_prime, m, xk)` / `phase_fourier_moment_rt_xk(mu, mu_prime, m, xk_rt)` (two explicitly-named entry points, physical level-C vs. RT-scaled level-D, sharing a private core), `reconstruct_phase_function_fourier(mu, mu_prime, delta_phi, xk, m_max=None)`, and the generic `reconstruct_fourier_cosine_series(angle, zeroth_order_component, higher_order_components)` (never named `I0`, avoiding confusion with `TOA_INCIDENT_FLUX_I0`). **Derivation** (independently worked out from the Legendre addition theorem + T030D's corrected `Q_l^m`, D015/D016): `Q_l^m(mu)*Q_l^m(mu')` is **exactly** the addition theorem's own `[(l-m)!/(l+m)!]` coefficient — a genuine, independent (4th) confirmation that D015/D016's correction was right. `p^0=sum_l xk_l*P_l(mu)*P_l(mu')`, `p^m=sum_{l=m}^K xk_l*Q_l^m(mu)*Q_l^m(mu')` for `m>=1` (uniform via `Q_l^0=P_l`); `m>K` gives exactly `0.0` (empty sum, not an error). The `(2-delta_m0)` reconstruction weight is consumed via T030G's `fourier_azimuthal_weight` directly, never baked into `p^m` itself (verified by a dedicated negative control). **Hard gates**: Rayleigh (`K=2`, `m=0,1,2` reconstructs the complete phase function) and a synthetic forward/backward-**asymmetric** fixture (`xk=[1,0.3,0.1,0.05]`, explicitly not a physical aerosol model) both matched T030F's direct `legendre_phase_function` across a 100-point geometry grid to `<5e-16`. **Independent validation** (primary gate, instruction 4): `scipy.integrate.quad` azimuthal projection of T030F's own phase function, never calling the production moment function — max error `3.55e-15` (aerosol, `K=35`). **RT-scaled consistency**: `p_rt^m=(omega0/2)*p^m` verified at `omega0∈{0,0.3,1,0.99999999}`, max error `1.39e-17`; no `omega0` parameter exists anywhere in this module (double-application structurally impossible). **Aerosol `nm=10` resolved** (instruction 9, not a blocker): Rayleigh's `nm=3=K+1` is the *complete* untruncated count (mathematical necessity, `Q_l^m` needs `l>=m`); aerosol's `nm=10<<K+1=36` is confirmed a genuine truncation (`p^9`,`p^10` both nonzero) — retained orders are `m=0..nm-1` (0-indexed, matching every other T030 index convention). Demonstrated explicitly: `m_max=9` reconstruction does NOT match the full degree-35 phase function (mismatch `1.18e-3`, expected) while `m_max=35` does (`<1e-9`) — isolating the mismatch to the deliberate truncation, not a bug. `tests/korkin/test_phase_fourier.py`: 410 tests — all passing, covering every negative control this task's instruction 13 lists. Validation artifact: `results/runs/T030K_phase_fourier_validation_20260910T203325Z/`. `tests/korkin/BENCHMARK_SPEC.md` gained an additive Section 9 recording the `nm` resolution (no frozen parameter altered). Full repository pytest suite: 2770 passed, 36 skipped, 0 failed. VALIDATION_MATRIX.md V2 **not** advanced (still `NOT_STARTED`). T030L is next but not started.
 
 ---
 
