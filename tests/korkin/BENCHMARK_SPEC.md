@@ -284,3 +284,71 @@ either version of the code — which this task was explicitly instructed not
 to do. T030 therefore targets the **scientifically primary specification**
 (the published paper's parameters, as recorded above), not a silently
 chosen repository state — consistent with this task's instruction 3.
+
+## 8. Phase-function-moment coefficient hierarchy and TOA-flux normalization (T030G, DECISIONS.md D019)
+
+**Additive clarification, no frozen parameter value altered.** T030G
+audited the semantic meaning of the `xk` moment arrays already frozen in
+Sections 2/3 above and defined the full coefficient hierarchy those
+arrays sit within. Full derivation/evidence: DECISIONS.md D019.
+
+**Coefficient hierarchy** (`c = cos(Theta)`, `P_l` = ordinary Legendre
+polynomial):
+
+* **A. Physical normalized phase function** `p(c)`:
+  `0.5 * integral(-1,1) p(c) dc = 1`.
+* **B. Physical ("reduced") Legendre coefficients** `chi_l`:
+  `p(c) = sum_l (2l+1) * chi_l * P_l(c)`; `chi_0 = 1` always; `chi_1` =
+  the scattering asymmetry parameter `g`.
+* **C. `(2l+1)`-scaled moments** `xk_l = (2l+1) * chi_l`. **This is the
+  level Sections 2/3's frozen `xk` arrays are stored at** — consumed
+  directly (no further `(2l+1)` scaling) by
+  `venus_rt.rt.korkin_single_layer.phase_function.legendre_phase_function`
+  (T030F, unchanged by this task).
+* **D. Single-scattering-albedo-scaled moments**
+  `xk_l^RT = (omega0/2) * xk_l`. Confirmed by a human-operator primary-
+  source transcription (this session): the manuscript states, in its
+  single-scattering examples, that the moments supplied to those routines
+  are "scaled by half of the single scattering albedo" — matching this
+  document's pre-existing note (Sections 2/3) that `xk` is "not yet scaled
+  by `omega_0/2` — that scaling is applied by the solver." Independently
+  consistent with standard (non-Korkin) plane-parallel scattering-source
+  theory's `m=0` azimuthal-integral factor.
+* **E. Fourier-order (`m`) source moments**: same `(omega0/2)` scaling per
+  `l`, used with the Schmidt-normalized `Q_l^m(mu)*Q_l^m(mu0)` product
+  (T030D, D015/D016) in place of `P_l(c)`. The separately-documented
+  `deltm0` Fourier-reconstruction weight (`1.0` for `m=0`, `2.0` for
+  `m>0`, already recorded above in Section 1, "Angular discretization
+  requirements") applies at azimuthal reconstruction (T030K), **not**
+  inside this per-order scaling and **not** inside `Q_l^m`'s own
+  normalization (verified compatible, D019 — no contradiction with
+  T030D's corrected normalization).
+
+**Rayleigh worked example:** `xk=[1.0, 0.0, 0.5]` → `chi = [1.0, 0.0,
+0.1]` (`chi_1=0` matches Rayleigh's known zero asymmetry). `xk` (level C)
+reconstructs `p(c)=3/4*(1+c^2)` exactly via the unchanged T030F
+implementation.
+
+**Aerosol classification:** the 36-element Case B `xk` array (Section 3)
+is classified as the **same level C** as Rayleigh's `xk` (already stated
+above: "same convention as Case A"). `chi_1 = xk[1]/3 = 2.084911/3 =
+0.694970333`, matching this document's already-recorded paper-stated
+asymmetry value exactly — independent corroboration of the
+classification. Physical provenance of the array remains **UNVERIFIED**
+(unchanged); no value in it was altered by this task.
+
+**TOA solar-flux normalization: UNRESOLVED — EVIDENCE REQUIRED /
+EXTERNAL RESEARCH REQUIRED.** The exact symbolic form of Eq. 25 (and the
+related Eq. 17/28–30) remains unread in this environment (see
+"Extraction limitations" above; re-confirmed this session — no
+poppler/PDF-text tooling available). Known *qualitatively*: Eq. 25's
+normalization introduces factors of `2` into the BOA reflection terms and
+interacts with the erratum-flagged `pi/mu_0` factor in the printed Eq.
+17. **Not** known *quantitatively*: whether the benchmark's reported
+"intensity" corresponds to `F0=1`, `pi*F0=1`, `mu0*F0=1`, or another
+specific dimensionless choice. **No convention is assumed or invented**
+(T030G's own governing instruction forbids this). This blocks any future
+task that needs to reproduce *absolute* benchmark intensities (T030H
+onward, ultimately T030N) until resolved — tracked as Blocker B006
+(AGENT_STATE.md). It does **not** block the coefficient-hierarchy
+machinery above, none of which depends on the absolute flux scale.

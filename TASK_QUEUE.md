@@ -433,7 +433,7 @@ Independent validation: Textbook analytic Rayleigh phase function (not the Korki
 
 ### T030G — TOA-flux normalization and phase-function-moment scaling convention
 
-Status: BACKLOG
+Status: BLOCKED (2026-09-10, DECISIONS.md D019 — TOA solar-flux normalization unresolved; see completion note below for what WAS resolved)
 
 Priority: P0
 
@@ -469,6 +469,12 @@ Convention documented with its derivation; self-consistency invariant tests pass
 
 Independent validation: Internal self-consistency invariants (not the Korkin benchmark — this convention is exercised, not independently validated, until T030N).
 
+Human-review triggers:
+
+TOA solar-flux normalization (paper Eq. 25/17/28–30) could not be uniquely determined from available evidence — the literal symbolic content remains unread (no PDF-rendering tooling in this environment). Flagged Blocker B006 (AGENT_STATE.md). A human operator with either PDF-rendering access or a direct primary-source transcription of Eq. 25 (as was done for Eq. 14/15/Table 2, D015/D016, and for the `omega0/2` fact, D019) is needed before this item — and hence full T030G closure — can proceed.
+
+**Partially completed, BLOCKED** (D019): Items 1–4, 6, 9, 10 of this task's governing instructions **resolved and independently validated**; item 5 (TOA solar-flux normalization) **unresolved — this task finishes BLOCKED, not DONE**, per its own explicit governing instruction ("If the manuscript does not permit a unique determination, T030G must finish as BLOCKED rather than invent a convention"). `src/venus_rt/rt/korkin_single_layer/phase_moment_scaling.py` — coefficient hierarchy (5 distinct levels A–E: physical phase function, physical/"reduced" Legendre coefficients `chi_l`, `(2l+1)`-scaled moments `xk_l` [= the frozen benchmark's own `xk`, confirmed unchanged from T030F/D018], albedo-scaled `xk_l^RT=(omega0/2)*xk_l`, Fourier-order source moments), `physical_moments_from_scaled_moments`/`scaled_moments_from_physical_moments` (C↔B), `apply_single_scattering_albedo_scaling`/`remove_single_scattering_albedo_scaling` (C↔D, `validate_single_scattering_albedo` enforcing `[0,1]`), `fourier_azimuthal_weight` (frozen `deltm0` constant only — `1.0`/`m=0`, `2.0`/`m>0` — no Fourier summation implemented, per instruction 6). `omega0/2` scaling confirmed by BOTH a human-operator primary-source transcription this session ("scaled by half of the single scattering albedo") AND independent standard (non-Korkin) `m=0` azimuthal-integral theory (Chandrasekhar/Liou). Rayleigh hard cross-check: `xk=[1,0,0.5]` → `chi=[1,0,0.1]` (`chi_1=0` matches known zero Rayleigh asymmetry); `xk` reconstructs `p(c)=3/4(1+c²)` via the *unchanged* T030F `legendre_phase_function` — confirming `xk` IS level C, not level B (feeding `chi` in instead was verified to break the reconstruction by `>1e-3`, a deliberate negative control). `omega0` limiting cases exact (`omega0=0`→all-zero; `omega0=1`→exactly `xk/2`, with explicit checks ruling out extra-2/missing-1/2/accidental-`pi`/double-application bug classes per instruction 8). Aerosol's 36-element array classified as the same level C as Rayleigh (BENCHMARK_SPEC.md: "same convention as Case A"), confirmed via `chi_1=2.084911/3=0.694970333` matching the paper's own already-recorded stated asymmetry value exactly — values not altered. T030D cross-check (instruction 9): `Q_l^m`'s orthogonality (D015/D016) re-verified uniform `2/(2l+1)` for `m∈{1,2,5}` — **no contradiction found**, `Q_l^m` definition unmodified; this confirms `fourier_azimuthal_weight`'s external placement is correct/non-redundant. `tests/korkin/test_phase_moment_scaling.py`: 52 tests — all passing. Max observed error `8.33e-16`. Validation artifact: `results/runs/T030G_phase_moment_scaling_validation_20260910T100554Z/`. `tests/korkin/BENCHMARK_SPEC.md` gained an additive Section 8 recording the hierarchy and the BLOCKED TOA-flux status (no frozen parameter altered). Full repository pytest suite: 1303 passed, 36 skipped, 0 failed. VALIDATION_MATRIX.md V2 **not** advanced (still `NOT_STARTED`). **T030H must not proceed to producing benchmark-comparable absolute intensities until B006 is resolved** — its closed-form single-scattering *structure* may still be developed with the coefficient hierarchy above, but the human operator authorizing T030H should scope it accordingly.
+
 ---
 
 ### T030H — Exact single-scattering solution (closed form, whole atmosphere)
@@ -489,7 +495,7 @@ Implement the exact, closed-form single-scattering (first-order) solution for th
 
 Prerequisites:
 
-T030F, T030G.
+T030F, T030G. **T030G note (2026-09-10, D019): T030G is BLOCKED, not DONE — its coefficient-hierarchy/omega0-scaling machinery (`phase_moment_scaling.py`) is complete and usable, but TOA solar-flux normalization (Blocker B006, AGENT_STATE.md) remains unresolved.** T030H's own single-scattering *closed-form structure* (this task's stated objective) may be developed using the resolved coefficient hierarchy, but must NOT claim to produce benchmark-comparable *absolute* intensities until B006 is resolved — scope T030H's own acceptance criteria accordingly (e.g. structure/shape/limiting-behaviour validation now, absolute-magnitude benchmark comparison deferred).
 
 Allowed modules/files:
 
