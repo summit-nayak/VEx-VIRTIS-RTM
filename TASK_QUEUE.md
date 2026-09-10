@@ -299,7 +299,7 @@ Independent validation: Exact polynomial-integration identities (not the Korkin 
 
 ### T030D — Legendre and Schmidt semi-normalized associated-Legendre polynomials
 
-Status: BACKLOG
+Status: DONE (2026-09-10, DECISIONS.md D014)
 
 Priority: P0
 
@@ -329,11 +329,17 @@ Tests possible before full GSIT exists (exact mathematics):
 
 Closed-form low-order values (`P0=1, P1=x, P2=(3x²-1)/2`, ...); orthogonality `∫Pk*Pl = 2/(2k+1)*δkl` verified numerically via T030C's quadrature (two independently-derived pieces of standard mathematics checking each other, not circular); the Schmidt-specific orthogonality relation (paper Eq. 15).
 
+Human-review triggers:
+
+EVIDENCE REQUIRED (D014): the adopted Schmidt semi-normalization/Condon-Shortley convention has not been checked against the paper's literal Eq. 12–15 symbolic form — the archived PDF's math content could not be extracted/rendered in this environment (no poppler/PDF-text tool available, not authorised to install per CLAUDE.md §25). Flagged for human confirmation before T030G onward relies on it.
+
 Definition of done:
 
 All exact-math tests pass to quadrature-order-appropriate precision.
 
 Independent validation: Closed-form polynomial values and orthogonality integrals (not the Korkin benchmark).
+
+**Completed** (D014): `src/venus_rt/rt/korkin_single_layer/legendre.py` — `ordinary_legendre(x, lmax)` (standard physicists' convention via `numpy.polynomial.legendre.legvander`), `schmidt_normalization_factor(l, m)` and `schmidt_seminormalized_assoc_legendre(x, lmax, m)` (Schmidt semi-normalization `S_l^m=sqrt[(2-delta_m0)(l-m)!/(l+m)!]*P_l^m`), `assoc_legendre_condon_shortley(x, lmax, m)` (unnormalized associated Legendre, Condon-Shortley phase included, via `scipy.special.lpmv` — already-authorised, no new dependency). Convention derived from public/textbook mathematics (not upstream `korkins/gsit` code); **EVIDENCE REQUIRED flag recorded** (module docstring + D014) that this has not been checked character-for-character against the paper's literal Eq. 12–15, since the archived PDF's math-symbol content remains undecodable in this environment (no poppler/PDF-text tool installed, not authorised to install per CLAUDE.md §25) — adopted on the strength of the paper's own narrative naming, the convention's standard/textbook status, and a structural match to the paper's already-documented `deltm0` Fourier-weighting convention. `tests/korkin/test_legendre.py`: 334 tests — invalid-input rejection, closed-form low-degree values (ordinary and associated, Condon-Shortley phase verified against hand-typed tables), `P_l(1)=1` for `l=0..35`, parity identities, ordinary-Legendre orthogonality at low degree (reusing T030C's `ng1=8` quadrature) and high degree (a dedicated 40-node quadrature constructed explicitly for this test, per instruction 5), Schmidt-normalization diagonal identity tested across **all 315 `(l,m)` pairs** in the frozen Aerosol range plus 6 cross-orthogonality cases, deterministic repeatability, finiteness over the exact Rayleigh/Aerosol benchmark ranges — all passing. Tolerance derived a priori from floating-point/quadrature/recurrence-stability error bounds (`tol=30*(max_degree+N+max_l)*eps`), not fitted to the observed run (max observed error `6.42e-15`, ~2-4 orders of magnitude below tolerance). A real shape bug in `ordinary_legendre` for scalar input (caught by the validation script, not initially by the parametrized tests) was found and fixed, with a regression test added. Validation artifact: `results/runs/T030D_legendre_schmidt_validation_20260910T080905Z/`. Full repository pytest suite: 467 passed, 27 skipped, 0 failed. VALIDATION_MATRIX.md V2 **not** advanced (still `NOT_STARTED`). T030E/T030F next (both BACKLOG, not started this task).
 
 ---
 
