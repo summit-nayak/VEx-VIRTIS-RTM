@@ -815,9 +815,51 @@ Independent validation: A reference-sweep implementation written fresh from the 
 
 ---
 
+### T030L4 — Fixed-Fourier-order Gauss-Seidel iteration driver
+
+Status: DONE (2026-09-11, DECISIONS.md D029)
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: GSIT validation
+
+Objective:
+
+Implement the `nit`-iteration driver around the validated T030L2 seed and T030L3 one-sweep operator, completing T030L. Independently validate its fixed point against a directly-assembled small linear system.
+
+Prerequisites:
+
+T030C, T030E, T030G, T030J, T030K, T030L0, T030L1, T030L2, T030L3 (all DONE).
+
+Allowed modules/files:
+
+New module under `src/venus_rt/rt/`; new tests under `tests/korkin/`.
+
+Mathematical source:
+
+T030L0/D025's frozen iteration semantics (exactly `nit` complete sweeps, no adaptive stopping), composed with T030L1-L3's own already-validated primitives; an independent small-case linear-system assembly of the same frozen equations, used only as a validation oracle.
+
+Tests possible before full GSIT exists (exact mathematics):
+
+`nit=0`/`nit=1` hard gates; a multi-iteration reference loop calling T030L3 directly; an independent `A x = b` linear-system oracle (never built by probing production functions), compared both via `numpy.linalg.solve` and via GS run far past `nit=10`; a self-contained `m=0`-only flux/energy conservation study; first-order/2+ bookkeeping semantics; benchmark-scale `nit=10` finiteness/determinism; extensive negative controls.
+
+Definition of done:
+
+All hard gates and oracle comparisons pass to floating-point/linear-solve-derived tolerances; the conservation study isolates its residual to the expected discretization-error category; benchmark-scale runs are finite and deterministic; every negative control confirmed detectable.
+
+Independent validation: A linear system assembled directly from the frozen equations (never by probing production code), solved via `numpy.linalg.solve`, compared against GS run to its own empirical convergence.
+
+**Completed** (D029): `src/venus_rt/rt/korkin_single_layer/gauss_seidel_iteration.py` — `GaussSeidelIterationDiagnostic`, `GaussSeidelIterationResult`, `gauss_seidel_fourier_order(quadrature,grid,m,mu0,xk_rt,rho,nit,W=None)`, `second_and_higher_order_field(result)`. `nit=0`/`nit=1` hard gates confirmed bitwise; multi-iteration reference loop matches production exactly at `nit∈{0,1,2,3,5,10}`. **Independent linear-system oracle** (assembled directly from frozen equations, never via basis-vector probing of production code): equation residual `1.11e-16`, GS-vs-fixed-point error `2.22e-16` across 6-7 small configurations (`ng1≤2`, `nlr≤2`). **Self-contained `m=0`-only flux-conservation study** (net flux is entirely an `m=0` quantity — `m≥1` integrates to zero over azimuth): for `omega0=1, rho=1` (fully conservative), residual shrinks from `3.1e-4`(`nlr=50`)→`2.0e-5`(`nlr=200`)→`3.1e-6`(`nlr=500`) while doubling `ng1` alone does not improve it — isolating the residual to the expected `O(dtau)` source-discretization error, not a bug. First-order/2+ bookkeeping semantics correctly distinguished (vanishes with `W=0,rho=0`; nonzero-but-explained as direct-surface reflection with `W=0,rho>0,m=0`). Benchmark-scale (`ng1=8,nlr=100,nit=10`) Rayleigh (`m=0,1,2`) and Aerosol (`m=0..9`) runs both finite and bitwise-deterministic. 11 negative-control classes confirmed detectable. `tests/korkin/test_gauss_seidel_iteration.py`: 96 tests, all passing. Validation artifact: `results/runs/T030L4_gauss_seidel_iteration_validation_20260911T195215Z/`. Full repository pytest suite: **3309 passed, 36 skipped, 0 failed** (was 3213 before this task). VALIDATION_MATRIX.md V2 explicitly **NOT** advanced — full benchmark comparison requires T030M/T030N. **Parent T030L is now DONE.**
+
+---
+
 ### T030L — Gauss-Seidel multiple-scattering iteration (per Fourier order)
 
-Status: BACKLOG (fully specified/ready — T030L0 algorithm freeze complete, D025; T030L1 diffuse scattering operator complete, D026; T030L2 single-scattering seed complete, D027; T030L3 one complete sweep complete, D028; awaiting human authorization for T030L4, consistent with its own SUPERVISED/LARGE designation)
+Status: DONE (2026-09-11, DECISIONS.md D026/D027/D028/D029 — T030L1/L2/L3/L4 all complete)
 
 Priority: P0
 
@@ -833,7 +875,7 @@ Implement the core numerical method: Gauss-Seidel iterative solution of the azim
 
 Prerequisites:
 
-T030D, T030G, T030H, T030I, T030J, T030K, T030L0, T030L1, T030L2, T030L3 (all DONE).
+T030D, T030G, T030H, T030I, T030J, T030K, T030L0, T030L1, T030L2, T030L3, T030L4 (all DONE).
 
 Allowed modules/files:
 
@@ -849,9 +891,9 @@ Iteration-count convergence behaviour as `nit` increases (T010 convergence utili
 
 Definition of done:
 
-Convergence-behaviour and invariant tests pass; the T030L0-identified single-scattering-at-Fourier-order primitive (item 4/D025) is DONE (T030L2/D027); one complete sweep is DONE (T030L3/D028); the independent linear-system oracle passes for at least one small case; degenerate-case sanity checks documented. SUPERVISED and LARGE cost given this is the highest-risk, most consequential subtask — human review before it is trusted is warranted, consistent with CLAUDE.md §37/§38's reservation of closer scrutiny for major numerical-method components.
+Convergence-behaviour and invariant tests pass; the T030L0-identified single-scattering-at-Fourier-order primitive (item 4/D025) is DONE (T030L2/D027); one complete sweep is DONE (T030L3/D028); the independent linear-system oracle passes for at least one small case (T030L4/D029); degenerate-case sanity checks documented. SUPERVISED and LARGE cost given this is the highest-risk, most consequential subtask — human review before it is trusted is warranted, consistent with CLAUDE.md §37/§38's reservation of closer scrutiny for major numerical-method components. **All satisfied — T030L is DONE.**
 
-Independent validation: Convergence behaviour, physical invariants, and the small-case linear-system oracle (full correctness only established at T030N against the benchmark — this subtask alone cannot claim more).
+Independent validation: Convergence behaviour, physical invariants, and the small-case linear-system oracle (full correctness only established at T030N against the benchmark — this subtask alone cannot claim more; V2 remains NOT_STARTED).
 
 ---
 

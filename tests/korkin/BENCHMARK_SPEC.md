@@ -695,3 +695,51 @@ with a mismatched-`mu`-ordering construction.
 
 Validation artifact:
 `results/runs/T030L3_gauss_seidel_sweep_validation_20260911T133414Z/`.
+
+## 14. Iteration driver and completion of T030L (T030L4, DECISIONS.md D029)
+
+**Implemented and validated. T030L is now DONE** (T030L1-L4 all
+complete). `src/venus_rt/rt/korkin_single_layer/gauss_seidel_iteration.py`
+wraps T030L3's `one_gauss_seidel_sweep` in a plain `for itr in
+range(nit):` loop around the T030L2 seed — exactly `nit` complete
+sweeps, no adaptive stopping of any kind.
+
+**Iteration semantics** (unchanged from Section 10, now implemented):
+iteration 0 = T030L2 seed; `nit=1` = seed + exactly one sweep;
+`nit=10` = seed + exactly ten sweeps. `nit=0` returns the seed
+untouched (no BOA boundary imposed at initialization).
+
+**Independent validation, the primary gate**: a small-case linear
+system `A x = b`, assembled directly from the frozen equations (never
+by probing production code with basis vectors), solved via
+`numpy.linalg.solve` — equation residual `1.11e-16`; GS run to `nit=200`
+(validation-only, never substituted into the `nit=10` benchmark path)
+matches this independent fixed point to `2.22e-16`, across 6-7 small
+`(ng1,nlr,m,rho)` configurations.
+
+**Self-contained flux/energy conservation study**: net radiative flux
+at any level is entirely an `m=0` quantity (any `m>=1` component
+integrates to zero over the full azimuth), so a rigorous TOA
+flux-balance check needs no arbitrary-direction reconstruction (T030M)
+— for `omega0=1, rho=1` (fully conservative), the residual shrinks with
+finer `nlr` (`3.1e-4 -> 2.0e-5 -> 3.1e-6` for `nlr=50,200,500`) while
+`ng1` refinement alone does not help, isolating the residual to the
+already-known `O(dtau)` source-discretization approximation (Section
+10) rather than a bug.
+
+**First-order/2+ bookkeeping**: `I_2plus = I_final - I_single` vanishes
+exactly when diffuse coupling is disabled (`W=0`) and `rho=0`; with
+`rho>0` and `m=0`, `I_2plus` is correctly nonzero and shown to equal
+exactly the direct-surface-reflection term propagated by pure
+extinction (a boundary effect, not a scattering order) — this
+distinction is documented explicitly, not conflated.
+
+**Benchmark-scale runs** (Rayleigh `m=0,1,2`; Aerosol `m=0..9`, both
+`ng1=8,nlr=100,nit=10`): finite and bitwise-deterministic across
+repeated fresh-seed runs. **Not yet compared to the final Korkin
+reference table** — that comparison, and the arbitrary-direction
+source-function integration it requires, is T030M/T030N's scope.
+VALIDATION_MATRIX.md V2 remains `NOT_STARTED`.
+
+Validation artifact:
+`results/runs/T030L4_gauss_seidel_iteration_validation_20260911T195215Z/`.
