@@ -731,9 +731,51 @@ Independent validation: `scipy.integrate.quad` azimuthal projection of T030F's `
 
 ---
 
+### T030L2 — Per-Fourier-order atmospheric single-scattering seed
+
+Status: DONE (2026-09-11, DECISIONS.md D027)
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: SMALL
+
+Scientific phase: GSIT validation
+
+Objective:
+
+Implement and independently validate the per-Fourier-order ATMOSPHERIC single-scattering intensity field at every optical-depth interface and every Gauss direction (the T030L0/D025 item-4 missing primitive) — the initial state for the later Gauss-Seidel iteration. Atmosphere only; no surface term of any kind.
+
+Prerequisites:
+
+T030E, T030G, T030H, T030I, T030K, T030L0 (all DONE).
+
+Allowed modules/files:
+
+New module under `src/venus_rt/rt/`; new tests under `tests/korkin/`.
+
+Mathematical source:
+
+T030H's own closed-form derivation (D021), generalized: whole-atmosphere boundary `tau0` replaced by an arbitrary interface `tau`, full phase prefactor `p_rt(cosTheta)` replaced by the T030K Fourier moment `p_rt^m(mu,mu0)`. Upward formula independently re-derived from the formal source integral (this task's own instruction 4), confirmed to match the supplied target exactly.
+
+Tests possible before full GSIT exists (exact mathematics):
+
+Exact TOA/BOA boundary identities; the isotropic (`l=0`) exact case; `tau=0`/`tau=tau0` reduction to T030H's own closed form; an independent `scipy.integrate.quad` source-integral oracle (never calling the production functions); an independent Fourier-projection oracle built from T030F/T030H's own full intensity; near-`mu0` continuity; surface-exclusion structural/behavioural negative controls; full benchmark grid coverage (Rayleigh `m=0..2`, aerosol `m=0..9`, all `ng1=8` nodes, all 101 interfaces).
+
+Definition of done:
+
+All boundary/reduction identities exact; both independent oracles pass to floating-point/quadrature-derived tolerances; surface exclusion confirmed structurally and behaviourally; full benchmark grid finite; non-negativity required only for `m=0`.
+
+Independent validation: `scipy.integrate.quad` on the raw formal source integral, and a second, independent azimuthal projection of T030F/T030H's own full single-scattering intensity (two genuinely separate code paths).
+
+**Completed** (D027): `src/venus_rt/rt/korkin_single_layer/fourier_single_scattering.py` — `atmosphere_single_scattering_fourier_downward(mu,mu0,m,tau,xk_rt)`, `atmosphere_single_scattering_fourier_upward(mu,mu0,m,tau,tau0,xk_rt)`, `FourierSingleScatteringSeed`, `atmosphere_single_scattering_fourier_seed(quadrature,m,mu0,grid,xk_rt)`. Both closed forms confirmed against two independent oracles (max error `8.33e-17` source-integral, `5.55e-17` Fourier-projection) and exact `tau=0`/`tau=tau0` T030H-reduction identities. **IMPORTANT SCIENTIFIC FINDING**: this task's own instruction 11 incorrectly predicted Rayleigh `m=1` must be zero — independently confirmed FALSE three ways (T030K's own function, a hand-computed `Q_l^1` sum, and a fresh `scipy.integrate.quad` projection all agree Rayleigh `m=1 ≈ 0.107` at a representative geometry, not zero) — `x2` (`l=2`) contributes via `Q_2^1` since azimuthal order `m` requires only `l>=m`, with no parity/oddness restriction; this is unrelated to (and does not contradict) Rayleigh's genuine forward/backward symmetry in scattering angle (`chi_1=0`). Implemented and tested per the TRUE mathematics, not the incorrect prediction — see DECISIONS.md D027 for the full record. `tests/korkin/test_fourier_single_scattering.py`: 154 tests, all passing. Validation artifact: `results/runs/T030L2_fourier_single_scattering_validation_20260911T085532Z/`. Full repository pytest suite: **3091 passed, 36 skipped, 0 failed** (was 2937 before this task). VALIDATION_MATRIX.md V2 **not** advanced. T030L3 (one downward/upward/BOA sweep) is next but not started.
+
+---
+
 ### T030L — Gauss-Seidel multiple-scattering iteration (per Fourier order)
 
-Status: BACKLOG (fully specified/ready — T030L0 algorithm freeze complete, D025; T030L1 diffuse scattering operator complete, D026; awaiting human authorization for T030L2+, consistent with its own SUPERVISED/LARGE designation)
+Status: BACKLOG (fully specified/ready — T030L0 algorithm freeze complete, D025; T030L1 diffuse scattering operator complete, D026; T030L2 single-scattering seed complete, D027; awaiting human authorization for T030L3+, consistent with its own SUPERVISED/LARGE designation)
 
 Priority: P0
 
@@ -749,7 +791,7 @@ Implement the core numerical method: Gauss-Seidel iterative solution of the azim
 
 Prerequisites:
 
-T030D, T030G, T030H, T030I, T030J, T030K, T030L0, T030L1 (all DONE).
+T030D, T030G, T030H, T030I, T030J, T030K, T030L0, T030L1, T030L2 (all DONE).
 
 Allowed modules/files:
 
@@ -765,7 +807,7 @@ Iteration-count convergence behaviour as `nit` increases (T010 convergence utili
 
 Definition of done:
 
-Convergence-behaviour and invariant tests pass; the T030L0-identified single-scattering-at-Fourier-order primitive (item 4/D025) is implemented and independently cross-checked (Fourier-summing across all `m` must reproduce T030H/I's own full closed form exactly); the independent linear-system oracle passes for at least one small case; degenerate-case sanity checks documented. SUPERVISED and LARGE cost given this is the highest-risk, most consequential subtask — human review before it is trusted is warranted, consistent with CLAUDE.md §37/§38's reservation of closer scrutiny for major numerical-method components.
+Convergence-behaviour and invariant tests pass; the T030L0-identified single-scattering-at-Fourier-order primitive (item 4/D025) is DONE (T030L2/D027); the independent linear-system oracle passes for at least one small case; degenerate-case sanity checks documented. SUPERVISED and LARGE cost given this is the highest-risk, most consequential subtask — human review before it is trusted is warranted, consistent with CLAUDE.md §37/§38's reservation of closer scrutiny for major numerical-method components.
 
 Independent validation: Convergence behaviour, physical invariants, and the small-case linear-system oracle (full correctness only established at T030N against the benchmark — this subtask alone cannot claim more).
 

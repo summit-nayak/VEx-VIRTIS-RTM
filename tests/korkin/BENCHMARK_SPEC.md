@@ -598,3 +598,49 @@ Rayleigh/synthetic-asymmetric/`omega0 in {0,1,0.99999999}`/`ng1 in
 {2,3}`/`m in {0,1,2}`, plus the frozen aerosol array (`K=35`,
 mathematical consistency only). Validation artifact:
 `results/runs/T030L1_diffuse_scattering_operator_validation_20260910T212152Z/`.
+
+## 12. Per-Fourier-order atmospheric single-scattering seed (T030L2, DECISIONS.md D027)
+
+**Implemented and validated — resolves T030L0/D025's item-4 "missing
+primitive."** Atmosphere only; no surface term of any kind
+(`src/venus_rt/rt/korkin_single_layer/fourier_single_scattering.py`).
+
+**Frozen equations** (T030H's own closed form, D021, generalized: whole
+-atmosphere `tau0` -> arbitrary interface `tau`; full phase prefactor
+`p_rt(cosTheta)` -> Fourier moment `p_rt^m(mu,mu0)`, T030K):
+
+    I1_down^m(tau,mu) = p_rt^m(mu,mu0) * tau * exp(-tau/mu0) * ratio(z) / mu
+        z = tau*(1/mu0 - 1/mu), ratio(z)=expm1(z)/z, ratio(0)=1 (T030H's stabilization, reused)
+
+    I1_up^m(tau,mu) = p_rt^m(mu,mu0) * mu0/(mu0+mup) * exp(-tau/mu0) * [1 - exp(-L/mup - L/mu0)]
+        mup=-mu, L=tau0-tau
+
+Exact boundaries: `I1_down^m(0,mu)=0`, `I1_up^m(tau0,mu)=0` (atmosphere
+-only). At `tau=0`, the upward form reduces exactly to T030H's own
+upward TOA closed form with `p_rt` replaced by `p_rt^m`.
+
+**Independent validation, two separate oracles**: (a) `scipy.integrate.
+quad` on the raw formal source integral (never calling the production
+functions) — max error `8.33e-17`; (b) an independent azimuthal
+projection of T030F/T030H's own full (non-Fourier-decomposed) single-
+scattering intensity, evaluated at an arbitrary interface via T030H/
+T030I's own already-established substitutions — max error `5.55e-17`.
+
+**IMPORTANT SCIENTIFIC FINDING**: T030L2's own supervising instruction
+incorrectly predicted that Rayleigh's `m=1` azimuthal Fourier moment
+must be zero ("because x1=0 and there is no l>=1 odd contribution").
+This is **false** — T030K's own addition-theorem-derived formula
+requires only `l>=m`, with no parity/oddness restriction, so Rayleigh's
+`l=2` term (`xk_2=0.5`) contributes to `m=1` via `Q_2^1`. Independently
+confirmed three ways (T030K's own function, a hand-computed `Q_l^1`
+sum, and a fresh `scipy.integrate.quad` projection all agree
+`m=1≈0.107` at a representative geometry, not zero). This is unrelated
+to, and does not contradict, Rayleigh's genuine forward/backward
+symmetry in scattering angle (`chi_1=x1/3=0`, D019/D024) — a
+mathematically distinct statement about a different expansion variable.
+Implemented and tested per the true, independently-confirmed
+mathematics, not the incorrect prediction. See DECISIONS.md D027 for
+the full record.
+
+Validation artifact:
+`results/runs/T030L2_fourier_single_scattering_validation_20260911T085532Z/`.
