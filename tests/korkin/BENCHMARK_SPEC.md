@@ -547,3 +547,54 @@ per-item evidence, the six-way error-category separation (element/
 source-discretization, GS-iteration, floating-point, angular-
 quadrature, Fourier-truncation, final-benchmark), and the conservation-
 test scope note (requires the completed solver, not T030L alone).
+
+## 11. Fixed-Fourier-order diffuse scattering operator (T030L1, DECISIONS.md D026)
+
+**Implemented and validated — the first T030L implementation
+subtask.** No optical-depth sweep, no Gauss-Seidel iteration, no
+direct-solar source term (`src/venus_rt/rt/korkin_single_layer/
+diffuse_scattering_operator.py`).
+
+**Correction to Section 10's item-2 narrative**: the unweighted phase
+matrix `P_ij = p_rt^m(mu_i,mu_j)` is exactly symmetric (`P_ij=P_ji`,
+reciprocity), but the quadrature-weighted operator `W_ij = w_j*P_ij` is
+**not** ordinarily symmetric in general — only the weighted-reciprocity
+identity holds: `w_i*W_ij = w_j*W_ji` (equivalently `W_ij/w_j =
+W_ji/w_i = P_ij`). `W_ij = W_ji` only in the accidental/special case of
+uniform quadrature weights (which double-Gauss quadrature does not have
+in general — confirmed `ng1=1` and `ng1=2` happen to give uniform
+per-hemisphere weights, a known special property of 1- and 2-point
+Gauss-Legendre quadrature, not a general rule; `ng1>=3` gives genuinely
+non-uniform weights and demonstrates `W != W.T`). See DECISIONS.md D026
+for the full derivation and numerical confirmation, and for the
+correction to Section 10's own `T`/`R` sub-block-reuse description
+(the published listing's block-reuse trick relies on an index
+alignment between ascending/descending Gauss-node blocks that this
+project's own T030C ordering does not share; deferred, not
+transferred blindly, to whichever future subtask needs it).
+
+**Frozen equations**:
+
+    P_ij = phase_fourier_moment_rt_xk(mu_full[i], mu_full[j], m, xk_rt)   (T030K, unmodified)
+    W_ij = w_full[j] * P_ij                                                -- weight on incoming column j
+    J_i  = sum_j W_ij * I_j                                                -- diffuse re-scattering source only, no direct-beam term
+
+**Node/weight ordering**: T030C's own `mu_full`/`w_full` exactly, used
+unmodified — not rearranged to imitate the published listing's own
+`concatenate((-mup, mup))` alignment.
+
+**Isotropic (`l=0`) exact case**, verified: for `m=0`, `P_ij=x0_rt` for
+every `i,j`; `J_i = x0_rt*sum_j w_j = 2*x0_rt = omega0` (using
+`sum(w_full)=2`, T030C/D013, and `x0_rt=(omega0/2)*x0=(omega0/2)*1`
+since `chi_0=1` always, T030G/D019); for `m>0`, a pure `l=0` phase
+function gives exactly `P_ij=0`, `W_ij=0`, `J_i=0` (empty `l`-sum,
+T030K/D024). All confirmed to machine precision.
+
+**Independent validation**: `scipy.integrate.quad` azimuthal-projection
+oracle built directly from T030F's `cos_scattering_angle`/
+`legendre_phase_function` (never calling `phase_fourier_moment_rt_xk`
+or this module's own builders) — max error `5.55e-16` across
+Rayleigh/synthetic-asymmetric/`omega0 in {0,1,0.99999999}`/`ng1 in
+{2,3}`/`m in {0,1,2}`, plus the frozen aerosol array (`K=35`,
+mathematical consistency only). Validation artifact:
+`results/runs/T030L1_diffuse_scattering_operator_validation_20260910T212152Z/`.

@@ -689,9 +689,51 @@ Independent validation: Cross-checked against T030C/D/F/G/H/I/J/K (no contradict
 
 ---
 
+### T030L1 — Fixed-Fourier-order discrete diffuse scattering operator
+
+Status: DONE (2026-09-10, DECISIONS.md D026)
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: SMALL
+
+Scientific phase: GSIT validation
+
+Objective:
+
+Implement and independently validate the fixed-Fourier-order discrete diffuse scattering operator (`P`/`W` matrices, `J=W@I`) at the T030C double-Gauss nodes. No optical-depth sweep, no Gauss-Seidel iteration, no direct-solar source term.
+
+Prerequisites:
+
+T030C, T030G, T030K, T030L0 (all DONE).
+
+Allowed modules/files:
+
+New module under `src/venus_rt/rt/`; new tests under `tests/korkin/`.
+
+Mathematical source:
+
+T030L0/D025 item 2 (Fourier scattering-source equation), reusing T030K's `phase_fourier_moment_rt_xk` and T030C's `mu_full`/`w_full` directly. Corrected freeze supplied by this task's own supervising instruction: `P_ij=p_rt^m(mu_i,mu_j)` symmetric by reciprocity; `W_ij=w_j*P_ij` satisfies only weighted reciprocity (`w_i*W_ij=w_j*W_ji`), not ordinary symmetry.
+
+Tests possible before full GSIT exists (exact mathematics):
+
+`P` reciprocity and `W` weighted reciprocity (algebraic identities); explicit falsification of ordinary `W` symmetry as a general invariant; the isotropic (`l=0`) exact normalization chain (`J_i=omega0` for constant unit intensity, `m=0`; exactly zero for `m>0`); an independent `scipy.integrate.quad` azimuthal-projection oracle built from T030F's own functions (never calling the production builders or T030K's moment function); negative controls for every documented bug class (weight-on-wrong-axis, omitted/doubled weight, accidental reconstruction factor of 2, double `omega0/2` scaling, level-C/level-D confusion, wrong Fourier order, inconsistent node/weight pairing).
+
+Definition of done:
+
+All algebraic identities, the isotropic exact case, and the independent oracle pass to floating-point/quadrature-derived tolerances (never the Korkin final-radiance benchmark tolerances); every negative control is confirmed detectable; structural checks confirm no sweep/iteration/direct-solar/BOA code exists in this module.
+
+Independent validation: `scipy.integrate.quad` azimuthal projection of T030F's `cos_scattering_angle`/`legendre_phase_function` (a genuinely separate code path).
+
+**Completed** (D026): `src/venus_rt/rt/korkin_single_layer/diffuse_scattering_operator.py` — `build_phase_fourier_matrix_rt(quadrature, m, xk_rt)`, `build_diffuse_scattering_operator_rt(quadrature, m, xk_rt)`, `apply_diffuse_scattering_operator(W, I)`. **Corrected D025's own prior, imprecise "wpij symmetry" description** (this task's own supervising correction): `P` is exactly symmetric (structural consequence of `phase_fourier_moment_rt_xk`'s definition), `W` satisfies only weighted reciprocity — confirmed numerically (`P` reciprocity max error `2.22e-16`, `W` weighted reciprocity max error `1.39e-17`, 48 `(ng1,m,xk)` cases); ordinary `W` symmetry explicitly falsified for `ng1>=3` (a genuine subtlety found in-task: `ng1=1,2` happen to give uniform Gauss weights, an accidental special case, not a counterexample). Also found and documented: the published listing's own `T`/`R` block-reuse trick depends on an index alignment between ascending/descending Gauss-node blocks that T030C's own ordering does not share — deferred to a future subtask, not assumed. Isotropic (`l=0`) exact chain confirmed (`J_i=omega0` for `m=0`, exactly zero for `m>0`, 16 cases, max error `2.22e-16`). Independent azimuthal-projection oracle: max error `5.55e-16` (36 cases + aerosol consistency-only case). All 9 negative-control classes confirmed detectable. `tests/korkin/test_diffuse_scattering_operator.py`: 167 tests, all passing. Validation artifact: `results/runs/T030L1_diffuse_scattering_operator_validation_20260910T212152Z/`. `tests/korkin/BENCHMARK_SPEC.md` gained an additive Section 11; Section 10 and DECISIONS.md D025 were corrected in place (additive correction notes, not silent rewrites) for the `W`-symmetry imprecision. Full repository pytest suite: **2937 passed, 36 skipped, 0 failed** (was 2770 before this task). VALIDATION_MATRIX.md V2 **not** advanced. T030L2 (Fourier-order single-scattering interface initialization) is next but not started.
+
+---
+
 ### T030L — Gauss-Seidel multiple-scattering iteration (per Fourier order)
 
-Status: BACKLOG (fully specified/ready — T030L0 algorithm freeze complete, D025; awaiting human authorization to begin implementation, consistent with its own SUPERVISED/LARGE designation)
+Status: BACKLOG (fully specified/ready — T030L0 algorithm freeze complete, D025; T030L1 diffuse scattering operator complete, D026; awaiting human authorization for T030L2+, consistent with its own SUPERVISED/LARGE designation)
 
 Priority: P0
 
@@ -707,7 +749,7 @@ Implement the core numerical method: Gauss-Seidel iterative solution of the azim
 
 Prerequisites:
 
-T030D, T030G, T030H, T030I, T030J, T030K, T030L0 (all DONE).
+T030D, T030G, T030H, T030I, T030J, T030K, T030L0, T030L1 (all DONE).
 
 Allowed modules/files:
 
