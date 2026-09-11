@@ -773,9 +773,51 @@ Independent validation: `scipy.integrate.quad` on the raw formal source integral
 
 ---
 
+### T030L3 — One complete Gauss-Seidel sweep (downward -> BOA -> upward)
+
+Status: DONE (2026-09-11, DECISIONS.md D028)
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: GSIT validation
+
+Objective:
+
+Implement and independently validate exactly one complete Gauss-Seidel sweep (downward sweep -> BOA Lambertian boundary update -> upward sweep) for one Fourier order, composing T030L1's diffuse scattering operator with T030L2's atmospheric single-scattering seed. No iteration driver.
+
+Prerequisites:
+
+T030C, T030E, T030G, T030J, T030K, T030L0, T030L1, T030L2 (all DONE).
+
+Allowed modules/files:
+
+New module under `src/venus_rt/rt/`; new tests under `tests/korkin/`.
+
+Mathematical source:
+
+T030L0/D025's frozen element-layer source-integration rule (item 3) and BOA boundary (item 6), composed explicitly with T030L1 (D026) and T030L2 (D027).
+
+Tests possible before full GSIT exists (exact mathematics):
+
+An independent small-grid reference-sweep oracle (never calling the production function); a fully hand-expanded `nlr=1` case; a Gauss-Seidel-vs-Jacobi negative control; a HARD first-order-recovery bookkeeping gate (`W=0`, `xk_rt!=0`, reproduces T030L2's own seed exactly); the no-scattering/pure-extinction-direct-surface case; the `rho=0` atmospheric case; surface-flux normalization; node-ordering and source/discretization negative controls.
+
+Definition of done:
+
+All oracle comparisons pass to floating-point-derived tolerances; the first-order-recovery gate holds to machine precision; GS-vs-Jacobi divergence confirmed for a nontrivial case; every negative control confirmed detectable; no iteration-driver parameter exists.
+
+Independent validation: A reference-sweep implementation written fresh from the frozen equations (never calling the production function), plus a fully hand-expanded `nlr=1` algebraic case.
+
+**Completed** (D028): `src/venus_rt/rt/korkin_single_layer/gauss_seidel_sweep.py` — `pack_to_mu_full`/`unpack_from_mu_full` (explicit, sentinel-tested `mu_full`<->`(I_up,I_down)` mapping — reconfirms T030L1/D026's finding that this project's ordering is not index-aligned with the published listing's), `GaussSeidelSweepResult`, `one_gauss_seidel_sweep(quadrature,grid,m,mu0,xk_rt,W,rho,I_down_in,I_up_in)` (`W` accepted as an explicit parameter, not rebuilt internally — enables T030L4's future once-per-order build and the first-order-recovery test's zero-`W` injection without conflating `omega0=0`). Each layer update = attenuated inherited + exact local first-order (T030L2 closed form at the local layer thickness, generalizing T030I's own per-layer trick) + element-integrated diffuse re-scattering (`0.5*(J_a+J_b)`, `J=W@I` via T030L1) — never conflated. **HARD bookkeeping gate confirmed to `1.39e-16`**: with `W=0` (test-only) and `xk_rt` nonzero, one sweep from T030L2's seed reproduces that seed exactly — first order neither lost nor double-counted. **GS-vs-Jacobi negative control confirmed**: a frozen-snapshot (Jacobi-style) downward variant gives a genuinely different downward AND upward result. Independent small-grid oracle (5 `(ng1,nlr)` combos x 3 `m` x 2 coefficient sets x 2 `rho`, 60 cases) and a fully hand-expanded `nlr=1` case both match to `<1e-11`. Surface-flux closure independently re-derived, error `2.78e-17`; BOA isotropy exact (`0.0` spread). **Genuine mathematical finding**: Gauss-Legendre quadrature weights are symmetric under node reversal for every `ng1` (an intrinsic property, not an `ng1`-specific coincidence like T030L1/D026's uniform-weight finding) — an initially-planned "reversed weights" negative control was structurally incapable of detecting the intended bug and was corrected to use a mismatched-`mu`-ordering construction instead. Instruction 23's own check (whether any earlier record incorrectly implies the T030L2 seed "replaces" the persistent first-order term) performed — no such statement found; existing "used to initialize" language already accurate. `tests/korkin/test_gauss_seidel_sweep.py`: 122 tests, all passing. Validation artifact: `results/runs/T030L3_gauss_seidel_sweep_validation_20260911T133414Z/`. Full repository pytest suite: **3213 passed, 36 skipped, 0 failed** (was 3091 before this task). VALIDATION_MATRIX.md V2 **not** advanced. T030L4 (the `nit`-iteration driver + independent linear-system validation) is next but not started.
+
+---
+
 ### T030L — Gauss-Seidel multiple-scattering iteration (per Fourier order)
 
-Status: BACKLOG (fully specified/ready — T030L0 algorithm freeze complete, D025; T030L1 diffuse scattering operator complete, D026; T030L2 single-scattering seed complete, D027; awaiting human authorization for T030L3+, consistent with its own SUPERVISED/LARGE designation)
+Status: BACKLOG (fully specified/ready — T030L0 algorithm freeze complete, D025; T030L1 diffuse scattering operator complete, D026; T030L2 single-scattering seed complete, D027; T030L3 one complete sweep complete, D028; awaiting human authorization for T030L4, consistent with its own SUPERVISED/LARGE designation)
 
 Priority: P0
 
@@ -791,7 +833,7 @@ Implement the core numerical method: Gauss-Seidel iterative solution of the azim
 
 Prerequisites:
 
-T030D, T030G, T030H, T030I, T030J, T030K, T030L0, T030L1, T030L2 (all DONE).
+T030D, T030G, T030H, T030I, T030J, T030K, T030L0, T030L1, T030L2, T030L3 (all DONE).
 
 Allowed modules/files:
 
@@ -807,7 +849,7 @@ Iteration-count convergence behaviour as `nit` increases (T010 convergence utili
 
 Definition of done:
 
-Convergence-behaviour and invariant tests pass; the T030L0-identified single-scattering-at-Fourier-order primitive (item 4/D025) is DONE (T030L2/D027); the independent linear-system oracle passes for at least one small case; degenerate-case sanity checks documented. SUPERVISED and LARGE cost given this is the highest-risk, most consequential subtask — human review before it is trusted is warranted, consistent with CLAUDE.md §37/§38's reservation of closer scrutiny for major numerical-method components.
+Convergence-behaviour and invariant tests pass; the T030L0-identified single-scattering-at-Fourier-order primitive (item 4/D025) is DONE (T030L2/D027); one complete sweep is DONE (T030L3/D028); the independent linear-system oracle passes for at least one small case; degenerate-case sanity checks documented. SUPERVISED and LARGE cost given this is the highest-risk, most consequential subtask — human review before it is trusted is warranted, consistent with CLAUDE.md §37/§38's reservation of closer scrutiny for major numerical-method components.
 
 Independent validation: Convergence behaviour, physical invariants, and the small-case linear-system oracle (full correctness only established at T030N against the benchmark — this subtask alone cannot claim more).
 

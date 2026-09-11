@@ -644,3 +644,54 @@ the full record.
 
 Validation artifact:
 `results/runs/T030L2_fourier_single_scattering_validation_20260911T085532Z/`.
+
+## 13. One complete Gauss-Seidel sweep (T030L3, DECISIONS.md D028)
+
+**Implemented and validated.** Exactly one sweep (downward -> BOA ->
+upward), for one Fourier order, composing T030L1's operator with
+T030L2's seed, per Section 10's frozen source-integration rule. No
+iteration driver (T030L4's scope).
+(`src/venus_rt/rt/korkin_single_layer/gauss_seidel_sweep.py`.)
+
+**State and `mu_full` packing**: `I_down`/`I_up`, shape `(nlr+1,ng1)`,
+column `j` keyed to `mu_hemisphere[j]` (same convention as T030L2's
+seed). `pack_to_mu_full(I_up_row,I_down_row,q) = concatenate((I_up_row
+[::-1], I_down_row))`, matching T030C's own `mu_full` construction
+exactly (D013) — verified with sentinel values and exact round-trip.
+
+**Layer update** (three distinct, never-conflated terms):
+
+    I(tau_b,mu) = I(tau_a,mu)*exp(-delta_tau/|mu|)                              [A: attenuated inherited]
+                + exp(-tau_a/mu0) * [T030L2 closed form at delta_tau]           [B: exact local first-order]
+                + (1 - exp(-delta_tau/|mu|)) * 0.5*(J_a + J_b)                  [C: element-integrated diffuse, J=W@I via T030L1]
+
+**BOA boundary** (`m=0`, using the just-completed downward sweep's own
+fresh `I_down[BOA,:]`): `I_up[BOA,:] = 2*rho*sum_j(w_hemisphere[j]*
+mu_hemisphere[j]*I_down[BOA,j]) + direct_beam_lambertian_reflection_boa
+(rho,mu0,tau0)` (T030J, reused directly); `m>0`: exactly `0`.
+
+**HARD bookkeeping gate, confirmed to `1.39e-16`**: with an explicit
+test-only all-zero `W` (diffuse re-scattering disabled, decoupled from
+`xk_rt` which remains nonzero, avoiding the unrelated `omega0=0`
+limit), one sweep from T030L2's own seed reproduces that seed EXACTLY
+at every interface — first order is neither lost nor double-counted.
+
+**Independent validation**: a reference-sweep implementation written
+fresh in the test file (own independent `mu_full` packing, never
+calling the production function) matches production exactly for 60
+small-grid cases (`ng1<=3`, `nlr<=3`) and to `<1e-11` at the full
+benchmark scale; a fully hand-expanded, loop-free `nlr=1` algebraic
+case matches to the same tolerance. A Gauss-Seidel-vs-Jacobi negative
+control confirms true in-place sequential reuse is operationally
+load-bearing (a frozen-snapshot variant gives a different result).
+
+**Genuine mathematical finding**: Gauss-Legendre quadrature weights are
+symmetric under node reversal for every `ng1` (an intrinsic property of
+the quadrature rule, not an `ng1`-specific coincidence like T030L1/
+D026's separate finding that `ng1=1,2` happen to give uniform weights)
+— a naive "reversed weights" node-ordering negative control was found
+structurally incapable of detecting the intended bug and was replaced
+with a mismatched-`mu`-ordering construction.
+
+Validation artifact:
+`results/runs/T030L3_gauss_seidel_sweep_validation_20260911T133414Z/`.
