@@ -16,7 +16,9 @@ Algorithms should be implemented independently from published equations where fe
 
 ## Notices
 
-No third-party *code* has been incorporated into this repository. The two rows below record repositories inspected/referenced for the T030/T040 Korkin GSIT benchmarks (DECISIONS.md D010); source code from neither has been copied, translated, or executed.
+No third-party *code* has been incorporated into this repository. The two rows below record repositories inspected/referenced for the T030/T040 Korkin GSIT benchmarks (DECISIONS.md D010); source code from neither has been copied, translated, or incorporated into `src/`.
+
+**UPDATE (DECISIONS.md D035, 2026-09-16)**: `korkins/gsit` (commit `f375e83fdb982b4ff0b23053e76ace2887cc0c14`, unchanged from D010) was, for the first time, cloned and EXECUTED this session -- as a black-box numerical diagnostic oracle only, explicitly authorized by the human operator this session (given the license status below remains unresolved). Execution took place entirely in an isolated scratch workspace OUTSIDE this repository (never committed, never vendored into `src/`); an ephemeral, single-line diagnostic patch (`nk=len(xk)` instead of `nk=min(2*ng1,len(xk))`, to reproduce the AS-PUBLISHED all-moment behaviour for comparison) was applied to a throwaway copy only, never to any file tracked by this repository. This changes only the "never executed" clause below to "never executed for production purposes, executed once this session as an external diagnostic oracle under explicit human authorization" -- it does NOT resolve the underlying license-discrepancy question (still HUMAN REVIEW REQUIRED, unchanged), and no source code, algorithm, or numerical constant from this execution was copied into `src/`. See DECISIONS.md D035 for the full diagnostic findings.
 
 | Component | Source | License | Reuse basis | Attribution required | Notes |
 | --------- | ------ | ------- | ------------ | --------------------- | ----- |
