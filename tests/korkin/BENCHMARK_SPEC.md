@@ -743,3 +743,100 @@ VALIDATION_MATRIX.md V2 remains `NOT_STARTED`.
 
 Validation artifact:
 `results/runs/T030L4_gauss_seidel_iteration_validation_20260911T195215Z/`.
+
+## 15. Source-function integration at an arbitrary direction (T030M, DECISIONS.md D030)
+
+**Implemented and validated.** `src/venus_rt/rt/korkin_single_layer/
+source_function_integration.py` evaluates the T030L4 Gauss-node/
+per-Fourier-order solution at an arbitrary, non-Gauss-node viewing
+direction `mu`, per Korkin Sec. 3.6.2's own primary-source semantics
+(Section 10 above): no further Gauss-Seidel iteration is performed at
+the arbitrary direction; scattering into it comes only from the
+already-solved Gauss field; the exact atmosphere-only Fourier
+single-scattering component is subtracted before returning
+(`I_2plus = I_total - I_single`) so a later Fourier accumulation
+(T030N) does not double-count first order.
+
+**Provenance note**: this module and its test suite were found already
+written on disk (untracked, uncommitted) at the start of this task —
+evidently produced by an interrupted prior session. Per CLAUDE.md's own
+evidence standard, the code was treated as an unverified draft: read in
+full, cross-checked against every governing instruction, and actually
+EXECUTED (not merely inspected) before acceptance. Doing so surfaced 3
+genuine test-authoring defects (not implementation bugs) — see D030 for
+the full account: (1) a structural no-GS-iteration check used a raw
+substring search that false-positived on the module's own explanatory
+docstring prose; (2) a "wrong weight axis" negative control used
+reversed Gauss-Legendre weights, which are provably identical to the
+original weights at every node count (the same intrinsic symmetry
+T030L3/D028 already had to work around); (3) a "non-Gauss mu" negative
+control picked `mu=0.5`, which IS an exact `ng1=3` Gauss node. All three
+were test-only corrections (no tolerance weakened, no physics changed);
+a fourth test (a missing "failure to subtract first-order" negative
+control) was added to close a genuine coverage gap. After fixes:
+**185 passed, 0 failed**.
+
+**Gauss field for the source function**: `I_mid_full[i,:] =
+0.5*(packed(I_down_final[i],I_up_final[i]) +
+packed(I_down_final[i+1],I_up_final[i+1]))`, using T030L3's own
+`pack_to_mu_full` and `gs_result.I_down_final`/`I_up_final` (the FINAL
+post-`nit`-sweep field, never the T030L2 seed).
+
+**User-direction scattering row**: `W_user,j^m = w_full[j] *
+p_rt^m(mu, mu_full[j])` (T030K), `J_mid^m(mu) = I_mid_full @ W_user` —
+the direct solar beam is structurally excluded from this row.
+**Independently confirmed** against a `scipy.integrate.quad` azimuthal
+projection built directly from T030F (never calling the production
+moment function) — max error `1.31e-16` across `m in {0,1,2,5}`,
+Rayleigh/synthetic-asymmetric/aerosol.
+
+**Downward recurrence** (TOA->BOA): `I_next = I_current*exp(-dtau/mu) +
+exp(-tau_a/mu0)*atmosphere_single_scattering_fourier_downward(mu,mu0,m,
+dtau,xk_rt) + (1-exp(-dtau/mu))*J_mid`. **Upward recurrence** (BOA->TOA,
+`mup=|mu|`): `m=0` BOA boundary reuses T030J/T030L3's own validated
+Lambertian boundary verbatim (isotropic, independent of the requested
+upward `mu`); `m>0` BOA boundary exactly `0.0`.
+
+**Independent validation, the primary gates**:
+
+* **Exact Gauss-node consistency**: for an exact fixed-point Gauss
+  field (independently assembled `A x = b`, `numpy.linalg.solve`, never
+  probing production code), T030M at a Gauss node matches
+  `I_final_gauss - I_single_gauss` to `2.22e-16`; a `nit=10`
+  benchmark-scale residual (`2.29e-4`) is recorded, not gated (per the
+  task's own explicit finite-iteration-error relaxation).
+* **Dummy-node oracle**: a zero-quadrature-weight extra direction added
+  to the independently-assembled system leaves the real Gauss-node
+  block's own solution unchanged (`<=1e-10`) while itself receiving
+  genuine diffuse re-scattering, and agrees with production T030M to
+  `1.11e-16`.
+* **Direct formal-integration oracle**: the same independent system, for
+  `nlr in {1,2}` and 4 non-Gauss `mu` values, compared at every
+  intermediate boundary — max error `1.11e-16`.
+* **First-order recovery**: with the diffuse row zeroed and `rho=0`,
+  `I_2plus` vanishes to `5.55e-17`; for `rho>0, m=0`, the surface
+  reflection correctly remains nonzero in `I_2plus` (never incorrectly
+  forced to zero).
+
+**Surface bookkeeping** (explicitly documented, not conflated):
+`I_single` never includes a surface term (the same T030L2/T030H closed
+forms, atmosphere-only), so subtracting it never removes
+surface-reflected radiation either — for `rho>0, m=0` upward, `I_2plus`
+legitimately retains the direct-solar beam reflected by the surface and
+its subsequent atmospheric scattering.
+
+**Fourier-truncation bookkeeping**: T030M returns raw per-`m`
+components with no `(2-delta_m0)` reconstruction weight applied
+(confirmed structurally) — that factor belongs to T030N's own
+combination `I_final=I_single_exact_full+I_2plus^0+2*sum_{m>=1}
+I_2plus^m*cos(m*phi)`, preserved here without hidden scaling.
+
+**Benchmark-geometry preparation**: 2+ Fourier components computed for
+`mu=+/-{0.2,...,0.9}`, Rayleigh `m=0..2` and Aerosol `m=0..9` — all
+finite, bitwise-deterministic. **Not yet compared to the final Korkin
+reference table** — that comparison, and the azimuth-dependent
+reconstruction it requires, is T030N's scope. VALIDATION_MATRIX.md V2
+remains `NOT_STARTED`.
+
+Validation artifact:
+`results/runs/T030M_source_function_integration_validation_20260916T082153Z/`.
