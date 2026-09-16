@@ -10,16 +10,19 @@ validates the ADAPTER's own correctness, not the final pass/fail claim.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 from venus_rt.rt.korkin_single_layer.benchmark_adapter import (
+    BENCHMARK_UNIT_FLUX_CONVERSION_FACTOR,
     ReferenceRow,
     aggregate_hemisphere_errors,
     exact_single_scattering_full,
     i2plus_components_by_mu,
+    internal_intensity_to_unit_toa_flux,
     parse_reference_table,
     reconstruct_2plus,
     reconstruct_intensity,
@@ -164,13 +167,17 @@ def test_reconstruct_2plus_negative_control_double_factor_2():
 
 
 def test_reconstruct_intensity_bookkeeping_identity():
-    """I_sim - I_2plus == I_single exactly, by construction (this
+    """I_internal - I_2plus == I_single exactly, by construction (this
     task's instruction 12's "exact single scattering added exactly
-    once" / "Fourier 2+ m=0 added once" checks)."""
+    once" / "Fourier 2+ m=0 added once" checks); I_unit_flux ==
+    I_internal * BENCHMARK_UNIT_FLUX_CONVERSION_FACTOR exactly (D032/B007's
+    resolution -- the benchmark-output conversion applied exactly once,
+    after assembly)."""
     xk_rt = apply_single_scattering_albedo_scaling(XK_RAYLEIGH, OMEGA0)
     i2plus_m = np.array([0.02, 0.01, 0.005])
-    i_single, i_2plus, i_sim = reconstruct_intensity(0.4, 0.5, MU0, TAU0, xk_rt, i2plus_m)
-    assert i_sim - i_2plus == pytest.approx(i_single, abs=0.0) or (i_sim - i_2plus) == i_single
+    i_single, i_2plus, i_internal, i_unit_flux = reconstruct_intensity(0.4, 0.5, MU0, TAU0, xk_rt, i2plus_m)
+    assert (i_internal - i_2plus) == i_single
+    assert i_unit_flux == i_internal * BENCHMARK_UNIT_FLUX_CONVERSION_FACTOR
 
 
 def test_adapter_module_does_not_import_surface_or_scaling_functions():
@@ -287,7 +294,7 @@ def test_run_benchmark_case_small_scale_finite_deterministic():
 
     def run():
         results = run_benchmark_case("rayleigh", rows, "rayleigh_ref", q, grid, MU0, xk_rt, RHO_RAYLEIGH, NM_RAYLEIGH, 6)
-        return np.array([r.i_sim for r in results])
+        return np.array([r.i_unit_flux for r in results])
 
     out1 = run()
     assert_finite(out1)
@@ -357,3 +364,178 @@ def test_rayleigh_complete_fourier_reconstruction_matches_exact_full():
             f"complete Fourier first-order reconstruction mismatch at mu={mu}, phi={phi}: "
             f"reconstructed={reconstructed}, exact={exact}"
         )
+
+
+# ---------------------------------------------------------------------------
+# Benchmark-output normalization (D032, resolving Blocker B007) -- this
+# task's own instruction 6's required hard regression tests.
+# ---------------------------------------------------------------------------
+
+
+def test_conversion_factor_is_exactly_one_over_two_pi():
+    """This task's instruction 6a: the conversion factor is exactly
+    `1/(2*pi)`, derived FROM `TOA_INCIDENT_FLUX_I0` (not a bare
+    literal) -- both must agree bit-for-bit."""
+    assert BENCHMARK_UNIT_FLUX_CONVERSION_FACTOR == 1.0 / (2.0 * math.pi)
+    assert internal_intensity_to_unit_toa_flux(1.0) == pytest.approx(0.5 / math.pi, abs=0.0) or (
+        internal_intensity_to_unit_toa_flux(1.0) == 1.0 / (2.0 * math.pi)
+    )
+
+
+def test_internal_solver_values_unchanged_by_normalization_correction():
+    """This task's instruction 6b: `i_single`/`i_2plus`/`i_internal`
+    (T030H/T030M's own internal-units outputs) must be bit-identical to
+    directly-called T030H/T030M primitives -- D032 introduces a NEW,
+    separate output quantity (`i_unit_flux`); it does not alter any
+    existing internal computation."""
+    xk_rt = apply_single_scattering_albedo_scaling([1.0, 0.3, 0.1, 0.05], 0.99999999)
+    mu, phi = -0.5, 0.6
+    i2plus_m = np.array([0.03, 0.015, 0.007])
+
+    i_single, i_2plus, i_internal, i_unit_flux = reconstruct_intensity(mu, phi, MU0, TAU0, xk_rt, i2plus_m)
+
+    direct_single = exact_single_scattering_full(mu, MU0, phi, TAU0, xk_rt)
+    direct_2plus = reconstruct_2plus(i2plus_m, phi)
+    assert i_single == direct_single
+    assert i_2plus == direct_2plus
+    assert i_internal == direct_single + direct_2plus
+    # The new quantity is genuinely different from the internal one for
+    # any nonzero intensity (never accidentally aliased).
+    assert i_unit_flux != i_internal
+
+
+def test_benchmark_adapter_applies_conversion_exactly_once():
+    """This task's instruction 6c: the conversion is applied exactly
+    once inside `reconstruct_intensity`/`run_benchmark_case` -- verified
+    both numerically (single multiplication by the factor) and
+    structurally (the conversion function is called exactly once per
+    row inside `reconstruct_intensity`)."""
+    import ast
+
+    import venus_rt.rt.korkin_single_layer.benchmark_adapter as mod
+
+    xk_rt = apply_single_scattering_albedo_scaling(XK_RAYLEIGH, OMEGA0)
+    i2plus_m = np.array([0.02, 0.01, 0.005])
+    _, _, i_internal, i_unit_flux = reconstruct_intensity(0.4, 0.5, MU0, TAU0, xk_rt, i2plus_m)
+    assert i_unit_flux == i_internal * BENCHMARK_UNIT_FLUX_CONVERSION_FACTOR
+
+    tree = ast.parse(Path(mod.__file__).read_text())
+    reconstruct_fn = next(
+        node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "reconstruct_intensity"
+    )
+    call_count = sum(
+        1
+        for node in ast.walk(reconstruct_fn)
+        if isinstance(node, ast.Call)
+        and (
+            (isinstance(node.func, ast.Name) and node.func.id == "internal_intensity_to_unit_toa_flux")
+            or (isinstance(node.func, ast.Attribute) and node.func.attr == "internal_intensity_to_unit_toa_flux")
+        )
+    )
+    assert call_count == 1, f"expected exactly one conversion call inside reconstruct_intensity, found {call_count}"
+
+
+def test_omitting_conversion_recreates_2pi_mismatch():
+    """This task's instruction 6d: skipping the benchmark-output
+    conversion (comparing `i_internal` directly against the reference,
+    as the original, now-superseded T030N/D031 adapter did) reproduces
+    the documented `~2*pi` relative-error signature; applying the
+    correct conversion removes it, for a representative small-scale
+    case."""
+    ng1, nlr, m_count, rho, tau0 = 2, 5, 1, 0.0, 0.6
+    q = double_gauss_hemisphere_quadrature(ng1)
+    grid = element_layer_grid(tau0, nlr)
+    xk_rt = apply_single_scattering_albedo_scaling(XK_RAYLEIGH, OMEGA0)
+    mu, phi = 0.5, 0.3
+
+    gs_results = solve_fourier_orders(q, grid, MU0, xk_rt, rho, NM_RAYLEIGH, 8)
+    i2plus_m = i2plus_components_by_mu(q, grid, MU0, xk_rt, rho, gs_results, [mu])[mu]
+    i_single, i_2plus, i_internal, i_unit_flux = reconstruct_intensity(mu, phi, MU0, tau0, xk_rt, i2plus_m)
+
+    # A plausible reference value of the same order of magnitude as the
+    # real Rayleigh benchmark column (not the frozen table itself --
+    # this is a small, non-benchmark-scale grid, used only to
+    # demonstrate the qualitative signature).
+    plausible_ref = i_unit_flux * (1.0 + 1e-4)  # i.e. i_unit_flux is an excellent match to this synthetic "ref"
+
+    err_with_conversion = relative_error_percent(i_unit_flux, plausible_ref)
+    err_without_conversion = relative_error_percent(i_internal, plausible_ref)  # the D031-era bug, reproduced
+
+    assert err_with_conversion < 0.02  # matches the correct, converted quantity closely
+    assert err_without_conversion > 500.0  # reproduces the ~528%-class mismatch when the conversion is omitted
+    ratio = i_internal / i_unit_flux
+    assert ratio == pytest.approx(2.0 * math.pi, rel=1e-12)
+
+
+def test_applying_conversion_twice_is_detected():
+    """This task's instruction 6e: a double application of the
+    conversion factor must be detectably different from the correct,
+    single application."""
+    i_internal = 3.7
+    correct = internal_intensity_to_unit_toa_flux(i_internal)
+    doubled = internal_intensity_to_unit_toa_flux(internal_intensity_to_unit_toa_flux(i_internal))
+    assert not np.isclose(correct, doubled, atol=1e-12)
+    assert doubled == pytest.approx(correct * BENCHMARK_UNIT_FLUX_CONVERSION_FACTOR)
+
+
+def test_rayleigh_and_aerosol_use_the_same_final_conversion():
+    """This task's instruction 6f: both cases must use the identical
+    shared conversion constant/function -- no case-specific factor."""
+    i_internal = 5.0
+    # No case parameter exists on internal_intensity_to_unit_toa_flux at
+    # all -- the same call, with the same constant, applies to both
+    # cases' rows inside run_benchmark_case (verified structurally: the
+    # function signature takes only the intensity itself).
+    import inspect
+
+    sig = inspect.signature(internal_intensity_to_unit_toa_flux)
+    assert list(sig.parameters.keys()) == ["i_internal"]
+    assert internal_intensity_to_unit_toa_flux(i_internal) == i_internal * BENCHMARK_UNIT_FLUX_CONVERSION_FACTOR
+
+
+def test_surface_and_atmospheric_terms_converted_together_after_assembly():
+    """This task's instruction 6g: the conversion must be applied to
+    the ALREADY-SUMMED `i_internal` (which already contains any surface
+    contribution via T030M's own `I_2plus^0` bookkeeping, T030M/D030),
+    never to `i_single`/`i_2plus` separately before their sum -- checked
+    both numerically (converting the pieces separately then summing
+    gives the same numeric answer here, by linearity, but the CODE must
+    still perform sum-then-convert) and structurally (the AST body of
+    `reconstruct_intensity` calls the conversion function only once, on
+    a name bound to the sum, confirmed by the single-call-count test
+    above; here we additionally confirm the call's own argument is the
+    sum expression by source inspection)."""
+    import ast
+
+    import venus_rt.rt.korkin_single_layer.benchmark_adapter as mod
+
+    src = Path(mod.__file__).read_text()
+    tree = ast.parse(src)
+    reconstruct_fn = next(
+        node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "reconstruct_intensity"
+    )
+    call_node = next(
+        node
+        for node in ast.walk(reconstruct_fn)
+        if isinstance(node, ast.Call)
+        and (
+            (isinstance(node.func, ast.Name) and node.func.id == "internal_intensity_to_unit_toa_flux")
+            or (isinstance(node.func, ast.Attribute) and node.func.attr == "internal_intensity_to_unit_toa_flux")
+        )
+    )
+    assert len(call_node.args) == 1
+    arg_name = call_node.args[0].id if isinstance(call_node.args[0], ast.Name) else None
+    assert arg_name == "i_internal", (
+        f"conversion must be called on the already-assembled sum 'i_internal', found argument {arg_name!r}"
+    )
+
+    # Numeric cross-check: rho>0, m=0 case where i_2plus legitimately
+    # carries the surface term (T030M/D030) -- sum-then-convert equals
+    # convert-then-sum here (linearity), confirming no sign/scale error
+    # was introduced by choosing the sum-then-convert order.
+    i_single = 0.4
+    i_2plus_with_surface = 0.15  # stand-in for a T030M I_2plus^0 that includes a surface contribution
+    i_internal = i_single + i_2plus_with_surface
+    sum_then_convert = internal_intensity_to_unit_toa_flux(i_internal)
+    convert_then_sum = internal_intensity_to_unit_toa_flux(i_single) + internal_intensity_to_unit_toa_flux(i_2plus_with_surface)
+    assert sum_then_convert == pytest.approx(convert_then_sum, abs=1e-15)

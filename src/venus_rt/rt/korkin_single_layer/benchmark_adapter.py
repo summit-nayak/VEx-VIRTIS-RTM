@@ -1,25 +1,76 @@
 """T030N: Korkin single-layer benchmark adapter -- case assembly,
 azimuth-dependent final-intensity reconstruction, and comparison
 against the frozen reference table (TASK_QUEUE.md T030N,
-DECISIONS.md D031).
+DECISIONS.md D031, **corrected** D032 -- see "Two distinct
+normalizations" below, resolving Blocker B007).
 
 **THIS IS A VALIDATION MODULE, NOT A TUNING MODULE.** It assembles the
 already-validated T030C-M primitives into the two frozen benchmark
 cases and compares the result against the archived reference table. It
 must never alter `ng1`/`nlr`/`nit`/`nm`/phase moments/benchmark
 geometry/reference data/the error formula/tolerances, and it contains
-no case-specific special-casing of individual benchmark rows.
+no case-specific special-casing of individual benchmark rows. It must
+never modify, and does not import for computation, `phase_moment_
+scaling.py`'s own scattering-physics scaling functions (`apply_single_
+scattering_albedo_scaling`) -- **the internal RT normalization
+(`xk_rt=(omega0/2)*xk`, `I0_internal=2*pi`) is frozen, unchanged, and
+out of scope for this module** (D019/D020, reaffirmed by D032 below).
+
+-------------------------------------------------------------------------
+Two distinct normalizations (D032, resolving Blocker B007) -- do not
+conflate them
+-------------------------------------------------------------------------
+
+**(1) INTERNAL solver normalization** (T030G/D019/D020, frozen,
+unchanged by this module): the RTE is solved throughout T030H-M under
+`I0_internal = 2*pi` (`TOA_INCIDENT_FLUX_I0`, `phase_moment_scaling.py`),
+which is why `xk_rt = (omega0/2)*xk` is the correct scaling for every
+scattering-physics computation (Eq. 24 -> Eq. 26, D020) -- this is
+**not** touched, reconsidered, or re-derived here.
+
+**(2) BENCHMARK-OUTPUT normalization** (new evidence resolving B007,
+D032): the manuscript's own official benchmark driver, AFTER assembling
+the complete internal intensity (exact single scattering + Fourier
+multiple scattering, in `I0_internal=2*pi` units), applies one further,
+DISTINCT scaling step before writing the comparison table:
+
+    Itoa *= 0.5/np.pi
+    Iboa *= 0.5/np.pi
+    # "Scale to unit flux on TOA"
+
+i.e. `I_benchmark = I_internal / (2*pi)`. This is a benchmark-output
+UNIT conversion (comparable to converting Kelvin to Celsius after a
+physics calculation is complete), not a change to the RTE physics or to
+any scattering coefficient -- it is applied exactly once, here, strictly
+AFTER `I_internal = I_single_exact_full + I_2plus_fourier` is fully
+assembled, never inside any T030H-M scattering primitive.
+
+**Why the competing `omega0/(4*pi)` hypothesis (this project's own
+prior B007 candidate, DECISIONS.md D031) is REJECTED (D032)**: that
+candidate would have moved this exact same `1/(2*pi)` factor INSIDE the
+scattering-physics scaling (`AZIMUTHAL_M0_ALBEDO_FACTOR`), contradicting
+the manuscript's own explicit Eq. 25 (`I0=2*pi`) -> Eq. 26
+(`omega0/(4*pi)*I0 = omega0/2`) algebraic chain, and would have altered
+every T030G-M module's already-validated internal physics to fix what
+is, per the new evidence, purely an output-unit mismatch. `omega0/2`
+REMAINS the correct internal scaling; `omega0/(4*pi)` was never applied
+and is explicitly rejected below.
 
 -------------------------------------------------------------------------
 Final reconstruction equation (frozen; this task's own instructions 5-7,
 Korkin Sec. 3.6.2)
 -------------------------------------------------------------------------
 
-    I_sim(mu, phi) = I_single_exact_full(mu, mu0, phi, tau0, xk_rt)
-                     + I_2plus(mu, phi)
-
+    I_single_exact_full(mu, mu0, phi, tau0, xk_rt)   -- T030H, internal units
     I_2plus(mu, phi) = I_2plus^0(mu)
-                       + 2 * sum_{m=1}^{nm-1} I_2plus^m(mu) * cos(m*phi)
+                       + 2 * sum_{m=1}^{nm-1} I_2plus^m(mu) * cos(m*phi)  -- T030M, internal units
+
+    I_internal(mu, phi) = I_single_exact_full(mu, phi) + I_2plus(mu, phi)
+
+    I_unit_flux(mu, phi) = internal_intensity_to_unit_toa_flux(I_internal(mu, phi))
+                         = I_internal(mu, phi) / (2*pi)
+
+Only `I_unit_flux` is compared against the frozen reference table.
 
 `I_single_exact_full` is T030H's own closed form, evaluated with the
 FULL (unexpanded, non-Fourier-decomposed) phase function via
@@ -31,16 +82,23 @@ using a T030L4 Gauss field solved fresh (`nit=10`, no state carried
 between Fourier orders) for that same `m`. The factor `2` for `m>=1`
 appears exactly once, inside this module's own `reconstruct_2plus` --
 never inside T030M (T030M/D030's own "Fourier-truncation bookkeeping"
-contract) and never doubled here. No `omega0`, `1/2`, or `pi` factor is
-inserted beyond what `apply_single_scattering_albedo_scaling` (T030G)
-already supplies once, upstream, when `xk_rt` is built.
+contract) and never doubled here. No `omega0`, `1/2`, or extra `pi`
+factor is inserted beyond what `apply_single_scattering_albedo_scaling`
+(T030G) already supplies once, upstream, when `xk_rt` is built, and the
+single output-normalization division by `2*pi` applied exactly once,
+here, after assembly.
 
 For `m=0`/upward reflecting cases, surface reflection is already
 carried entirely inside T030M's own `I_2plus^0` (T030J's direct-beam
 term is added once, inside T030M's BOA boundary condition, T030M/D030) --
 this module never calls `direct_beam_lambertian_reflection_boa` itself,
 so the surface term cannot be added a second time here (verified
-structurally: this module does not import that function).
+structurally: this module does not import that function). The
+benchmark-output normalization is applied to `I_internal` (the SUM of
+`I_single_exact_full` and `I_2plus`, which already contains the surface
+term) -- **never to the surface and atmospheric terms separately before
+their sum** -- so surface and atmospheric contributions are converted
+together, only after final assembly, exactly once.
 """
 
 from __future__ import annotations
@@ -56,6 +114,7 @@ from venus_rt.rt.korkin_single_layer.gauss_seidel_iteration import (
 )
 from venus_rt.rt.korkin_single_layer.optical_depth_grid import ElementLayerGrid
 from venus_rt.rt.korkin_single_layer.phase_function import legendre_phase_function  # noqa: F401  (re-exported for diagnostics)
+from venus_rt.rt.korkin_single_layer.phase_moment_scaling import TOA_INCIDENT_FLUX_I0
 from venus_rt.rt.korkin_single_layer.quadrature import DoubleGaussQuadrature
 from venus_rt.rt.korkin_single_layer.single_scattering import (
     exact_single_scattering_boa_downward,
@@ -66,6 +125,8 @@ from venus_rt.rt.korkin_single_layer.source_function_integration import (
 )
 
 __all__ = [
+    "BENCHMARK_UNIT_FLUX_CONVERSION_FACTOR",
+    "internal_intensity_to_unit_toa_flux",
     "ReferenceRow",
     "parse_reference_table",
     "solve_fourier_orders",
@@ -79,6 +140,34 @@ __all__ = [
     "aggregate_hemisphere_errors",
     "HemisphereAggregate",
 ]
+
+#: Benchmark-OUTPUT unit-flux conversion factor (D032, resolving B007):
+#: ``I_benchmark = I_internal / TOA_INCIDENT_FLUX_I0 = I_internal / (2*pi)``,
+#: matching the official benchmark driver's own ``Itoa *= 0.5/np.pi``
+#: ("Scale to unit flux on TOA"). Deliberately derived FROM
+#: `TOA_INCIDENT_FLUX_I0` (read-only import, T030G/D019/D020's frozen
+#: internal-normalization constant) rather than restated as a bare
+#: literal ``1/(2*pi)`` -- this keeps the traceable link between the two
+#: distinct normalizations explicit rather than an unexplained number.
+BENCHMARK_UNIT_FLUX_CONVERSION_FACTOR = 1.0 / TOA_INCIDENT_FLUX_I0
+
+
+def internal_intensity_to_unit_toa_flux(i_internal):
+    """Convert an internal-units intensity (`I0_internal=2*pi`,
+    T030G/D019/D020, UNCHANGED) to the benchmark's own unit-TOA-flux
+    output convention (D032, resolving Blocker B007):
+
+        I_unit_flux = I_internal * BENCHMARK_UNIT_FLUX_CONVERSION_FACTOR
+                    = I_internal / (2*pi)
+
+    This is the ONLY place in this module (and the only place in the
+    whole T030 codebase) where this benchmark-output conversion is
+    applied. It must be called exactly once, on the fully-assembled
+    `I_internal = I_single_exact_full + I_2plus`, never on `I_single`/
+    `I_2plus` individually before their sum, and never anywhere inside
+    T030H-M's own internal scattering-physics primitives.
+    """
+    return i_internal * BENCHMARK_UNIT_FLUX_CONVERSION_FACTOR
 
 _EXPECTED_N_DATA_ROWS = 80
 
@@ -238,13 +327,30 @@ def exact_single_scattering_full(mu: float, mu0: float, phi: float, tau0: float,
     raise ValueError("mu must not be exactly 0 (no TOA/BOA mapping)")
 
 
-def reconstruct_intensity(mu: float, phi: float, mu0: float, tau0: float, xk_rt, i2plus_m) -> tuple[float, float, float]:
-    """`I_sim = I_single_exact_full + I_2plus_fourier` (this task's
-    instruction 7 -- "the only final assembly formula"). Returns
-    `(i_single, i_2plus, i_sim)`."""
+def reconstruct_intensity(
+    mu: float, phi: float, mu0: float, tau0: float, xk_rt, i2plus_m
+) -> tuple[float, float, float, float]:
+    """`I_internal = I_single_exact_full + I_2plus_fourier` (this task's
+    original instruction 7 -- "the only final assembly formula"), then
+    `I_unit_flux = internal_intensity_to_unit_toa_flux(I_internal)`
+    (D032, resolving B007) -- the benchmark-output conversion is applied
+    exactly once, to the fully-assembled sum, never to `i_single`/
+    `i_2plus` separately.
+
+    Returns
+    -------
+    tuple[float, float, float, float]
+        `(i_single, i_2plus, i_internal, i_unit_flux)`. `i_single` and
+        `i_2plus` remain in INTERNAL (`I0=2*pi`) units, unchanged from
+        before D032 -- only `i_internal`'s already-summed total is
+        converted, giving `i_unit_flux`, the quantity actually compared
+        against the reference table.
+    """
     i_single = exact_single_scattering_full(mu, mu0, phi, tau0, xk_rt)
     i_2plus = reconstruct_2plus(i2plus_m, phi)
-    return i_single, i_2plus, i_single + i_2plus
+    i_internal = i_single + i_2plus
+    i_unit_flux = internal_intensity_to_unit_toa_flux(i_internal)
+    return i_single, i_2plus, i_internal, i_unit_flux
 
 
 def relative_error_percent(sim: float, ref: float) -> float:
@@ -256,7 +362,17 @@ def relative_error_percent(sim: float, ref: float) -> float:
 
 @dataclass(frozen=True)
 class RowResult:
-    """One row of the row-level audit table (this task's instruction 8)."""
+    """One row of the row-level audit table (this task's instruction 8;
+    extended by D032/B007's resolution to carry both normalizations
+    explicitly, per that task's own instruction 5).
+
+    `i_single`/`i_2plus`/`i_internal` remain in INTERNAL (`I0=2*pi`)
+    units, exactly as produced by T030H/T030M -- unchanged by D032.
+    `i_unit_flux = internal_intensity_to_unit_toa_flux(i_internal)` is
+    the benchmark-output-normalized quantity actually compared against
+    `reference_intensity` (`abs_diff`/`relative_error_percent` are
+    computed from `i_unit_flux`, never from `i_internal`).
+    """
 
     index: int
     case: str
@@ -267,7 +383,8 @@ class RowResult:
     reference_intensity: float
     i_single: float
     i_2plus: float
-    i_sim: float
+    i_internal: float
+    i_unit_flux: float
     abs_diff: float
     relative_error_percent: float
 
@@ -302,7 +419,9 @@ def run_benchmark_case(
     results: list[RowResult] = []
     for row in rows:
         phi = np.radians(row.aza_deg)
-        i_single, i_2plus, i_sim = reconstruct_intensity(row.mu, phi, mu0, tau0, xk_rt, i2plus_by_mu[row.mu])
+        i_single, i_2plus, i_internal, i_unit_flux = reconstruct_intensity(
+            row.mu, phi, mu0, tau0, xk_rt, i2plus_by_mu[row.mu]
+        )
         ref = getattr(row, ref_field)
         results.append(
             RowResult(
@@ -315,9 +434,10 @@ def run_benchmark_case(
                 reference_intensity=ref,
                 i_single=i_single,
                 i_2plus=i_2plus,
-                i_sim=i_sim,
-                abs_diff=abs(i_sim - ref),
-                relative_error_percent=relative_error_percent(i_sim, ref),
+                i_internal=i_internal,
+                i_unit_flux=i_unit_flux,
+                abs_diff=abs(i_unit_flux - ref),
+                relative_error_percent=relative_error_percent(i_unit_flux, ref),
             )
         )
     return results

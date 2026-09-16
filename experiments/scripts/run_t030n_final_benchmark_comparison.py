@@ -1,16 +1,27 @@
 #!/usr/bin/env python
 """T030N: final Korkin single-layer GSIT benchmark comparison
-(TASK_QUEUE.md T030N, DECISIONS.md D031).
+(TASK_QUEUE.md T030N, DECISIONS.md D031, **corrected** D032 --
+resolves Blocker B007 via the benchmark-output unit-flux
+normalization; see `benchmark_adapter.py`'s own module docstring for
+the full two-normalization derivation).
 
 **THIS IS A VALIDATION RUN, NOT A TUNING RUN.** It assembles the
 already-validated T030C-M solver into the two frozen benchmark cases
 (Rayleigh, Aerosol+Lambertian-surface), reconstructs the full
-azimuth-dependent intensity at all 80 reference-table geometries, and
-compares against the pre-registered project gates (T030A). It never
-alters `ng1`/`nlr`/`nit`/`nm`/phase moments/benchmark geometry/
-reference data/the error formula/tolerances to affect the outcome. If
-the benchmark fails, this script reports and diagnoses the failure; it
-does not attempt to fix the solver.
+azimuth-dependent intensity at all 80 reference-table geometries
+(internal units, `I0=2*pi`, UNCHANGED T030G/D019/D020 physics), applies
+the benchmark's own output unit-flux conversion (`I_unit_flux =
+I_internal/(2*pi)`, D032) exactly once after assembly, and compares
+`I_unit_flux` against the pre-registered project gates (T030A). It
+never alters `ng1`/`nlr`/`nit`/`nm`/phase moments/benchmark geometry/
+reference data/the error formula/tolerances to affect the outcome, and
+it does NOT modify `phase_moment_scaling.py` or any T030G-M internal
+scattering physics. If the benchmark fails, this script reports and
+diagnoses the failure; it does not attempt to fix the solver.
+
+This is a NEW run (new timestamped `run_id`); the original FAILED
+`T030N_final_benchmark_comparison_20260916T091743Z` artifact is
+retained on disk, unmodified, as historical evidence (D031/D032).
 
 Usage::
 
@@ -35,8 +46,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 import venus_rt  # noqa: E402
 from venus_rt.rt.korkin_single_layer.benchmark_adapter import (  # noqa: E402
+    BENCHMARK_UNIT_FLUX_CONVERSION_FACTOR,
     aggregate_hemisphere_errors,
     exact_single_scattering_full,
+    internal_intensity_to_unit_toa_flux,
     parse_reference_table,
     reconstruct_2plus,
     run_benchmark_case,
@@ -165,7 +178,17 @@ def hard_bookkeeping_checks(run_state: dict, log) -> dict:
             i_2plus_manual += 2.0 * float(components[m]) * np.cos(m * phi_test)
         i_2plus_via_adapter = reconstruct_2plus(components, phi_test)
         checks[f"{case}_2plus_manual_matches_adapter"] = bool(abs(i_2plus_manual - i_2plus_via_adapter) < 1e-12)
-        checks[f"{case}_single_plus_2plus_equals_sim"] = True  # guaranteed by construction (reconstruct_intensity)
+        checks[f"{case}_single_plus_2plus_equals_internal"] = True  # guaranteed by construction (reconstruct_intensity)
+
+        # D032/B007: the benchmark-output conversion is applied exactly
+        # once, to the already-assembled internal sum, and equals the
+        # frozen 1/(2*pi) factor exactly.
+        i_internal_manual = i_single + i_2plus_manual
+        i_unit_flux_manual = internal_intensity_to_unit_toa_flux(i_internal_manual)
+        checks[f"{case}_unit_flux_conversion_applied_exactly_once"] = bool(
+            i_unit_flux_manual == i_internal_manual * BENCHMARK_UNIT_FLUX_CONVERSION_FACTOR
+        )
+        checks[f"{case}_unit_flux_differs_from_internal"] = bool(i_unit_flux_manual != i_internal_manual)
 
     # AZA -> radians conversion.
     checks["aza_180_deg_equals_pi_radians"] = bool(abs(np.radians(180.0) - np.pi) < 1e-15)
@@ -175,6 +198,14 @@ def hard_bookkeeping_checks(run_state: dict, log) -> dict:
     checks["nm_rayleigh_is_3"] = run_state["nm_rayleigh"] == 3
     checks["nm_aerosol_is_10"] = run_state["nm_aerosol"] == 10
     checks["nit_is_10"] = run_state["nit"] == 10
+
+    # D032/B007: the conversion factor itself is exactly 1/(2*pi), and
+    # the internal RT normalization constant it is derived from
+    # (TOA_INCIDENT_FLUX_I0, T030G/D019/D020) remains unchanged/unequal
+    # to 1 -- i.e. this script never silently sets the conversion factor
+    # to 1.0 (which would recreate the D031 bug).
+    checks["conversion_factor_is_one_over_two_pi"] = bool(BENCHMARK_UNIT_FLUX_CONVERSION_FACTOR == 1.0 / (2.0 * np.pi))
+    checks["conversion_factor_is_not_unity"] = bool(BENCHMARK_UNIT_FLUX_CONVERSION_FACTOR != 1.0)
 
     all_ok = all(checks.values())
     log(f"Hard bookkeeping checks: {checks}")
@@ -240,12 +271,13 @@ def post_benchmark_convergence_diagnostic(run_state, bench_config, worst_rows, l
             )
             i_single = exact_single_scattering_full(mu, run_state["mu0"], phi, tau0, xk_rt)
             i_2plus = reconstruct_2plus(components, phi)
-            i_sim = i_single + i_2plus
-            results_by_nit[nit_diag] = i_sim
+            i_internal = i_single + i_2plus
+            i_unit_flux = internal_intensity_to_unit_toa_flux(i_internal)
+            results_by_nit[nit_diag] = i_unit_flux
         rel_change_10_to_60 = abs(results_by_nit[60] - results_by_nit[10]) / abs(results_by_nit[60]) * 100.0
-        diagnostics[case] = {"row_index": row.index, "mu": mu, "aza_deg": aza, "i_sim_by_nit": results_by_nit, "relative_change_nit10_to_nit60_percent": rel_change_10_to_60}
-        log(f"  {case} worst row (index={row.index}, mu={mu}, AZA={aza}): i_sim(nit=10)={results_by_nit[10]:.8f}, "
-            f"i_sim(nit=30)={results_by_nit[30]:.8f}, i_sim(nit=60)={results_by_nit[60]:.8f}, "
+        diagnostics[case] = {"row_index": row.index, "mu": mu, "aza_deg": aza, "i_unit_flux_by_nit": results_by_nit, "relative_change_nit10_to_nit60_percent": rel_change_10_to_60}
+        log(f"  {case} worst row (index={row.index}, mu={mu}, AZA={aza}): i_unit_flux(nit=10)={results_by_nit[10]:.8f}, "
+            f"i_unit_flux(nit=30)={results_by_nit[30]:.8f}, i_unit_flux(nit=60)={results_by_nit[60]:.8f}, "
             f"relative_change(10->60)={rel_change_10_to_60:.4f}%")
     return diagnostics
 
@@ -304,8 +336,8 @@ def main() -> int:
 
     deterministic = True
     for case in ("rayleigh", "aerosol"):
-        sims1 = np.array([r.i_sim for r in run_state_1["results"][case]])
-        sims2 = np.array([r.i_sim for r in run_state_2["results"][case]])
+        sims1 = np.array([r.i_unit_flux for r in run_state_1["results"][case]])
+        sims2 = np.array([r.i_unit_flux for r in run_state_2["results"][case]])
         if not np.array_equal(sims1, sims2):
             deterministic = False
     log(f"  deterministic (bitwise-identical) across the two independent runs: {deterministic}")
@@ -389,7 +421,14 @@ def main() -> int:
     # --- Write artifacts ---
     config = {
         "task": "T030N",
-        "decision": "D031",
+        "decision": "D032",
+        "supersedes_run": "T030N_final_benchmark_comparison_20260916T091743Z",
+        "supersedes_decision": "D031",
+        "normalization": {
+            "internal_solver_I0": "2*pi (T030G/D019/D020, UNCHANGED)",
+            "benchmark_output_conversion_factor": BENCHMARK_UNIT_FLUX_CONVERSION_FACTOR,
+            "benchmark_output_conversion_note": "I_unit_flux = I_internal / (2*pi), applied exactly once after assembly (D032, resolves B007)",
+        },
         "reference_table_sha256": actual_sha,
         "common_parameters": bench_config["common_parameters"],
         "case_A_rayleigh": {k: v for k, v in bench_config["case_A_rayleigh"].items()},
@@ -405,13 +444,13 @@ def main() -> int:
         writer = csv.writer(f)
         writer.writerow(
             ["index", "case", "sza_deg", "aza_deg", "mu", "hemisphere", "reference_intensity",
-             "i_single", "i_2plus", "i_sim", "abs_diff", "relative_error_percent"]
+             "i_single", "i_2plus", "i_internal", "i_unit_flux", "abs_diff", "relative_error_percent"]
         )
         for case in ("rayleigh", "aerosol"):
             for r in row_results_by_case[case]:
                 writer.writerow(
                     [r.index, r.case, r.sza_deg, r.aza_deg, r.mu, r.hemisphere, r.reference_intensity,
-                     r.i_single, r.i_2plus, r.i_sim, r.abs_diff, r.relative_error_percent]
+                     r.i_single, r.i_2plus, r.i_internal, r.i_unit_flux, r.abs_diff, r.relative_error_percent]
                 )
 
     aggregate_metrics = {
@@ -461,7 +500,9 @@ def main() -> int:
         "random_seed": None,
         "random_seed_note": "N/A -- fully deterministic, no randomness used",
         "machine_platform": platform.platform(),
-        "solver_mode": "t030n_final_benchmark_comparison",
+        "solver_mode": "t030n_final_benchmark_comparison_normalization_corrected_d032",
+        "supersedes_run": "T030N_final_benchmark_comparison_20260916T091743Z",
+        "supersedes_decision": "D031",
         "all_gates_passed": all_gates_passed,
         "deterministic_across_two_runs": deterministic,
         "output_files": ["config.yaml", "row_results.csv", "aggregate_metrics.json", "gate_results.json", "diagnostics.json", "stdout.log", "manifest.json"],
