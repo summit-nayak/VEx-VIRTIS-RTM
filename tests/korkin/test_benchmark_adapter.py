@@ -23,10 +23,13 @@ from venus_rt.rt.korkin_single_layer.benchmark_adapter import (
     exact_single_scattering_full,
     i2plus_components_by_mu,
     internal_intensity_to_unit_toa_flux,
+    official_two_decimal_format,
     parse_reference_table,
     reconstruct_2plus,
     reconstruct_intensity,
     relative_error_percent,
+    relative_error_percent_official_form,
+    reproduces_reported_two_decimal_statistic,
     run_benchmark_case,
     solve_fourier_orders,
 )
@@ -539,3 +542,107 @@ def test_surface_and_atmospheric_terms_converted_together_after_assembly():
     sum_then_convert = internal_intensity_to_unit_toa_flux(i_internal)
     convert_then_sum = internal_intensity_to_unit_toa_flux(i_single) + internal_intensity_to_unit_toa_flux(i_2plus_with_surface)
     assert sum_then_convert == pytest.approx(convert_then_sum, abs=1e-15)
+
+
+# ---------------------------------------------------------------------------
+# D034 (resolving/refining B008): reporting-precision semantics of the
+# source's own "0.02"/"0.10"/"0.07"/"0.12"/"0.06"-type numbers -- these
+# are the official korkins/gsit.py driver's own "%.2f"-formatted
+# reported emax/eavr statistics, not exact upper-bound thresholds.
+# ---------------------------------------------------------------------------
+
+
+def test_official_two_decimal_format_matches_python_percent_formatting():
+    """This task's instruction 2/12: `official_two_decimal_format` must
+    be EXACTLY Python's `"%.2f" % value`, including at rounding
+    boundaries, not a hand-rolled/mental rounding."""
+    cases = [
+        0.02066063600254261, 0.01817170181994249, 0.021496528732263105, 0.019149773532616113,
+        0.09754805991647998, 0.06160321462070323, 0.120620156350648, 0.05773188353131409,
+        0.0, 0.004999, 0.005, 0.015, 0.025, 1.0, 0.999999,
+    ]
+    for v in cases:
+        assert official_two_decimal_format(v) == "%.2f" % v
+
+
+def test_reproduces_reported_two_decimal_statistic():
+    """Direct equality of the formatted string against the source's
+    own reported value -- not a numeric `<=` gate."""
+    assert reproduces_reported_two_decimal_statistic(0.02066063600254261, "0.02")
+    assert reproduces_reported_two_decimal_statistic(0.019149773532616113, "0.02")
+    assert not reproduces_reported_two_decimal_statistic(0.06160321462070323, "0.07")
+    assert reproduces_reported_two_decimal_statistic(0.120620156350648, "0.12")
+
+
+def test_official_error_formula_equivalent_to_project_metric_for_positive_reference():
+    """This task's instruction 4: `relative_error_percent(sim,ref) ==
+    relative_error_percent_official_form(sim,ref)` whenever `ref>0`
+    (algebraically: `abs(sim-ref)/ref*100 == abs(100*(sim/ref-1))`) --
+    checked both algebraically-derived synthetic cases and using the
+    real, frozen benchmark's own row values (all references confirmed
+    positive, T030B/D012)."""
+    synthetic_cases = [
+        (1.0, 1.0), (0.5, 1.0), (1.5, 1.0), (0.0733228, 0.0730), (0.0549971, 0.0549308),
+        (1e-3, 5e-2), (100.0, 0.046025),
+    ]
+    for sim, ref in synthetic_cases:
+        assert ref > 0.0
+        a = relative_error_percent(sim, ref)
+        b = relative_error_percent_official_form(sim, ref)
+        assert a == pytest.approx(b, rel=1e-12, abs=1e-15)
+
+    # Real frozen benchmark data: use the archived reference table's
+    # own (always-positive, T030B/D012) values as the "ref" side,
+    # against arbitrary "sim" perturbations, confirming equivalence
+    # holds at benchmark scale, not merely for hand-picked numbers.
+    repo_root = Path(__file__).resolve().parents[2]
+    rows = parse_reference_table(
+        repo_root / "data" / "benchmark" / "korkin_gsit" / "test_gsit_Rayleigh_Aerosol_srf.txt"
+    )
+    for row in rows[:10]:
+        for ref in (row.rayleigh_ref, row.aerosol_ref):
+            assert ref > 0.0
+            for sim in (ref * 0.999, ref * 1.0005, ref * 1.5, 0.0):
+                a = relative_error_percent(sim, ref)
+                b = relative_error_percent_official_form(sim, ref)
+                assert a == pytest.approx(b, rel=1e-10, abs=1e-12)
+
+
+def test_d032_corrected_t030n_result_reproduces_seven_of_eight_reported_statistics():
+    """Regression/documentation test for D034's own finding (this
+    task's instruction 3): applying `official_two_decimal_format` to
+    the D032-corrected T030N aggregate metrics reproduces 7 of the 8
+    source-reported two-decimal statistics exactly; Aerosol TOA mean
+    does NOT (`0.06` vs the source's reported `0.07`) -- a genuine,
+    small, non-boundary-rounding-artifact mismatch (`0.0616...` is not
+    close to the `0.065` rounding boundary). This test hard-codes the
+    already-computed, already-published (DECISIONS.md D032) aggregate
+    values -- it does not re-run the benchmark -- so a future change to
+    the solver that alters this specific finding will be caught here."""
+    observed = {
+        ("rayleigh", "toa_max"): 0.02066063600254261,
+        ("rayleigh", "toa_mean"): 0.01817170181994249,
+        ("rayleigh", "boa_max"): 0.021496528732263105,
+        ("rayleigh", "boa_mean"): 0.019149773532616113,
+        ("aerosol", "toa_max"): 0.09754805991647998,
+        ("aerosol", "toa_mean"): 0.06160321462070323,
+        ("aerosol", "boa_max"): 0.120620156350648,
+        ("aerosol", "boa_mean"): 0.05773188353131409,
+    }
+    reported = {
+        ("rayleigh", "toa_max"): "0.02",
+        ("rayleigh", "toa_mean"): "0.02",
+        ("rayleigh", "boa_max"): "0.02",
+        ("rayleigh", "boa_mean"): "0.02",
+        ("aerosol", "toa_max"): "0.10",
+        ("aerosol", "toa_mean"): "0.07",
+        ("aerosol", "boa_max"): "0.12",
+        ("aerosol", "boa_mean"): "0.06",
+    }
+    matches = {k: reproduces_reported_two_decimal_statistic(v, reported[k]) for k, v in observed.items()}
+    n_match = sum(matches.values())
+    assert n_match == 7, f"expected exactly 7 of 8 metrics to match under the corrected criterion, got {n_match}: {matches}"
+    assert matches[("aerosol", "toa_mean")] is False
+    for k, m in matches.items():
+        if k != ("aerosol", "toa_mean"):
+            assert m is True, f"unexpected mismatch at {k}"

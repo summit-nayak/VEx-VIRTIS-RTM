@@ -254,6 +254,41 @@ magnitude with the README's values below):
 | Rayleigh | 0.02 | 0.02 | 0.02 | 0.02 |
 | Aerosol + Lambertian surface | 0.10 | 0.07 | 0.12 | 0.06 |
 
+**CORRECTION (D034, resolving/refining Blocker B008, 2026-09-16) —
+PROVENANCE/SEMANTICS OF THE TABLE ABOVE, NOT ITS VALUES**: new
+human-operator-supplied primary-source evidence, from direct inspection
+of the official `korkins/gsit.py` benchmark driver's own code, establishes
+that these numbers are the driver's own COMPUTED, then
+`"%.2f"`-string-FORMATTED, REPORTED `emax`/`eavr` statistics (`err =
+100*(sim/ref - 1)`, `emax = max(abs(err))`, `eavr = mean(abs(err))`,
+printed via Python's `"%.2f" % value`) -- **not** separately-declared
+exact upper-bound acceptance thresholds. T030N/D031-D033's own literal
+`observed <= threshold` gate (5 of 8 passed on the D032-corrected result)
+is **preserved below as a SUPERSEDED audit-trail interpretation**, not
+deleted or rewritten, because the metric and the numbers were never
+wrong — only the "these are exact ceilings" reading of them was. The
+**corrected criterion**: *independently computed aggregate benchmark
+errors reproduce the Korkin-reported max/mean statistics at the
+precision actually reported by the source (two decimal places), using
+the frozen published configuration.* Applying this corrected criterion
+to the D032-corrected result: **7 of 8 formatted metrics match exactly;
+Aerosol TOA mean does not** (`0.06` vs. the source's reported `0.07`) —
+see DECISIONS.md D034 for the full evidence table. Per D034's own
+explicit rule, this single mismatch means the corrected criterion is
+**not yet satisfied**: B008 remains OPEN, T030N remains HUMAN_REVIEW,
+VALIDATION_MATRIX.md V2 remains FAIL. This correction affects only how
+the table above is INTERPRETED (exact-threshold vs. reported-statistic);
+no number in the table itself, no benchmark parameter, and no reference
+datum was altered.
+
+**SUPERSEDED LITERAL-THRESHOLD AUDIT RESULT** (D031-D033, preserved for
+history, not the current interpretation): treating the table above as
+exact `observed <= threshold` gates, the D032-corrected result passed 5
+of 8 (Rayleigh TOA/BOA mean, Aerosol TOA max/mean, Aerosol BOA mean);
+Rayleigh TOA/BOA max and Aerosol BOA max failed by margins of
+`0.0007-0.0015` percentage points. This numeric record is unchanged and
+retained; only its status as "the" validation criterion is superseded.
+
 **OUR NUMERICAL SELF-CONSISTENCY TOLERANCE:** not defined by this task —
 `BENCHMARK PARAMETER UNRESOLVED` / explicitly deferred. This is a property
 of *our own* eventual T030 implementation (e.g. determinism, internal

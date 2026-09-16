@@ -2,7 +2,22 @@
 azimuth-dependent final-intensity reconstruction, and comparison
 against the frozen reference table (TASK_QUEUE.md T030N,
 DECISIONS.md D031, **corrected** D032 -- see "Two distinct
-normalizations" below, resolving Blocker B007).
+normalizations" below, resolving Blocker B007; **reporting-semantics
+correction** D034 -- see `official_two_decimal_format`/
+`reproduces_reported_two_decimal_statistic` below, refining B008).
+
+**D034 note**: the `0.02`/`0.10`/`0.07`/`0.12`/`0.06`-type numbers in
+`t030_korkin_single_layer_benchmark.yaml`/`BENCHMARK_SPEC.md` Section 6
+were established (primary-source, human-operator-supplied) to be the
+official `korkins/gsit.py` driver's own `"%.2f"`-formatted REPORTED
+`emax`/`eavr` statistics, not exact upper-bound acceptance thresholds.
+The FROZEN_GATES-style literal `<=` comparison used by T030N/D031-D033
+remains preserved, unmodified, as a SUPERSEDED audit-trail
+interpretation (never deleted or rewritten) -- it is simply not the
+scientifically correct reproduction criterion. The corrected criterion
+(`reproduces_reported_two_decimal_statistic`) checks whether this
+project's own independently-computed statistic, formatted the same
+way, reproduces the source's own reported two-decimal string exactly.
 
 **THIS IS A VALIDATION MODULE, NOT A TUNING MODULE.** It assembles the
 already-validated T030C-M primitives into the two frozen benchmark
@@ -135,6 +150,9 @@ __all__ = [
     "exact_single_scattering_full",
     "reconstruct_intensity",
     "relative_error_percent",
+    "relative_error_percent_official_form",
+    "official_two_decimal_format",
+    "reproduces_reported_two_decimal_statistic",
     "RowResult",
     "run_benchmark_case",
     "aggregate_hemisphere_errors",
@@ -358,6 +376,41 @@ def relative_error_percent(sim: float, ref: float) -> float:
     8/16 -- no floor, no hybrid rule, per T030B/D012's own resolution
     that all reference values are safely nonzero)."""
     return abs(sim - ref) / abs(ref) * 100.0
+
+
+def relative_error_percent_official_form(sim: float, ref: float) -> float:
+    """The official `korkins/gsit.py` benchmark driver's own error
+    formula, `err = 100*(sim/ref - 1)`, `abs(err)` -- kept ONLY for an
+    explicit equivalence check against `relative_error_percent` above
+    (D034, resolving/refining B008's validation-semantics question),
+    never used in place of it. Algebraically identical to
+    `relative_error_percent` whenever `ref>0`
+    (`abs(100*(sim/ref-1)) == 100*abs(sim-ref)/ref == 100*abs(sim-ref)/abs(ref)`)
+    -- true for every row of the frozen reference table, confirmed
+    zero/negative-free by T030B/D012."""
+    return abs(100.0 * (sim / ref - 1.0))
+
+
+def official_two_decimal_format(value: float) -> str:
+    """Format a percentage value exactly as the official
+    `korkins/gsit.py` benchmark driver reports its own `emax`/`eavr`
+    statistics -- Python's `"%.2f" % value` (D034). This is a
+    REPORTING-PRECISION helper, not a new tolerance or a change to any
+    frozen numerical comparison: it is used only to determine whether
+    this project's own independently-computed aggregate statistic
+    reproduces the source's own two-decimal-rounded reported value,
+    per the corrected V2 criterion (D034, superseding the earlier
+    literal-exact-threshold interpretation, D031-D033)."""
+    return "%.2f" % value
+
+
+def reproduces_reported_two_decimal_statistic(observed: float, reported: str) -> bool:
+    """`True` iff `observed`, formatted the same way the source itself
+    reports its statistics (`official_two_decimal_format`), exactly
+    equals the source's own reported two-decimal string `reported`
+    (e.g. `"0.02"`, `"0.10"`) -- the corrected V2 pass criterion at the
+    per-metric level (D034)."""
+    return official_two_decimal_format(observed) == reported
 
 
 @dataclass(frozen=True)
