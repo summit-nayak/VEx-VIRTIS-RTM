@@ -32,7 +32,9 @@ Coordinate convention (T030, DECISIONS.md D011 onward): unchanged from
 every prior T030 module.
 
 -------------------------------------------------------------------------
-Iteration semantics (this task's instructions 2/3, frozen)
+Iteration semantics (this task's instructions 2/3, ORIGINAL -- now
+SUPERSEDED for this module only by Step 89/D036-D037 below; the
+original decision/evidence trail is preserved verbatim, never erased)
 -------------------------------------------------------------------------
 
     iteration 0 state = T030L2 atmospheric single-scattering seed (I_down_single, I_up_single)
@@ -48,6 +50,57 @@ as *part of* a sweep, never as a standalone initialization step -- see
 T030L0/D025 item 4/6). `nit=1` means exactly the seed followed by one
 call to `one_gauss_seidel_sweep` -- initialization itself is never
 counted as "iteration 1".
+
+-------------------------------------------------------------------------
+SUPERSEDED, THIS MODULE ONLY: published GSIT `m=0` surface warm-start
+(Step 89, TASK_QUEUE.md, DECISIONS.md D036 root cause / D037 fix)
+-------------------------------------------------------------------------
+
+D036 traced B008's residual Aerosol discrepancy to its exact origin:
+the published `gsit`/`def_gauss_seidel_iterations_m.py` reference
+implementation's own `m=0` Gauss-Seidel seed folds the direct-beam
+Lambertian surface-reflection term into the UPWARD seed itself, in
+addition to (not instead of) recomputing that same term fresh at every
+subsequent sweep's own BOA boundary condition. This module's own
+seed (above) was atmosphere-only by T030L2/D027's explicit, and still
+scientifically correct, design -- **T030L2/`fourier_single_scattering.
+py` is NOT changed and remains atmosphere-only** (this task's own
+architectural rule). Only THIS driver's own initial-state construction
+changes, to match the published algorithm's finite-iteration warm
+start:
+
+    iteration 0 downward state = T030L2 seed I_down_single           (UNCHANGED)
+    iteration 0 upward   state = T030L2 seed I_up_single
+                                  + direct_surface_warm_start_upward(m, rho, mu0, tau0, tau, mu_hemisphere)
+                                                                       (m=0, rho>0 only; else exactly 0)
+
+    for itr = 1 .. nit:
+        (I_down, I_up) = one_gauss_seidel_sweep(..., I_down, I_up)    # T030L3, unchanged, exactly once per itr
+
+`I_down_single`/`I_up_single` -- the `GaussSeidelIterationResult`
+fields consumed by `second_and_higher_order_field` -- remain the
+ORIGINAL, unmodified T030L2 seed (never the warm-started state); only
+the LOCAL loop variables used to drive the `nit` sweeps are warm-
+started. This is a finite-iteration WARM-START/CONVERGENCE-PATH
+correction, not a physics change: both the old and new initializations
+are internally consistent Gauss-Seidel seeds that provably converge to
+the identical fixed point (D036; re-confirmed in this task's own
+`test_old_and_new_warm_start_share_fixed_point_at_high_nit`), since
+`one_gauss_seidel_sweep`'s own BOA boundary is recomputed fresh, in
+full, every single sweep regardless of the seed.
+
+`nit=0` SEMANTICS (this task's instruction 5, explicit choice):
+`nit=0` now returns the **fully constructed published-GSIT initial GS
+state** (T030L2 seed plus the `m=0`/`rho>0` direct-surface warm start)
+-- the "preferred" option that instruction explicitly offers, chosen
+here because it requires no extra API surface and because a caller
+that wants the PURE T030L2 atmosphere-only seed already has direct
+access to it via `atmosphere_single_scattering_fourier_seed` itself
+(T030L2's own public API, unaffected by this change). The ORIGINAL
+`nit=0` behaviour ("returns the untouched T030L2 seed exactly") is
+SUPERSEDED for `m=0, rho>0` only -- for `m>0` or `rho=0`, the warm
+start is exactly `0.0` and `nit=0` behaviour is IDENTICAL to before,
+bitwise (no regression for those cases).
 
 -------------------------------------------------------------------------
 Single / accumulated / second-and-higher-order bookkeeping (this task's
@@ -77,7 +130,10 @@ import numpy as np
 from venus_rt.rt.korkin_single_layer.diffuse_scattering_operator import (
     build_diffuse_scattering_operator_rt,
 )
-from venus_rt.rt.korkin_single_layer.direct_beam_surface_reflection import _validated_rho
+from venus_rt.rt.korkin_single_layer.direct_beam_surface_reflection import (
+    _validated_rho,
+    direct_surface_warm_start_upward,
+)
 from venus_rt.rt.korkin_single_layer.fourier_single_scattering import (
     atmosphere_single_scattering_fourier_seed,
 )
@@ -155,12 +211,23 @@ class GaussSeidelIterationResult:
     m : int
     nit : int
     I_down_final, I_up_final : numpy.ndarray, shape ``(nlr+1, ng1)``
-        The state after exactly `nit` sweeps (identical to the T030L2
-        seed's own arrays, as independent copies, when `nit=0`).
+        The state after exactly `nit` sweeps, starting from the
+        published-GSIT initial GS state (Step 89/D036-D037): the
+        T030L2 seed, with the `m=0`/`rho>0` direct-surface warm start
+        (`direct_surface_warm_start_upward`) added to the UPWARD field
+        only. At `nit=0`, `I_down_final`/`I_up_final` ARE that initial
+        state exactly (independent copies) -- for `m=0, rho>0` this is
+        the T030L2 seed PLUS the warm start (SUPERSEDES the original
+        "identical to the T030L2 seed" `nit=0` behaviour for this one
+        case, module docstring); for `m>0` or `rho=0` the warm start is
+        exactly `0.0` and `nit=0` behaviour is bitwise-unchanged.
     I_down_single, I_up_single : numpy.ndarray, shape ``(nlr+1, ng1)``
-        The original T030L2 atmospheric single-scattering seed,
-        retained unmodified alongside the final field (never mutated by
-        the iteration loop) -- see module docstring, "bookkeeping".
+        The original, UN-warm-started T030L2 atmospheric single-
+        scattering seed, retained unmodified alongside the final field
+        (never mutated by the iteration loop, and never itself warm-
+        started -- only the local loop state is) -- see module
+        docstring, "bookkeeping", and Step 89's own "PRESERVE T030L2"
+        rule.
     history : tuple of GaussSeidelIterationDiagnostic
         Length `nit`, one entry per completed sweep, in order.
     """
@@ -208,10 +275,13 @@ def gauss_seidel_fourier_order(
         Lambertian surface albedo, ``0 <= rho <= 1``.
     nit : int
         Number of complete sweeps, ``>= 0``. `nit=0` returns the
-        untouched T030L2 seed (module docstring). For the frozen
-        benchmark, `nit` is exactly `10` (a caller-supplied value, not
-        hard-coded here -- this module places no upper bound on `nit`
-        and no benchmark-specific default).
+        published-GSIT initial GS state (module docstring, Step
+        89/D036-D037): the T030L2 seed for `m>0`/`rho=0`; the T030L2
+        seed plus the `m=0`/`rho>0` direct-surface warm start
+        otherwise. For the frozen benchmark, `nit` is exactly `10` (a
+        caller-supplied value, not hard-coded here -- this module
+        places no upper bound on `nit` and no benchmark-specific
+        default).
     W : array_like, shape ``(2*ng1, 2*ng1)``, optional
         The T030L1 diffuse scattering operator for this SAME `m` and
         `xk_rt`. If omitted, built once internally via
@@ -254,16 +324,33 @@ def gauss_seidel_fourier_order(
     # rho is validated implicitly by one_gauss_seidel_sweep on the
     # first call below when nit_val > 0; validated explicitly here too
     # so an invalid rho is rejected even at nit=0 (consistent,
-    # unsurprising input-contract behaviour regardless of nit).
-    _validated_rho(rho)
+    # unsurprising input-contract behaviour regardless of nit), and
+    # because the warm-start construction below needs it regardless of
+    # nit as well.
+    rho_val = _validated_rho(rho)
+
+    # Published-GSIT initial GS state (Step 89, module docstring,
+    # DECISIONS.md D036 root cause / D037 fix): fold the m=0/rho>0
+    # direct-beam Lambertian surface warm start into the UPWARD local
+    # iteration state only. I_down_single/I_up_single (above) are
+    # deliberately left untouched -- they remain the pure T030L2 seed
+    # for `second_and_higher_order_field`'s own bookkeeping; only the
+    # I_down/I_up loop variables below (which actually drive the `nit`
+    # sweeps, and which become I_down_final/I_up_final) are warm
+    # started. Exactly `0.0` for m>0 or rho=0 (direct_surface_warm_
+    # start_upward's own contract), so this is a bitwise no-op for
+    # every case except m=0, rho>0.
+    tau_col = grid.tau_boundaries[:, np.newaxis]
+    mup_row = quadrature.mu_hemisphere[np.newaxis, :]
+    I_up_warm_start = direct_surface_warm_start_upward(m, rho_val, mu0_val, grid.tau0, tau_col, mup_row)
 
     I_down = np.array(I_down_single, dtype=float, copy=True)
-    I_up = np.array(I_up_single, dtype=float, copy=True)
+    I_up = np.array(I_up_single, dtype=float, copy=True) + I_up_warm_start
 
     history = []
     for itr in range(1, nit_val + 1):
         prev_down, prev_up = I_down, I_up
-        sweep_result = one_gauss_seidel_sweep(quadrature, grid, m, mu0_val, xk_rt_arr, W_arr, rho, I_down, I_up)
+        sweep_result = one_gauss_seidel_sweep(quadrature, grid, m, mu0_val, xk_rt_arr, W_arr, rho_val, I_down, I_up)
         I_down, I_up = sweep_result.I_down, sweep_result.I_up
 
         max_abs_change_down = float(np.max(np.abs(I_down - prev_down)))

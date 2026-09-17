@@ -64,6 +64,7 @@ from venus_rt.rt.korkin_single_layer.diffuse_scattering_operator import (
 )
 from venus_rt.rt.korkin_single_layer.direct_beam_surface_reflection import (
     direct_beam_lambertian_reflection_boa,
+    direct_surface_warm_start_upward,
 )
 from venus_rt.rt.korkin_single_layer.fourier_single_scattering import (
     atmosphere_single_scattering_fourier_downward,
@@ -246,12 +247,30 @@ def extract_fields(x, ng1, nlr, spec):
     return I_down, I_up
 
 
+def published_gs_initial_state(quadrature, grid, m, mu0, xk_rt, rho, seed=None):
+    """The published-GSIT initial GS state (Step 89, DECISIONS.md
+    D036/D037): the T030L2 seed with the `m=0`/`rho>0` direct-surface
+    warm start added to the upward field only -- assembled here
+    independently of `gauss_seidel_iteration.py`'s own production
+    construction, so tests comparing against it are a genuine
+    cross-check, not a tautology."""
+    if seed is None:
+        seed = atmosphere_single_scattering_fourier_seed(quadrature, m, mu0, grid, xk_rt)
+    tau_col = grid.tau_boundaries[:, np.newaxis]
+    mup_row = quadrature.mu_hemisphere[np.newaxis, :]
+    warm_start = direct_surface_warm_start_upward(m, rho, mu0, grid.tau0, tau_col, mup_row)
+    return seed.I_down.copy(), seed.I_up.copy() + warm_start
+
+
 def reference_gs_loop(quadrature, grid, m, mu0, xk_rt, rho, nit, W):
     """Multi-iteration reference loop (this task's instruction 8):
     calls T030L3's `one_gauss_seidel_sweep` directly, never the
-    production driver."""
+    production driver -- starting from the published-GSIT initial GS
+    state (Step 89), not the bare T030L2 seed (SUPERSEDED for `m=0,
+    rho>0`; bitwise-identical to the original for every other case,
+    since the warm start is exactly `0.0` there)."""
     seed = atmosphere_single_scattering_fourier_seed(quadrature, m, mu0, grid, xk_rt)
-    I_down, I_up = seed.I_down.copy(), seed.I_up.copy()
+    I_down, I_up = published_gs_initial_state(quadrature, grid, m, mu0, xk_rt, rho, seed=seed)
     for _ in range(nit):
         result = one_gauss_seidel_sweep(quadrature, grid, m, mu0, xk_rt, W, rho, I_down, I_up)
         I_down, I_up = result.I_down, result.I_up
@@ -323,24 +342,61 @@ def test_second_and_higher_order_field_rejects_wrong_type():
 
 
 @pytest.mark.parametrize("m", [0, 1, 2])
-def test_nit_zero_reproduces_seed_exactly(m):
+def test_nit_zero_returns_published_gs_initial_state(m):
+    """SUPERSEDES the original 'nit=0 reproduces the T030L2 seed
+    exactly' claim for `m=0, rho>0` (Step 89, DECISIONS.md D036 root
+    cause / D037 fix, instruction 5's own "preferred" nit=0 choice):
+    `nit=0` now returns the fully constructed published-GSIT initial GS
+    state (T030L2 seed plus the `m=0`/`rho>0` direct-surface warm
+    start), not the bare T030L2 seed. `I_down_single`/`I_up_single`
+    remain the ORIGINAL, un-warm-started T030L2 seed regardless of
+    `m`/`rho` -- Step 89's own "PRESERVE T030L2" bookkeeping rule."""
     q, grid, _, mu0, xk_rt, rho = _small_fixture(m=m)
     seed = atmosphere_single_scattering_fourier_seed(q, m, mu0, grid, xk_rt)
+    expected_down, expected_up = published_gs_initial_state(q, grid, m, mu0, xk_rt, rho, seed=seed)
     result = gauss_seidel_fourier_order(q, grid, m, mu0, xk_rt, rho, 0)
-    assert np.array_equal(result.I_down_final, seed.I_down)
-    assert np.array_equal(result.I_up_final, seed.I_up)
+    assert np.array_equal(result.I_down_final, expected_down)
+    assert np.array_equal(result.I_up_final, expected_up)
     assert np.array_equal(result.I_down_single, seed.I_down)
     assert np.array_equal(result.I_up_single, seed.I_up)
     assert result.history == ()
 
 
+def test_nit_zero_m_greater_0_bitwise_unchanged_from_original_seed_behaviour():
+    """Non-regression half of D037: for `m>0` the warm start is exactly
+    `0.0`, so `nit=0` must still equal the bare T030L2 seed bitwise,
+    exactly as before Step 89."""
+    q, grid, _, mu0, xk_rt, rho = _small_fixture(m=1, rho=0.3)
+    seed = atmosphere_single_scattering_fourier_seed(q, 1, mu0, grid, xk_rt)
+    result = gauss_seidel_fourier_order(q, grid, 1, mu0, xk_rt, rho, 0)
+    assert np.array_equal(result.I_up_final, seed.I_up)
+    assert np.array_equal(result.I_down_final, seed.I_down)
+
+
+def test_nit_zero_rho_zero_bitwise_unchanged_from_original_seed_behaviour():
+    """Non-regression half of D037: for `rho=0` the warm start is
+    exactly `0.0` regardless of `m`, so `nit=0` must still equal the
+    bare T030L2 seed bitwise."""
+    q, grid, m, mu0, xk_rt, _ = _small_fixture(m=0)
+    seed = atmosphere_single_scattering_fourier_seed(q, m, mu0, grid, xk_rt)
+    result = gauss_seidel_fourier_order(q, grid, m, mu0, xk_rt, 0.0, 0)
+    assert np.array_equal(result.I_up_final, seed.I_up)
+    assert np.array_equal(result.I_down_final, seed.I_down)
+
+
 @pytest.mark.parametrize("m", [0, 1, 2])
 @pytest.mark.parametrize("rho", [0.0, 0.3])
-def test_nit_one_equals_seed_plus_one_direct_sweep(m, rho):
+def test_nit_one_equals_initial_state_plus_one_direct_sweep(m, rho):
+    """SUPERSEDES the original `test_nit_one_equals_seed_plus_one_
+    direct_sweep` naming/starting-state for `m=0, rho>0` (Step 89):
+    `nit=1` now means exactly the published-GSIT INITIAL STATE (seed +
+    warm start), followed by one `one_gauss_seidel_sweep` call --
+    bitwise-identical to the original claim whenever the warm start is
+    `0.0` (every `m>0` or `rho=0` case here)."""
     q, grid, _, mu0, xk_rt, _ = _small_fixture(m=m, rho=rho)
     W = build_diffuse_scattering_operator_rt(q, m, xk_rt)
-    seed = atmosphere_single_scattering_fourier_seed(q, m, mu0, grid, xk_rt)
-    direct = one_gauss_seidel_sweep(q, grid, m, mu0, xk_rt, W, rho, seed.I_down, seed.I_up)
+    I_down0, I_up0 = published_gs_initial_state(q, grid, m, mu0, xk_rt, rho)
+    direct = one_gauss_seidel_sweep(q, grid, m, mu0, xk_rt, W, rho, I_down0, I_up0)
 
     result = gauss_seidel_fourier_order(q, grid, m, mu0, xk_rt, rho, 1)
 
@@ -882,3 +938,189 @@ def test_negative_control_mutating_internal_seed_copy_detected():
     true_seed = atmosphere_single_scattering_fourier_seed(q, m, mu0, grid, xk_rt)
     assert np.array_equal(result.I_down_single, true_seed.I_down)
     assert np.array_equal(result.I_up_single, true_seed.I_up)
+
+
+# ---------------------------------------------------------------------------
+# Step 89 (TASK_QUEUE.md, DECISIONS.md D036 root cause / D037 fix):
+# published-GSIT m=0 surface warm-start hard gates -- oracle comparison,
+# fixed-point invariance, Rayleigh/m>0/rho=0 non-regression.
+# ---------------------------------------------------------------------------
+
+# Upstream all-moment oracle's own m=0 upward Gauss field, at 5 selected
+# optical-depth boundaries (TOA, 3 interior, BOA) and all 8 upward Gauss
+# nodes, for the frozen Aerosol benchmark configuration
+# (ng1=8, nlr=100, tau0=1.0, dtau=0.01, srfa=rho=0.3, sza=45,
+# ssa=0.99999999, all 36 moments). Captured via the SAME read-only,
+# ephemeral, additive instrumentation of `def_gauss_seidel_iterations_m
+# .py` already used for D036 (isolated scratch workspace outside this
+# repository, never vendored, never re-executed here -- these are
+# literal captured numbers, exactly the D036/D035 provenance pattern),
+# specifically `capture_m0_iteration_history.npz`'s `Iup_0` (== `I1up`,
+# the published seed) and `Iup_10` (state after exactly 10 sweeps)
+# arrays, at layer indices 0/25/50/75/100 of the uniform 100-layer grid.
+UPSTREAM_ITER0_BY_DEPTH = {
+    "toa": [0.23185840624183118, 0.1758024980505643, 0.11813896579878283, 0.08313756286954904, 0.06977906994928815, 0.06659053847809279, 0.06548475699999229, 0.06709685322761295],
+    "interior_25": [0.16280830679891606, 0.12348200465962078, 0.08534556029751508, 0.06673616452571265, 0.06270991227033143, 0.06395709635952784, 0.06524975578483946, 0.06730157146610687],
+    "interior_50": [0.11432212095518689, 0.0871228957445876, 0.06678379272228223, 0.06227929415691813, 0.06495530794464865, 0.06877812995649664, 0.07126704399846276, 0.07331052706801575],
+    "interior_75": [0.08027583790209392, 0.0660323519028362, 0.06655919012978224, 0.07217337311472703, 0.07753169562931031, 0.08142063762958779, 0.08365835449544962, 0.0850992551461708],
+    "boa": [0.10314569492301714, 0.10314569492301714, 0.10314569492301714, 0.10314569492301714, 0.10314569492301714, 0.10314569492301714, 0.10314569492301714, 0.10314569492301714],
+}
+UPSTREAM_ITER10_BY_DEPTH = {
+    "toa": [0.5967988455511919, 0.6621582751180137, 0.6736182561593276, 0.6209944068311587, 0.5568408665270702, 0.509402530803028, 0.4797506832271344, 0.4669855931283667],
+    "interior_25": [0.7763241143759992, 0.7640494901166169, 0.7002864829675008, 0.603679013195859, 0.527259423837429, 0.48046449188659646, 0.4543290951370628, 0.44334566994795205],
+    "interior_50": [0.8104922892314159, 0.7644395270119226, 0.6548443393085517, 0.5467644668585031, 0.4794441993554902, 0.4434873093019508, 0.4250440526462108, 0.41753195200172877],
+    "interior_75": [0.7807771445130087, 0.690311829477565, 0.5504787518004569, 0.4657861858187705, 0.4248561339002287, 0.405867395291737, 0.39689463522352386, 0.39338425557633644],
+    "boa": [0.373603484539326, 0.373603484539326, 0.373603484539326, 0.373603484539326, 0.373603484539326, 0.373603484539326, 0.373603484539326, 0.373603484539326],
+}
+_UPSTREAM_DEPTH_INDEX = {"toa": 0, "interior_25": 25, "interior_50": 50, "interior_75": 75, "boa": 100}
+ATOL_ORACLE_FIELD = 1e-9  #: generous vs. the observed ~1e-14/1e-16 agreement (see below), well below the
+#: ~0.1-scale (iteration 0) / ~3e-5-scale (iteration 10) SUPERSEDED pre-fix mismatch this gate replaces.
+
+
+def _aerosol_step89_fixture():
+    """The frozen Aerosol benchmark configuration (all 36 moments,
+    ng1=8, nlr=100, tau0=1.0, rho=0.3), matching the upstream capture
+    above exactly (this task's instruction 9's own frozen parameters)."""
+    q = double_gauss_hemisphere_quadrature(8)
+    grid = element_layer_grid(1.0, 100)
+    xk_rt = apply_single_scattering_albedo_scaling(XK_AEROSOL, OMEGA0_BENCHMARK)
+    return q, grid, MU0_BENCHMARK, xk_rt, RHO_BENCHMARK
+
+
+def test_iteration0_matches_upstream_allmoment_oracle_aerosol_m0():
+    """This task's instruction 6/13: the CORRECTED iteration-0 (nit=0)
+    upward field must match the upstream all-moment oracle's own m=0
+    seed (`I1up`) to near-floating-point precision, at TOA, 3 interior
+    boundaries, BOA, and all 8 upward Gauss nodes -- not merely one
+    node, as D036's own diagnostic checked. This SUPERSEDES the
+    pre-fix mismatch (D036: `-0.1031` at BOA, node 0)."""
+    q, grid, mu0, xk_rt, rho = _aerosol_step89_fixture()
+    result = gauss_seidel_fourier_order(q, grid, 0, mu0, xk_rt, rho, 0)
+    for depth, i in _UPSTREAM_DEPTH_INDEX.items():
+        upstream = np.array(UPSTREAM_ITER0_BY_DEPTH[depth])
+        ours = result.I_up_final[i, :]
+        assert np.max(np.abs(ours - upstream)) <= ATOL_ORACLE_FIELD, (depth, ours, upstream)
+
+
+def test_iteration10_matches_upstream_allmoment_oracle_aerosol_m0():
+    """This task's instruction 6/13: the CORRECTED nit=10 upward field
+    must match the upstream all-moment oracle's own state after 10
+    sweeps, at the same 5 boundaries and all 8 nodes -- not merely one
+    node. This SUPERSEDES the pre-fix mismatch (D036: `-6.3e-6` at BOA,
+    node 0; this test's fixture shows the OLD, un-warm-started
+    trajectory instead reached `~3.0e-5` max-abs-diff over the full
+    field, per this task's own numerical verification, recorded in
+    DECISIONS.md D037)."""
+    q, grid, mu0, xk_rt, rho = _aerosol_step89_fixture()
+    result = gauss_seidel_fourier_order(q, grid, 0, mu0, xk_rt, rho, 10)
+    for depth, i in _UPSTREAM_DEPTH_INDEX.items():
+        upstream = np.array(UPSTREAM_ITER10_BY_DEPTH[depth])
+        ours = result.I_up_final[i, :]
+        assert np.max(np.abs(ours - upstream)) <= ATOL_ORACLE_FIELD, (depth, ours, upstream)
+
+
+def test_old_unwarmstarted_trajectory_no_longer_matches_oracle_at_nit10():
+    """Negative control confirming the oracle-comparison tests above are
+    load-bearing, not vacuous: the SUPERSEDED pre-fix trajectory (bare
+    T030L2 seed, no warm start) must NOT match the oracle's nit=10
+    state to `ATOL_ORACLE_FIELD` -- it should differ at the
+    ~1e-5 scale (D033/D036's already-documented finite-nit residual),
+    confirming the warm start is what closes this gap, not some
+    unrelated change."""
+    q, grid, mu0, xk_rt, rho = _aerosol_step89_fixture()
+    W = build_diffuse_scattering_operator_rt(q, 0, xk_rt)
+    seed = atmosphere_single_scattering_fourier_seed(q, 0, mu0, grid, xk_rt)
+    I_down, I_up = seed.I_down.copy(), seed.I_up.copy()
+    for _ in range(10):
+        sweep = one_gauss_seidel_sweep(q, grid, 0, mu0, xk_rt, W, rho, I_down, I_up)
+        I_down, I_up = sweep.I_down, sweep.I_up
+    boa_upstream = np.array(UPSTREAM_ITER10_BY_DEPTH["boa"])
+    max_diff_old = float(np.max(np.abs(I_up[100, :] - boa_upstream)))
+    assert max_diff_old > 1e-6, "expected the SUPERSEDED pre-fix trajectory to still show its known residual"
+
+
+def test_fixed_point_invariance_old_and_new_warm_start_converge_together():
+    """This task's instruction 12: demonstrate the old (bare T030L2
+    seed) and new (seed + warm start) initializations converge to the
+    SAME fixed point once sufficiently iterated (`nit=60`,
+    diagnostic-only -- never substituted for the official `nit=10`
+    benchmark computation) -- proving this is a finite-iteration
+    ALGORITHM-FIDELITY correction, not an altered physical fixed
+    point (DECISIONS.md D036's own analytic argument, re-confirmed
+    numerically here for the full field, not just one node)."""
+    q, grid, mu0, xk_rt, rho = _aerosol_step89_fixture()
+    W = build_diffuse_scattering_operator_rt(q, 0, xk_rt)
+    seed = atmosphere_single_scattering_fourier_seed(q, 0, mu0, grid, xk_rt)
+
+    # OLD trajectory: bare T030L2 seed, no warm start.
+    I_down_old, I_up_old = seed.I_down.copy(), seed.I_up.copy()
+    for _ in range(60):
+        sweep = one_gauss_seidel_sweep(q, grid, 0, mu0, xk_rt, W, rho, I_down_old, I_up_old)
+        I_down_old, I_up_old = sweep.I_down, sweep.I_up
+
+    # NEW trajectory: production driver (seed + warm start).
+    result_new = gauss_seidel_fourier_order(q, grid, 0, mu0, xk_rt, rho, 60, W=W)
+
+    max_diff = float(np.max(np.abs(I_up_old - result_new.I_up_final)))
+    assert max_diff <= 1e-6, f"old/new warm starts should share the same nit=60 fixed point, got max_diff={max_diff}"
+
+
+def test_no_surface_double_counting_boa_matches_single_application_formula():
+    """This task's instruction 8's own hard no-double-count test:
+    starting from the published-GSIT warm-started initial state, the
+    converged (`nit=10`) BOA upward field must still equal EXACTLY the
+    single-application Lambertian boundary formula (T030L3/D028's own
+    `diffuse_flux_term + direct_term`, unchanged) -- confirming the
+    warm start is consumed only as an iterative initialization and is
+    never re-added on top of the sweep's own fresh BOA recomputation
+    (which would inflate the BOA value beyond this formula)."""
+    q, grid, mu0, xk_rt, rho = _aerosol_step89_fixture()
+    result = gauss_seidel_fourier_order(q, grid, 0, mu0, xk_rt, rho, 10)
+
+    diffuse_flux_term = 2.0 * rho * np.sum(q.w_hemisphere * q.mu_hemisphere * result.I_down_final[grid.nlr, :])
+    direct_term = direct_beam_lambertian_reflection_boa(rho, mu0, grid.tau0)
+    expected_boa = diffuse_flux_term + direct_term
+
+    assert np.allclose(result.I_up_final[grid.nlr, :], expected_boa, atol=ATOL_BOOKKEEPING)
+
+
+def test_rayleigh_rho_zero_bitwise_unchanged_by_warm_start():
+    """This task's instruction 7's Rayleigh non-regression requirement:
+    the Rayleigh case (`rho=0` always) must be bitwise UNCHANGED by
+    Step 89, for every retained Fourier order (`m=0,1,2`) -- confirmed
+    here by direct comparison against a reference loop starting from
+    the bare (un-warm-started) T030L2 seed, which must match the
+    production driver's own output exactly, not merely to a tolerance."""
+    q = double_gauss_hemisphere_quadrature(NG1_BENCHMARK)
+    grid = element_layer_grid(TAU0_BENCHMARK, NLR_BENCHMARK)
+    xk_rt = apply_single_scattering_albedo_scaling(XK_RAYLEIGH, OMEGA0_BENCHMARK)
+    for m in range(NM_RAYLEIGH):
+        W = build_diffuse_scattering_operator_rt(q, m, xk_rt)
+        seed = atmosphere_single_scattering_fourier_seed(q, m, MU0_BENCHMARK, grid, xk_rt)
+        I_down, I_up = seed.I_down.copy(), seed.I_up.copy()
+        for _ in range(NIT_BENCHMARK):
+            sweep = one_gauss_seidel_sweep(q, grid, m, MU0_BENCHMARK, xk_rt, W, 0.0, I_down, I_up)
+            I_down, I_up = sweep.I_down, sweep.I_up
+        result = gauss_seidel_fourier_order(q, grid, m, MU0_BENCHMARK, xk_rt, 0.0, NIT_BENCHMARK, W=W)
+        assert np.array_equal(result.I_down_final, I_down), m
+        assert np.array_equal(result.I_up_final, I_up), m
+
+
+def test_m_greater_0_bitwise_unchanged_by_warm_start():
+    """This task's instruction 7's `m>0` non-regression requirement:
+    for `m>0` (any `rho`), the production driver's output must be
+    bitwise UNCHANGED by Step 89 -- the warm start is exactly `0.0`
+    there, so this must hold as an EXACT equality, not a tolerance."""
+    q = double_gauss_hemisphere_quadrature(NG1_BENCHMARK)
+    grid = element_layer_grid(TAU0_BENCHMARK, NLR_BENCHMARK)
+    xk_rt = apply_single_scattering_albedo_scaling(XK_AEROSOL, OMEGA0_BENCHMARK)
+    for m in range(1, NM_AEROSOL):
+        W = build_diffuse_scattering_operator_rt(q, m, xk_rt)
+        seed = atmosphere_single_scattering_fourier_seed(q, m, MU0_BENCHMARK, grid, xk_rt)
+        I_down, I_up = seed.I_down.copy(), seed.I_up.copy()
+        for _ in range(NIT_BENCHMARK):
+            sweep = one_gauss_seidel_sweep(q, grid, m, MU0_BENCHMARK, xk_rt, W, RHO_BENCHMARK, I_down, I_up)
+            I_down, I_up = sweep.I_down, sweep.I_up
+        result = gauss_seidel_fourier_order(q, grid, m, MU0_BENCHMARK, xk_rt, RHO_BENCHMARK, NIT_BENCHMARK, W=W)
+        assert np.array_equal(result.I_down_final, I_down), m
+        assert np.array_equal(result.I_up_final, I_up), m

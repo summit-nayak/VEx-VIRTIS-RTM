@@ -739,10 +739,13 @@ wraps T030L3's `one_gauss_seidel_sweep` in a plain `for itr in
 range(nit):` loop around the T030L2 seed — exactly `nit` complete
 sweeps, no adaptive stopping of any kind.
 
-**Iteration semantics** (unchanged from Section 10, now implemented):
-iteration 0 = T030L2 seed; `nit=1` = seed + exactly one sweep;
-`nit=10` = seed + exactly ten sweeps. `nit=0` returns the seed
-untouched (no BOA boundary imposed at initialization).
+**Iteration semantics** (ORIGINAL, now SUPERSEDED for `m=0, rho>0` only
+by Section 16/Step 89/D036-D037 below; preserved here verbatim as the
+historical record, not erased): iteration 0 = T030L2 seed; `nit=1` =
+seed + exactly one sweep; `nit=10` = seed + exactly ten sweeps. `nit=0`
+returns the seed untouched (no BOA boundary imposed at
+initialization). For `m>0` or `rho=0` this description remains exactly
+correct, bitwise, after Section 16's fix.
 
 **Independent validation, the primary gate**: a small-case linear
 system `A x = b`, assembled directly from the frozen equations (never
@@ -875,3 +878,71 @@ remains `NOT_STARTED`.
 
 Validation artifact:
 `results/runs/T030M_source_function_integration_validation_20260916T082153Z/`.
+
+## 16. Published-GSIT `m=0` surface warm-start correction, closing B008 (Step 89, DECISIONS.md D036 root cause / D037 fix)
+
+**Root cause (D036)**: `korkins/gsit`'s own published `m=0`
+Gauss-Seidel implementation initializes its upward seed with the
+direct-beam Lambertian surface-reflection term, `2*rho*mu0*
+exp(-tau0/mu0)` (T030J/D023), folded in ADDITIONALLY to (never instead
+of) the fresh BOA boundary recomputation every subsequent sweep
+already performs. Our own T030L2/D027 seed is deliberately
+atmosphere-only, so at the frozen `nit=10` this project's independent
+implementation and the upstream oracle carried two different, but
+individually valid, Gauss-Seidel WARM STARTS toward the same fixed
+point — the entire ~0.005%-scale Aerosol row-level residual first
+found in D035 traces to this single, fully-identified mechanism.
+
+**Fix (D037), preserving Section 12/T030L2's own atmosphere-only
+design UNCHANGED**: a new helper,
+`direct_beam_surface_reflection.direct_surface_warm_start_upward(m,
+rho, mu0, tau0, tau, mup)`, generalizes T030J's BOA term to an
+arbitrary interface depth exactly the way Section 12 generalized T030H
+from `tau0` to arbitrary `tau`:
+
+    I_surf_seed(tau, mup) = 2*rho*mu0*exp(-tau0/mu0) * exp(-(tau0-tau)/mup)
+
+— exactly `0.0` for `m != 0` or `rho == 0` (an algebraic consequence of
+the formula, not a branch). `gauss_seidel_iteration.
+gauss_seidel_fourier_order` now constructs its LOCAL iteration-0 state
+as `I_down = T030L2 seed I_down_single` (unchanged) and `I_up = T030L2
+seed I_up_single + I_surf_seed` before entering the `nit`-sweep loop;
+the `GaussSeidelIterationResult.I_down_single`/`I_up_single` fields
+returned for bookkeeping remain the ORIGINAL, un-warm-started T030L2
+seed, unchanged. `nit=0` now returns this fully-constructed
+published-GSIT initial state (the "preferred" choice this task's own
+instruction offered) — bitwise-identical to the pre-fix behaviour for
+every `m>0` or `rho=0` case, changed only for `m=0, rho>0`.
+
+**Oracle verification (this task's instructions 6/7/12, `tests/korkin/
+test_gauss_seidel_iteration.py`)**: the corrected iteration-0 and
+iteration-10 `m=0` Aerosol upward field matches the upstream all-moment
+oracle's own captured field (`Iup_0`/`Iup_10`, all 8 Gauss nodes, 5
+optical-depth boundaries TOA/2x-interior/BOA) to `<1e-9` (observed
+`~3e-16` at iteration 0, `~2e-14` at iteration 10) — collapsing the
+pre-fix `~0.103`/`~3e-5`-scale mismatches to floating-point noise.
+`m>0` and `rho=0` (Rayleigh) fields are confirmed bitwise-unchanged.
+Running both the old (bare-seed) and new (warm-started) trajectories to
+`nit=60` (diagnostic only, never substituted for the frozen `nit=10`)
+confirms they converge to the SAME fixed point (`max_diff<=1e-6`) —
+this is a finite-iteration algorithm-fidelity correction, not an
+altered physical solution.
+
+**Benchmark revalidation** (`experiments/scripts/
+run_step89_gsit_surface_warmstart_benchmark.py`, fresh 80-row run, all
+36 aerosol moments, `ng1=8,nlr=100,nit=10,nm=10,rho=0.3`): **all 8
+published CPC Table 3 aggregate statistics now reproduce exactly at
+`"%.2f"` precision** (Rayleigh `0.02/0.02/0.02/0.02`, Aerosol
+`0.09/0.06/0.12/0.06`) — the one remaining Aerosol TOA-mean/TOA-max
+mismatches from D034/D035 are resolved. Row-level comparison against
+the SAME all-moment upstream oracle used by D035/D036: max
+`|abs_delta|=5.94e-15`, RMS `=2.97e-15` — down from D035's
+`RMS=2.67e-6`, now floating-point noise, not a remaining semantic
+mismatch. Rayleigh's own aggregate statistics are bitwise-identical to
+the pre-fix D032 result (`rho=0`, unaffected by construction).
+
+**Result: B008 CLOSED. T030N DONE. T030 DONE. VALIDATION_MATRIX.md V2
+PASS.**
+
+Validation artifact:
+`results/runs/Step89_gsit_surface_warmstart_benchmark_20260917T101114Z/`.

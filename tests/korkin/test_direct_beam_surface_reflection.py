@@ -39,6 +39,7 @@ from venus_rt.rt.korkin_single_layer.direct_beam_surface_reflection import (
     direct_beam_lambertian_reflection_boa,
     direct_beam_reflected_intensity_at_toa,
     direct_beam_surface_flux_down,
+    direct_surface_warm_start_upward,
 )
 from venus_rt.rt.korkin_single_layer.element_layer_single_scattering import (
     element_layer_upward_boundary_intensities,
@@ -390,3 +391,97 @@ def test_module_defines_no_diffuse_reflection_identifiers():
     for forbidden in forbidden_substrings:
         matches = [i for i in lowered if forbidden in i]
         assert not matches, (forbidden, matches)
+
+
+# ---------------------------------------------------------------------------
+# Published-GSIT m=0 surface warm start (Step 89, TASK_QUEUE.md,
+# DECISIONS.md D036 root cause / D037 fix) -- `direct_surface_warm_
+# start_upward`. This is still a direct-beam-only, closed-form scalar
+# formula (module scope unchanged); the `m` gate gives zero for m!=0
+# without introducing any diffuse-reflection or Fourier-decomposition
+# machinery (confirmed by the identifier-scope test above, unaffected
+# by this addition).
+# ---------------------------------------------------------------------------
+
+
+def test_warm_start_boa_equals_direct_beam_lambertian_reflection():
+    """At `tau=tau0` (BOA), the warm start must equal exactly
+    `direct_beam_lambertian_reflection_boa` (the bracket's exponent is
+    `0`) -- this task's instruction 13's first required test."""
+    expected = direct_beam_lambertian_reflection_boa(RHO_BENCHMARK, MU0_BENCHMARK, TAU0_BENCHMARK)
+    mup = np.array([0.2, 0.5, 0.9])
+    result = direct_surface_warm_start_upward(0, RHO_BENCHMARK, MU0_BENCHMARK, TAU0_BENCHMARK, TAU0_BENCHMARK, mup)
+    assert np.allclose(result, expected, atol=ATOL_CLOSED_FORM, rtol=0.0)
+
+
+def test_warm_start_attenuates_upward_to_every_boundary():
+    """Away from BOA, the warm start must equal the BOA value
+    attenuated by pure extinction over the remaining upward path,
+    `exp(-(tau0-tau)/mup)` -- checked independently at several interior
+    depths and at TOA, for several `mup` (this task's instruction 13's
+    second required test)."""
+    boa_value = direct_beam_lambertian_reflection_boa(RHO_BENCHMARK, MU0_BENCHMARK, TAU0_BENCHMARK)
+    mup = np.array([0.2, 0.5, 0.9])
+    for tau in (0.0, 0.25, 0.6, 0.999, TAU0_BENCHMARK):
+        expected = boa_value * np.exp(-(TAU0_BENCHMARK - tau) / mup)
+        result = direct_surface_warm_start_upward(0, RHO_BENCHMARK, MU0_BENCHMARK, TAU0_BENCHMARK, tau, mup)
+        assert np.allclose(result, expected, atol=ATOL_CLOSED_FORM, rtol=0.0)
+
+
+def test_warm_start_reduces_to_toa_reflected_intensity_at_tau_zero():
+    """At `tau=0` (TOA), the warm start must reduce exactly to
+    `direct_beam_reflected_intensity_at_toa` (`mup = -mu`) -- an
+    algebraic identity independently confirmed here, not merely
+    asserted in the module docstring."""
+    mu = np.array([-0.2, -0.5, -0.9])
+    mup = -mu
+    warm_start_toa = direct_surface_warm_start_upward(0, RHO_BENCHMARK, MU0_BENCHMARK, TAU0_BENCHMARK, 0.0, mup)
+    toa_reflected = direct_beam_reflected_intensity_at_toa(RHO_BENCHMARK, MU0_BENCHMARK, TAU0_BENCHMARK, mu)
+    assert np.allclose(warm_start_toa, toa_reflected, atol=ATOL_CLOSED_FORM, rtol=0.0)
+
+
+@pytest.mark.parametrize("m", [1, 2, 5, 9])
+def test_warm_start_exactly_zero_for_m_greater_0(m):
+    """This task's instruction 13's third required test: `m != 0` gives
+    exactly `0.0` (a Lambertian BRDF has no azimuthal dependence beyond
+    `m=0`), for every `tau`/`mup`, even with `rho>0`."""
+    tau = np.array([0.0, 0.3, TAU0_BENCHMARK])[:, np.newaxis]
+    mup = np.array([0.1, 0.5, 0.99])[np.newaxis, :]
+    result = direct_surface_warm_start_upward(m, RHO_BENCHMARK, MU0_BENCHMARK, TAU0_BENCHMARK, tau, mup)
+    assert np.all(result == 0.0)
+
+
+def test_warm_start_exactly_zero_for_rho_zero():
+    """This task's instruction 13's fourth required test: `rho=0` gives
+    exactly `0.0`, for every `tau`/`mup`, at `m=0`."""
+    tau = np.array([0.0, 0.3, TAU0_BENCHMARK])[:, np.newaxis]
+    mup = np.array([0.1, 0.5, 0.99])[np.newaxis, :]
+    result = direct_surface_warm_start_upward(0, 0.0, MU0_BENCHMARK, TAU0_BENCHMARK, tau, mup)
+    assert np.all(result == 0.0)
+
+
+def test_warm_start_rejects_invalid_inputs():
+    with pytest.raises(ValueError):
+        direct_surface_warm_start_upward(-1, RHO_BENCHMARK, MU0_BENCHMARK, TAU0_BENCHMARK, 0.5, 0.5)
+    with pytest.raises(ValueError):
+        direct_surface_warm_start_upward(1.5, RHO_BENCHMARK, MU0_BENCHMARK, TAU0_BENCHMARK, 0.5, 0.5)
+    with pytest.raises(ValueError):
+        direct_surface_warm_start_upward(0, 1.5, MU0_BENCHMARK, TAU0_BENCHMARK, 0.5, 0.5)
+    with pytest.raises(ValueError):
+        direct_surface_warm_start_upward(0, RHO_BENCHMARK, 0.0, TAU0_BENCHMARK, 0.5, 0.5)
+    with pytest.raises(ValueError):
+        direct_surface_warm_start_upward(0, RHO_BENCHMARK, MU0_BENCHMARK, TAU0_BENCHMARK, TAU0_BENCHMARK + 0.5, 0.5)
+    with pytest.raises(ValueError):
+        direct_surface_warm_start_upward(0, RHO_BENCHMARK, MU0_BENCHMARK, TAU0_BENCHMARK, 0.5, 0.0)
+    with pytest.raises(ValueError):
+        direct_surface_warm_start_upward(0, RHO_BENCHMARK, MU0_BENCHMARK, TAU0_BENCHMARK, 0.5, -0.2)
+
+
+def test_warm_start_deterministic_and_finite():
+    tau = np.array([0.0, 0.3, TAU0_BENCHMARK])
+    mup = np.array([0.1, 0.5, 0.99])
+    assert_deterministic(
+        lambda: direct_surface_warm_start_upward(0, RHO_BENCHMARK, MU0_BENCHMARK, TAU0_BENCHMARK, tau, mup)
+    )
+    assert_finite(direct_surface_warm_start_upward(0, RHO_BENCHMARK, MU0_BENCHMARK, TAU0_BENCHMARK, tau, mup))
+    assert_non_negative(direct_surface_warm_start_upward(0, RHO_BENCHMARK, MU0_BENCHMARK, TAU0_BENCHMARK, tau, mup))

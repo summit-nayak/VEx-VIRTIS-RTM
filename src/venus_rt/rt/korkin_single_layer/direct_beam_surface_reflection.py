@@ -117,7 +117,16 @@ __all__ = [
     "direct_beam_surface_flux_down",
     "direct_beam_lambertian_reflection_boa",
     "direct_beam_reflected_intensity_at_toa",
+    "direct_surface_warm_start_upward",
 ]
+
+
+def _validated_azimuthal_order_warm_start(m) -> int:
+    if isinstance(m, bool) or not isinstance(m, (int, np.integer)):
+        raise ValueError(f"m must be a plain (non-bool) integer, got {m!r}")
+    if m < 0:
+        raise ValueError(f"m must be >= 0, got {m!r}")
+    return int(m)
 
 
 def _validated_rho(rho) -> float:
@@ -216,3 +225,97 @@ def direct_beam_reflected_intensity_at_toa(rho, mu0, tau0, mu):
     tau0_val = _validated_tau0(tau0)
     mup_arr = -mu_arr
     return boa_intensity * np.exp(-tau0_val / mup_arr)
+
+
+def direct_surface_warm_start_upward(m, rho, mu0, tau0, tau, mup):
+    """Published-GSIT Gauss-Seidel `m=0` warm-start seed (Step 89,
+    TASK_QUEUE.md, DECISIONS.md D036/D037): the direct-beam Lambertian
+    surface-reflection term (`direct_beam_lambertian_reflection_boa`
+    above), attenuated upward from BOA to an arbitrary interface depth
+    `tau` -- the same generalization-from-BOA-to-arbitrary-`tau` step
+    T030L2/D027 already performed for the atmospheric single-scattering
+    seed, applied here to this module's own BOA boundary term instead:
+
+        I_surf_seed(tau, mup) = 2*rho*mu0*exp(-tau0/mu0) * exp(-(tau0-tau)/mup)
+
+    At `tau=tau0` (BOA) this is exactly `direct_beam_lambertian_
+    reflection_boa(rho, mu0, tau0)` (the bracket's exponent is `0`); at
+    `tau=0` (TOA) this reduces exactly to `direct_beam_reflected_
+    intensity_at_toa`'s own formula (`mup = -mu`), independently
+    confirmed by direct substitution, not merely asserted.
+
+    **Exactly zero for `m != 0` or `rho == 0`** -- by construction of
+    the algebra below, not by branching: the `m != 0` case is zeroed by
+    an explicit azimuthal indicator (a Lambertian BRDF has no azimuthal
+    dependence beyond `m=0`, the same convention as T030L3's own BOA
+    boundary and T030L4/D029's `m>0` gate), and the `rho == 0` case is
+    zeroed by `direct_beam_lambertian_reflection_boa`'s own already-
+    validated `2*rho*mu0*exp(-tau0/mu0)` formula (T030J/D023) -- `rho=0`
+    there gives an exact `0.0`, not merely a small value.
+
+    **This is an ITERATIVE-INITIALIZATION contribution, not an
+    additional physical source term** (this module's own "Relation to
+    T030I" section applies equally here): the D036 root-cause finding
+    is that the published GSIT algorithm folds this SAME direct-surface
+    term into its `m=0` Gauss-Seidel seed, in addition to (not instead
+    of) recomputing it fresh at every subsequent sweep's own BOA
+    boundary condition (`one_gauss_seidel_sweep`'s `direct_term`,
+    T030L3/D028, unchanged and still recomputed every sweep). This
+    function must therefore be added ONLY to the Gauss-Seidel driver's
+    own iteration-0 initial state (`gauss_seidel_iteration.
+    gauss_seidel_fourier_order`) -- never inside `one_gauss_seidel_
+    sweep` itself (which would double the BOA term every sweep) and
+    never inside final-intensity reconstruction
+    (`benchmark_adapter.reconstruct_intensity`, which does not import
+    this function and already receives the correct, self-consistent
+    converged field regardless of how iteration was initialized).
+
+    Only the DIRECT solar-beam Lambertian reflection is represented
+    here -- no diffuse-surface reflection term
+    (`2*rho*sum_j(w_j*mu_j*I_down_BOA_j)`, T030L3's `diffuse_flux_term`)
+    is added by this helper, matching the published algorithm's own
+    seed construction (D036's upstream finding: the captured `I1up`
+    seed value equals this direct term alone, not the full BOA
+    boundary).
+
+    Parameters
+    ----------
+    m : int
+        Fourier order, `>= 0`.
+    rho : float
+        Lambertian surface albedo, `0 <= rho <= 1`.
+    mu0 : float
+        Direct-beam propagation-direction cosine, `0 < mu0 <= 1`.
+    tau0 : float
+        Total column optical depth, `>= 0`.
+    tau : array_like
+        Interface optical depth(s) from TOA, `0 <= tau <= tau0`.
+    mup : array_like
+        Upward Gauss-node magnitude(s) (`> 0` -- T030C's own
+        `mu_hemisphere` convention, **not** the signed ascending `mu`
+        this module's other functions use).
+
+    Returns
+    -------
+    numpy.ndarray or float
+        Broadcast over `tau` and `mup`.
+    """
+    m_val = _validated_azimuthal_order_warm_start(m)
+    rho_val = _validated_rho(rho)
+    mu0_val = _validated_mu0(mu0)
+    tau0_val = _validated_tau0(tau0)
+    tau_arr = np.asarray(tau, dtype=float)
+    mup_arr = np.asarray(mup, dtype=float)
+    if not np.all(np.isfinite(tau_arr)):
+        raise ValueError("tau must be finite")
+    if not np.all((tau_arr >= -1e-12) & (tau_arr <= tau0_val + 1e-12)):
+        raise ValueError(f"tau must satisfy 0 <= tau <= tau0 ({tau0_val!r}), got {tau!r}")
+    if not np.all(np.isfinite(mup_arr)):
+        raise ValueError("mup must be finite")
+    if not np.all(mup_arr > 0.0):
+        raise ValueError(f"mup must be strictly > 0 (upward Gauss-node magnitude), got {mup!r}")
+
+    azimuthal_indicator = 1.0 if m_val == 0 else 0.0
+    boa_value = direct_beam_lambertian_reflection_boa(rho_val, mu0_val, tau0_val)
+    L = tau0_val - tau_arr
+    return azimuthal_indicator * boa_value * np.exp(-L / mup_arr)
