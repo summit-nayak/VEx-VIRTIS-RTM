@@ -88,3 +88,23 @@ Primary claim supported: source of the 36-moment aerosol phase-function expansio
 Used by module/config: `experiments/configs/t030_korkin_single_layer_benchmark.yaml` (`case_B_aerosol_lambertian_surface.phase_function_source`).
 
 Notes: Verify independently before treating the aerosol optical properties as more than a bibliographic pointer inherited from Korkin2022CPC.
+
+---
+
+## IPRT_Intercomparison (stub — LOCATED, partially verified)
+
+Citation key: IPRT_Intercomparison
+
+Full citation: not fully resolved by this task. The IPRT (International Polarized Radiative Transfer) intercomparison project's own hosted page (`https://www.libradtran.org/iprt/doku.php?id=intercomparisons:intercomparisons`, canonical redirect target of `korkins/gsit_multilayer`'s README-cited URL) references a publication by "Emde et al. (2015)" describing the intercomparison project — full journal/DOI details not retrieved by this task (T040A). Likely candidate: C. Emde et al., "IPRT polarized radiative transfer model intercomparison project – Phase A," JQSRT 164 (2015) — NOT independently confirmed against a DOI/publisher record; do not cite the year/journal/volume above as verified.
+
+DOI / identifier: not independently located by this task.
+
+Status: LOCATED (the IPRT project page itself was fetched and independently confirmed to define benchmark cases "B1: Rayleigh scattering, standard atmosphere," "B2: Rayleigh scattering and molecular absorption, standard atmosphere," "B3: Aerosol profile" — matching `korkins/gsit_multilayer`'s README claim that its Cases 1-3 correspond to IPRT B1-B3 exactly). The underlying Emde et al. journal citation itself is UNVERIFIED (not resolved to a DOI/publisher record this task).
+
+Local file: none.
+
+Primary claim supported: establishes that T040's four multilayer benchmark cases (Cases 1-3) are not Korkin-specific inventions but instances of the external, community-standard IPRT B1-B3 intercomparison cases, with reference intensities computed by the independent Monte Carlo code MYSTIC (part of libRadtran) — an INDEPENDENT validation target in the CLAUDE.md §18 evidence hierarchy (independent atmospheric/instrument dataset), distinct from and stronger evidence than an author's own GSIT-vs-GSIT self-comparison.
+
+Used by module/config: `tests/korkin/MULTILAYER_BENCHMARK_SPEC.md` (T040A); `data/benchmark/korkin_gsit_multilayer/` (T040A).
+
+Notes: EXTERNAL RESEARCH REQUIRED before citing Emde et al.'s full bibliographic details (journal, volume, DOI) in any manuscript-facing text — this task verified only the IPRT project page's own case-label content, not the underlying journal article. The MYSTIC-is-part-of-libRadtran claim (`korkins/gsit_multilayer` README) was likewise not independently re-confirmed from a primary source this task (public/well-known but not re-verified here) — see THIRD_PARTY_NOTICES.md.

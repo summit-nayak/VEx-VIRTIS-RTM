@@ -1029,13 +1029,13 @@ Calculated quantities satisfy a pre-defined, literature-supported numerical tole
 
 ---
 
-### T040 — Korkin multilayer benchmark
+### T040A — Multilayer benchmark provenance, ingestion, and specification freeze
 
-Status: BACKLOG
+Status: DONE (2026-09-17, DECISIONS.md D038)
 
 Priority: P0
 
-Autonomy: AUTO after T030.
+Autonomy: SUPERVISED
 
 Cost: MEDIUM
 
@@ -1043,7 +1043,259 @@ Scientific phase: Multilayer validation
 
 Objective:
 
-Reproduce a documented multilayer benchmark before introducing Venus-specific physics.
+Establish provenance/license status for `korkins/gsit_multilayer`, freeze the four official benchmark cases (input data, geometry, error semantics) exactly as the repository/data define them, and produce an implementation-neutral mathematical specification (`tests/korkin/MULTILAYER_BENCHMARK_SPEC.md`) sufficient to begin an INDEPENDENT T040B+ implementation — no production multilayer solver code written.
+
+Prerequisites:
+
+T030 (DONE, V2 PASS).
+
+Allowed modules/files:
+
+`tests/korkin/MULTILAYER_BENCHMARK_SPEC.md` (new); `tests/korkin/test_multilayer_benchmark_data.py` (new, ingestion tests only); `data/benchmark/korkin_gsit_multilayer/` (new, archived benchmark data + `PROVENANCE.md`); `THIRD_PARTY_NOTICES.md`, `DATASET_REGISTRY.md`, `REFERENCES.md` (updates). No file under `src/venus_rt/` may be touched by this task.
+
+Mathematical source:
+
+Direct, read-only inspection of `korkins/gsit_multilayer` @ commit `6f24ca35e1c139c394108e91f69d5b9a42951d66` (cloned into an isolated scratch workspace outside this repository, never vendored — THIRD_PARTY_NOTICES.md), cross-checked against the IPRT project's own hosted intercomparison page for the B1-B3 case-label claim.
+
+Tests possible before T040B exists:
+
+Ingestion/provenance tests only — archived-file SHA-256 fixity, profile-file structural shape/finiteness/positivity, LOA=1km row-index confirmation, Case-3/Case-4 profile byte-identity, MYSTIC reference-file structure/no-uncertainty-column/geometry-grid checks. No solver-behavior test is possible yet (this task's own explicit scope limit).
+
+Definition of done:
+
+Provenance/license recorded (THIRD_PARTY_NOTICES.md); four cases' inputs/geometry/normalization/iteration/warm-start/splitting semantics frozen in `MULTILAYER_BENCHMARK_SPEC.md`; benchmark data archived and checksummed; ingestion tests pass; full existing repository test suite re-run with zero regressions (proving T030/V2 untouched); T040B-K proposed decomposition recorded. VALIDATION_MATRIX.md V3 remains NOT_STARTED (no solver exists to validate).
+
+Independent validation: N/A for this task (specification-freeze only; the eventual T040K four-case MYSTIC comparison is the real independent-validation rung, CLAUDE.md §18).
+
+**Completed** (D038): see `tests/korkin/MULTILAYER_BENCHMARK_SPEC.md` for the full 22-section specification (provenance, license, four cases, IPRT/MYSTIC origin verified independently against the IPRT project's own page, benchmark-data structure, per-case vertical profiles, tau convention comparison against T030, `splittau` mathematical specification, LOA=1km handling traced to an exact input-file row (not introduced by splitting, not interpolated), multilayer exact single scattering, multilayer GS decomposition with an explicit reuse map against validated T030 modules, `m=0` surface warm-start semantics **independently cross-confirmed to match Step 89/D036-D037's own design choice** (a second, separate codebase folds the same direct-surface term into its own `m=0` seed), Fourier/phase-moment truncation semantics (same "surgical" `nk=min(nxk,2*ng1)` pattern as the single-layer repository, confirmed in a second codebase), iteration semantics (`nit=10` fixed, identical across all four cases), source-function integration (generalized to return the full vertical profile per call, proven algebraically equivalent to T030M's own "build total, subtract single" pattern), normalization (an independently re-derived, DIFFERENT internal convention, `Fo=4*pi` for the Fourier/GS path vs. this project's own `I0=2*pi` — explicitly NOT inherited blindly; T040 will reuse T030's own already-validated convention instead, proven mathematically equivalent), benchmark error-formula/formatting semantics (identical `100*abs(sim/ref-1)`/`"%.2f"` pattern to T030 — **this task explicitly pre-registers the corrected, D034-style reproduction criterion from the start**, rather than repeating T030's own multi-decision detour), benchmark structure (geometry grid, row ordering), 10 reduction invariants (A-J) designed for future tests, and a proposed T040B-K decomposition. Benchmark data (four cases' `bmrk_data/` contents, 19 files) archived at `data/benchmark/korkin_gsit_multilayer/` with a full SHA-256 inventory (`PROVENANCE.md`); `tests/korkin/test_multilayer_benchmark_data.py` (43 tests, all passing) provides hard ingestion/fixity checks. `THIRD_PARTY_NOTICES.md`/`DATASET_REGISTRY.md`/`REFERENCES.md` updated. License status: **NONE VERIFIED** (no LICENSE file; source-code reuse remains prohibited pending human review — same policy as `korkins/gsit`). Full repository pytest suite re-run: zero regressions (see AGENT_STATE.md for the exact count) — T030/VALIDATION_MATRIX.md V2 confirmed untouched. **No production multilayer solver code was written** (this task's own explicit scope limit). VALIDATION_MATRIX.md V3 remains NOT_STARTED. T040B not yet begun.
+
+---
+
+### T040B — Vertical profile / layer data model
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: Multilayer validation
+
+Objective:
+
+Parse and represent per-case atmospheric profiles (Rayleigh/gas/aerosol optical depth, single-scattering albedo, phase-function moments, layer mixing per `MULTILAYER_BENCHMARK_SPEC.md` §6) as a validated, tested data structure — independent of any solver code.
+
+Prerequisites: T040A (DONE).
+
+---
+
+### T040C — Physical-to-element layer splitting
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: Multilayer validation
+
+Objective:
+
+Independent implementation of the `splittau` specification (`MULTILAYER_BENCHMARK_SPEC.md` §8): split each physical layer into element sub-layers of `dtau<=dtau_max`, with a `mask`/`ndtau`-based mapping back to physical-level indices (§9), generalizing T030E's `ElementLayerGrid` to multiple physical layers with independently-frozen optical properties per layer.
+
+Prerequisites: T040B.
+
+---
+
+### T040D — Multilayer direct beam
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: SMALL
+
+Scientific phase: Multilayer validation
+
+Objective:
+
+Cumulative direct-beam attenuation (`Tsun`) through the full layer stack; BOA/TOA total-column optical-depth bookkeeping; reduction invariant H (Beer-Lambert propagation).
+
+Prerequisites: T040C.
+
+---
+
+### T040E — Exact multilayer single scattering
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: Multilayer validation
+
+Objective:
+
+Independent implementation of `MULTILAYER_BENCHMARK_SPEC.md` §10 (exact, full, closed-form single scattering accumulated layer-by-layer with differing per-physical-layer optical properties), reducing to T030H/T030I per reduction invariants A/B/I.
+
+Prerequisites: T040D.
+
+---
+
+### T040F — Layer-varying Fourier scattering operators
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: Multilayer validation
+
+Objective:
+
+Build one T030L1-style diffuse scattering operator `W` per PHYSICAL layer (reusing `build_diffuse_scattering_operator_rt` unchanged, `MULTILAYER_BENCHMARK_SPEC.md` §11/§16), plus the `mask`-based per-element-layer lookup.
+
+Prerequisites: T040C, T030L1 (DONE).
+
+---
+
+### T040G — Multilayer Gauss-Seidel sweep
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: LARGE
+
+Scientific phase: Multilayer validation
+
+Objective:
+
+Generalize T030L3's `one_gauss_seidel_sweep` to accept a per-element-layer `W`/`ssa`/local-first-order term via `mask` (§11), reusing T030L2's local first-order closed form unchanged per element layer.
+
+Prerequisites: T040E, T040F, T030L2/L3 (DONE).
+
+---
+
+### T040H — Iterative driver and surface initialization
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: Multilayer validation
+
+Objective:
+
+Generalize T030L4's `nit`-iteration driver to the multilayer sweep (T040G), including the `m=0` direct-surface warm start (§12, reusing `direct_surface_warm_start_upward` unchanged — independently cross-confirmed by T040A/D038 to match the multilayer reference's own seed convention).
+
+Prerequisites: T040G, T030L4/Step 89 (DONE).
+
+---
+
+### T040I — Internal-level / source-function integration
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: Multilayer validation
+
+Objective:
+
+Generalize T030M's arbitrary-direction source-function integration to return the full vertical profile per call (§15), covering TOA/LOA/BOA uniformly (LOA is an internal, not boundary, level).
+
+Prerequisites: T040H, T030M (DONE).
+
+---
+
+### T040J — Benchmark adapter
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: Multilayer validation
+
+Objective:
+
+Case assembly for all four cases; TOA/LOA/BOA reconstruction and normalization (§16, reusing T030's own `I0=2*pi`/`BENCHMARK_UNIT_FLUX_CONVERSION_FACTOR` convention, empirically re-verified against the archived MYSTIC data rather than assumed); row-level comparison plumbing.
+
+Prerequisites: T040I, T030N (DONE, as the adapter-pattern precedent).
+
+---
+
+### T040K — Four-case external validation
+
+Status: BACKLOG
+
+Priority: P0
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: Multilayer validation
+
+Objective:
+
+Apply the CORRECTED (D034-style, pre-registered by T040A/§17) reproduction criterion against the four archived MYSTIC/IPRT cases — an independent Monte Carlo dataset (CLAUDE.md §18: "independent atmospheric/instrument dataset"), a genuinely stronger validation rung than T030's own GSIT-vs-published-GSIT-table comparison. Promotes VALIDATION_MATRIX.md V3 (pass or fail, honestly recorded either way).
+
+Prerequisites: T040J.
+
+Independent validation: The four archived MYSTIC Monte Carlo reference tables themselves (`data/benchmark/korkin_gsit_multilayer/`) — an INDEPENDENT RT code, not merely a second run of GSIT.
+
+---
+
+### T040 — Korkin multilayer benchmark (parent/tracking task)
+
+Status: BACKLOG (decomposed into T040A-T040K; T040A DONE, T040B-K not started; satisfied when all subtasks are DONE and T040K's four-case comparison is recorded, pass or fail, in VALIDATION_MATRIX.md V3)
+
+Priority: P0
+
+Autonomy: AUTO after T030 (T040A itself was SUPERVISED, given the provenance/license and normalization-architecture stakes; individual T040B-K subtasks may warrant SUPERVISED autonomy too, per CLAUDE.md §37/§38's reservation of closer scrutiny for major RT architecture decisions — assess per subtask).
+
+Cost: LARGE
+
+Scientific phase: Multilayer validation
+
+Objective:
+
+Reproduce the four documented IPRT/MYSTIC multilayer benchmark cases (`korkins/gsit_multilayer`, T040A/`MULTILAYER_BENCHMARK_SPEC.md`) with an independently-derived vertically inhomogeneous scalar RT implementation before introducing Venus-specific physics — reducing correctly to the already-validated T030 single-layer solver in the appropriate limits (CLAUDE.md §43).
+
+Prerequisites:
+
+T030 (DONE, V2 PASS). T040A (DONE).
+
+Definition of done:
+
+T040A through T040K (above) each DONE per their own definitions of done, culminating in T040K's honest pass/fail record in VALIDATION_MATRIX.md V3. Implementation must be independent of `korkins/gsit_multilayer`'s own unlicensed source code (reference-only; THIRD_PARTY_NOTICES.md, DECISIONS.md D038) — no copying, line-by-line translation, or structural mirroring.
 
 ---
 
