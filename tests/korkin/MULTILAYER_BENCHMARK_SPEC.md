@@ -329,3 +329,35 @@ T040's goal is an INDEPENDENTLY DERIVED vertically inhomogeneous scalar RT imple
 * **Emde et al. (2015) full citation**: located only as a name+year on the IPRT page's own text; full journal/DOI details not retrieved — `EXTERNAL RESEARCH REQUIRED` (REFERENCES.md `IPRT_Intercomparison`).
 * **Row-order geometry cross-verification**: this task confirmed row COUNTS and block structure (§5/§18) match `main_gsit.py`'s own `reshape` assumptions, but did not exhaustively cross-check every individual row's own printed SZA/AZA/VZA label against the expected value for all 1440 reference rows — recommended as an early, cheap T040B ingestion-test addition (`tests/korkin/test_multilayer_benchmark_data.py` already checks structural counts/finiteness; label-level cross-checking is a natural, low-cost extension).
 * **Monte Carlo statistical uncertainty**: none is present in the archived reduced-format files (§4) — the true photon-noise floor of the MYSTIC runs used here is unknown to this project, a genuine (not merely procedural) limitation on how tightly T040K's acceptance criterion can ever be interpreted.
+
+## 23. T040C: frozen element-grid split configuration (additive, DECISIONS.md D040)
+
+Computed from the archived inputs by an INDEPENDENT production implementation
+(`src/venus_rt/rt/multilayer/element_grid.py`, never translated from
+upstream `splittau.py`) at the frozen `dtau_max = 0.01` (§8) — not
+hard-coded before calculation, per this task's own explicit instruction,
+and cross-checked against an independent from-scratch split oracle
+(`tests/korkin/test_multilayer_element_grid.py`).
+
+| Case | n_elements | min positive element Δτ | max element Δτ | split-count (`n_i`) range | LOA=1km element-boundary index | τ_total before/after split |
+| --- | --- | --- | --- | --- | --- | --- |
+| iprt_b1 | 42 | 0.00042620475 | 0.009405344000000003 | [1, 3] | 39 | 0.218807493900 |
+| iprt_b2 | 111 | 0.005096713150000001 | 0.009936513355555565 | [1, 10] | 101 | 0.967171644670 |
+| iprt_b3 | 98 | 0.0013857036 | 0.009865355980000004 | [1, 15] | 83 | 0.825151677610 |
+| iprt_b3_lambert | 98 | 0.0013857036 | 0.009865355980000004 | [1, 15] | 83 | 0.825151677610 |
+
+Physical level 29 (`hkm=1km`, §9) maps to the LOA element-boundary index
+above for every case, verified EXACTLY (never interpolated) against
+`VerticalProfile.tau_level[29]`. Cases 3/4 produce `numpy.array_equal`
+identical split counts, parent-layer masks, and cumulative element
+boundaries (their atmospheric inputs are byte-identical, §3/T040A).
+None of the 120 real per-layer optical depths across all four cases is
+exactly zero, so this project's own explicit zero-extinction-layer
+convention (`element_grid.py` module docstring, DECISIONS.md D040 — one
+retained zero-thickness element, since upstream's own runtime behaviour
+for this edge case was not verified and the frozen specification, §8,
+does not state one) is exercised only by synthetic tests for now, not
+by any official benchmark case.
+
+No RT solution was computed to produce this table — it is a pure
+optical-depth-splitting geometry result (T040C, TASK_QUEUE.md).
