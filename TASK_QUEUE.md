@@ -1073,7 +1073,7 @@ Independent validation: N/A for this task (specification-freeze only; the eventu
 
 ### T040B — Vertical profile / layer data model
 
-Status: BACKLOG
+Status: DONE (2026-09-18, DECISIONS.md D039)
 
 Priority: P0
 
@@ -1088,6 +1088,8 @@ Objective:
 Parse and represent per-case atmospheric profiles (Rayleigh/gas/aerosol optical depth, single-scattering albedo, phase-function moments, layer mixing per `MULTILAYER_BENCHMARK_SPEC.md` §6) as a validated, tested data structure — independent of any solver code.
 
 Prerequisites: T040A (DONE).
+
+**Completed** (D039): new package `src/venus_rt/rt/multilayer/` -- `vertical_profile.py` (generic, benchmark-agnostic `VerticalProfile`/`vertical_profile(...)` factory, `PhaseMomentLibrary`/`phase_moment_library`/`shared_phase_moment_library`, `LambertianSurface`/`lambertian_surface`, `effective_scattering_phase_moments` pure helper) and `korkin_multilayer_benchmark_adapter.py` (the ONLY module referencing `bmrk_data`-style filenames, `load_case_vertical_profile(case)` for all four frozen cases). Physical levels (TOA-anchored, strictly decreasing, index 0=TOA) vs. physical layers explicitly distinguished; per-layer optical-depth components (`delta_tau_rayleigh_scat`/`delta_tau_aerosol_scat`/`delta_tau_aerosol_abs`/`delta_tau_gas_abs`) stored, with `delta_tau_scat`/`delta_tau_abs`/`delta_tau_ext`/`single_scattering_albedo`/`tau_level`/`tau_total` as derived (never independently settable) properties; SSA=0.0 at zero extinction, never NaN (verified under `numpy.errstate(all="raise")`). Phase moments stored at T030G's own physical "level C" (`(2l+1)`-scaled, NOT `omega0/2`-scaled) convention, via a shared-or-per-layer `PhaseMomentLibrary`; Rayleigh/aerosol mixing deliberately NOT pre-combined (kept as two separate libraries, per this task's own instruction 8), with `effective_scattering_phase_moments` as an explicit, unit-tested, scattering-optical-depth-weighted pure combination helper for a later stage (T040F) to call. Surface kept structurally separate (`LambertianSurface`, `rho in [0,1]`). Exact (never interpolated) `level_index_for_altitude` lookup. All arrays copied and made read-only at construction (proven by dedicated mutation tests); exhaustive shape/domain validation (instruction 15) rejects, with a scientific-invariant-naming error message, every listed invalid input. All four official benchmark cases ingested and checked against instruction 17's full list (31 levels/30 layers, altitude 30-0km, 1km level index 29, `tau_total==sum(delta_tau_ext)`, no NaNs, physical SSA, correct surface albedo per case) plus an independent raw-file oracle cross-check; component/total optical-depth sums computed and frozen as regression values (see D039 table). No element-layer splitting, RT operators, or benchmark-comparison solution implemented (T040C onward, explicitly out of scope). `tests/korkin/test_multilayer_vertical_profile.py` (76 tests) + `tests/korkin/test_multilayer_benchmark_adapter.py` (42 tests) all passing; `experiments/scripts/run_t040b_vertical_profile_validation.py` validation artifact: `results/runs/T040B_vertical_profile_validation_20260918T111515Z/`. Full repository pytest suite: **3705 passed, 36 skipped, 0 failed** (was 3587, `+118`, zero regressions -- T030/VALIDATION_MATRIX.md V2 confirmed untouched, still PASS; T040A's own 43 ingestion tests re-run unchanged). VALIDATION_MATRIX.md V3 remains `NOT_STARTED` (no RT solution exists). T040C (physical-to-element layer splitting) is next but explicitly NOT begun by this task.
 
 ---
 
