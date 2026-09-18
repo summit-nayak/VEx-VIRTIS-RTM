@@ -361,3 +361,43 @@ by any official benchmark case.
 
 No RT solution was computed to produce this table — it is a pure
 optical-depth-splitting geometry result (T040C, TASK_QUEUE.md).
+
+## 24. T040E: exact multilayer single scattering — no `*_ss.out` benchmark files exist (corrects this task's own instruction 22's premise)
+
+`src/venus_rt/rt/multilayer/single_scattering.py` (T040E, DECISIONS.md
+D042) implements exact first-order (single) scattering through the
+T040C element grid, using T040B's own scattering-optical-depth-weighted
+effective phase-moment mixture (§6/§8 of this document) and this
+project's own `I0=2*pi`/`xk_rt=(omega/2)*xk` convention (§16, reused
+unchanged) — NEVER the upstream `Fo=4*pi` convention. The downward/
+upward local closed forms and TOA/BOA recurrences (§10 above) were
+independently re-derived and confirmed to match the archived
+`sglscatdn.py`/`sglscatup.py`/`sglscat.py` structure exactly (a
+fresh, read-only re-clone this task, algebraic cross-check only, no
+code translated).
+
+**Corrected finding**: T040E's own governing instructions state "T040A
+identified frozen single-scattering benchmark outputs (`*_ss.out`) for
+the IPRT cases." This is not correct against this project's own
+archived evidence — T040A's `PROVENANCE.md` inventory (D038) lists
+all 19 archived `bmrk_data/` files, none named `_ss.out`; this task
+independently re-verified this with a fresh read-only clone of
+`korkins/gsit_multilayer` @ the same already-recorded commit
+(`6f24ca35e1c139c394108e91f69d5b9a42951d66`, unchanged). Zero `_ss.out`
+files exist anywhere in the repository. The ONLY appearance of that
+filename pattern is inside `sglscat.py`'s own commented-out `__main__`
+debug block, reading from a hard-coded external path
+(`rootdir = '..\\iprt_data_ll'`) that points OUTSIDE the repository to
+a private, never-published local directory — exactly the same
+"upstream's own internal development/debugging harness, NOT one of the
+four official cases" pattern §3 above already flagged for `gsitm.py`'s
+own standalone test block. No single-scattering-only external reference
+is therefore available to this project; T040E's cross-check requirement
+was satisfied instead via T030H/T030I exact reductions, a T030J
+direct-surface-bridge check, and an independent analytic-quadrature
+oracle (all executed to floating-point/quadrature precision) — see
+DECISIONS.md D042 for the full record and results.
+
+No RT physics beyond exact single scattering exists yet (no Fourier
+operators, no Gauss-Seidel multiple scattering, no source-function
+integration) — T040F onward.
