@@ -211,7 +211,31 @@ from venus_rt.rt.multilayer.fourier_scattering import MultilayerFourierOperatorL
 __all__ = [
     "MultilayerGaussSeidelSweepResult",
     "one_multilayer_gauss_seidel_sweep",
+    "local_direct_source_downward",
+    "local_direct_source_upward",
 ]
+
+
+def local_direct_source_downward(tau_a, delta_tau, m, mu0, xk_rt, mu_h):
+    """The local (per-element) direct-solar Fourier source for the
+    DOWNWARD direction, shared verbatim between this module's own sweep
+    and T040H's atmospheric single-scattering seed builder (T040H's own
+    instruction 4: "use the same internal local-direct helper/equations
+    as T040G so the two implementations cannot silently drift").
+    Reuses T030L2's already-validated, `expm1`-stabilized closed form
+    UNCHANGED, attenuated by the beam's own already-accumulated
+    ``exp(-tau_a/mu0)``.
+    """
+    return np.exp(-tau_a / mu0) * atmosphere_single_scattering_fourier_downward(mu_h, mu0, m, delta_tau, xk_rt)
+
+
+def local_direct_source_upward(tau_a, delta_tau, m, mu0, xk_rt, mu_h):
+    """The local (per-element) direct-solar Fourier source for the
+    UPWARD (atmosphere-only) direction -- see `local_direct_source_
+    downward` above. Reuses T030L2's own `tau=0, tau0=delta_tau`
+    reduction UNCHANGED.
+    """
+    return np.exp(-tau_a / mu0) * atmosphere_single_scattering_fourier_upward(-mu_h, mu0, m, 0.0, delta_tau, xk_rt)
 
 
 def _validated_fourier_order(m) -> int:
@@ -349,9 +373,7 @@ def one_multilayer_gauss_seidel_sweep(
         _, J_b_down = diffuse_source_at(W, e + 1)  # both stale (prev iter)
         J_bar_down = 0.5 * (J_a_down + J_b_down)
 
-        local_ss = np.exp(-tau_a / mu0_val) * atmosphere_single_scattering_fourier_downward(
-            mu_h, mu0_val, m, delta_tau, xk_rt
-        )
+        local_ss = local_direct_source_downward(tau_a, delta_tau, m, mu0_val, xk_rt, mu_h)
         attenuation = np.exp(-delta_tau / mu_h)
 
         I_down[e + 1, :] = I_down[e, :] * attenuation + local_ss + (1.0 - attenuation) * J_bar_down
@@ -376,9 +398,7 @@ def one_multilayer_gauss_seidel_sweep(
         J_b_up, _ = diffuse_source_at(W, e + 1)  # I_up[e+1,:] fresh (this upward sweep, or BOA); I_down[e+1,:] fresh
         J_bar_up = 0.5 * (J_a_up + J_b_up)
 
-        local_ss = np.exp(-tau_a / mu0_val) * atmosphere_single_scattering_fourier_upward(
-            -mu_h, mu0_val, m, 0.0, delta_tau, xk_rt
-        )
+        local_ss = local_direct_source_upward(tau_a, delta_tau, m, mu0_val, xk_rt, mu_h)
         attenuation = np.exp(-delta_tau / mu_h)
 
         I_up[e, :] = I_up[e + 1, :] * attenuation + local_ss + (1.0 - attenuation) * J_bar_up
