@@ -1321,7 +1321,7 @@ T040A through T040K (above) each DONE per their own definitions of done, culmina
 
 ### T100 — Thermal absorption-only solver
 
-Status: BACKLOG
+Status: DONE
 
 Priority: P1
 
@@ -1334,6 +1334,8 @@ Scientific phase: Thermal RT
 Independent validation:
 
 Analytic formal solution.
+
+**Completed** (D049): new package `src/venus_rt/rt/thermal/` (`absorption_only.py`) -- `ThermalAbsorptionResult`, `thermal_absorption_downward`/`_upward`/`thermal_absorption_formal_solution`. Exact, non-iterative, piecewise-constant formal solution of the non-scattering thermal RTE (`mu*dI/dtau=S-I`), `I_out=I_in*exp(-dtau/|mu|)+S*(1-exp(-dtau/|mu|))` via the numerically stable `t=exp(-x)`/`b=-expm1(-x)` split (never `b=1-t`). **Architecturally independent of the solar/Korkin RT stack** -- imports nothing from `korkin_single_layer`/`multilayer`, no `I0=2*pi`, no benchmark-normalization helper, verified via an AST-based structural test (never a docstring text search). Spectral-array shapes `(n_layers,n_spectral)`/`(n_spectral,)`, every spectral point an independent scalar problem, `n_spectral=1` supported naturally. Boundary conditions are pure caller inputs -- no surface physics. Negative source/boundary radiance explicitly rejected (documented choice). Validated: zero-tau identity; zero-source pure attenuation (single layer + full column); isothermal-slab partition-independence (1/2/5/13/47 layers, `<1e-10`); optically thin (first-order Taylor, `O(x^2)`) and thick (`dtau` to 700, no instability) limits; an independent piecewise closed-form oracle (never calling production, `<1e-12`, 8 random columns x up/down); an independent `scipy.integrate.quad` numerical-quadrature oracle (`<1e-9`); partition invariance (1/2/10/100 layers + irregular Dirichlet split, `<1e-10`); source-order and absorption-location sensitivity; an up/down mirror identity (`<1e-12`); multi-spectral independence and scalar-vs-vectorized consistency (`<1e-13`); linearity in boundary+source (`<1e-11`); positivity/boundedness; immutability. 48 new tests passing (`tests/analytic/test_thermal_absorption_only.py`); validation artifact `results/runs/T100_thermal_absorption_validation_20260920T112321Z/` (PASS, all diagnostics at machine precision). Full repository pytest suite: see AGENT_STATE.md for the exact count (zero regressions expected -- V0-V3 confirmed untouched). **VALIDATION_MATRIX.md V4 (analytic thermal RT) PASS.** Permitted claim (verbatim): "The non-scattering thermal radiative-transfer kernel reproduces the exact piecewise-constant formal solution for arbitrary layered absorption/source profiles and boundary radiances to numerical precision." New spec: `THERMAL_RT_SPEC.md`. T110 (thermal surface boundary) is next but explicitly NOT begun by this task.
 
 ---
 
