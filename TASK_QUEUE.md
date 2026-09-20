@@ -1271,7 +1271,7 @@ Prerequisites: T040I, T030N (DONE, as the adapter-pattern precedent).
 
 ### T040K — Four-case external validation
 
-Status: BACKLOG
+Status: DONE
 
 Priority: P0
 
@@ -1289,11 +1289,13 @@ Prerequisites: T040J.
 
 Independent validation: The four archived MYSTIC Monte Carlo reference tables themselves (`data/benchmark/korkin_gsit_multilayer/`) — an INDEPENDENT RT code, not merely a second run of GSIT.
 
+**Completed** (D048): new script `experiments/scripts/run_t040k_formal_external_validation.py` -- formal, independent, reproducible validation (distinct from T040J's own diagnostic-only run), applying the pre-registered promotion rule. Verified frozen validation target (upstream commit, all 19 archived benchmark hashes, git HEAD, environment, benchmark config -- no drift, no BLOCKED). Two complete FRESH four-case solves from scratch (never reusing T040J's own objects/CSV): row-level determinism `0.0` exact across `1440` rows; T040J reproducibility cross-check `0.0` exact across `1440` rows; row counts/geometry verified for all four cases (`90/180/90`); Case3/4 atmospheric consistency (profile/grid/operators/exact single scattering) confirmed identical; T030/V2 regression guard reruns all 8 published CPC Table 3 statistics exactly. **ALL 24 of 24 required formatted aggregate statistics reproduce the source-reported values exactly.** All seven promotion conditions (A-G) satisfied. **A validation-script tally-counting bug was found and corrected during this task** (first run mis-tallied 12/24 despite every underlying statistic already matching; classified IMPLEMENTATION_ERROR in the script, never production physics; the ENTIRE formal validation was re-run from scratch after the fix, producing the clean authoritative artifact) -- see DECISIONS.md D048 for the full record. No parameter tuning was performed. **VALIDATION_MATRIX.md V3 PROMOTED TO PASS.** Permitted claim (verbatim, no stronger wording): "The independent vertically inhomogeneous scalar RT implementation reproduces all 24 published Korkin multilayer/IPRT-MYSTIC aggregate benchmark statistics at the source-reported two-decimal precision for the frozen four-case configuration, while retaining the independently validated T030 single-layer limit." Full repository pytest suite: see AGENT_STATE.md for the exact count (zero regressions). Validation artifacts: `results/runs/T040K_formal_external_validation_20260920T080438Z/` (first run, tally bug, retained for history) and `results/runs/T040K_formal_external_validation_20260920T084334Z/` (corrected, authoritative). **T040 parent task DONE.**
+
 ---
 
 ### T040 — Korkin multilayer benchmark (parent/tracking task)
 
-Status: BACKLOG (decomposed into T040A-T040K; T040A DONE, T040B-K not started; satisfied when all subtasks are DONE and T040K's four-case comparison is recorded, pass or fail, in VALIDATION_MATRIX.md V3)
+Status: DONE — all subtasks T040A-T040K complete; VALIDATION_MATRIX.md V3 PASS (DECISIONS.md D048)
 
 Priority: P0
 
