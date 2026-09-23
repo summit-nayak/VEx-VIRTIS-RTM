@@ -111,22 +111,229 @@ Notes: EXTERNAL RESEARCH REQUIRED before citing Emde et al.'s full bibliographic
 
 ---
 
-## BIPM2019SIBrochure (stub — UNVERIFIED)
+## BIPM2019SIBrochure (VERIFIED_TECHNICAL — defining-constant values; brochure PDF not archived)
 
 Citation key: BIPM2019SIBrochure
 
-Full citation: Bureau International des Poids et Mesures, *The International System of Units (SI)*, 9th edition (2019).
+Full citation: Bureau International des Poids et Mesures, *The International System of Units (SI)* (SI Brochure, 2019 revision following the 2018 CGPM redefinition). Values checked on BIPM's "SI defining constants" page: https://www.bipm.org/en/measurement-units/si-defining-constants
 
-DOI / identifier: not independently located by this task.
+DOI / identifier: none located; BIPM URL above.
 
-Status: UNVERIFIED. The constant values used were supplied in the T120 human-operator instruction and are the post-2019 SI defining constants. The primary document has not been checked locally (no copy in `literature/`).
+Status: VERIFIED_TECHNICAL (T130/D052, 2026-09-23). The values below were confirmed by direct download of the BIPM page, grepping the raw HTML rather than relying on any summarizing model. The page SHA-256 and verbatim excerpts are in `literature/files/PROVENANCE_spectroscopy_web_sources_2026-09-23.md`. The page states the defining constants "have no uncertainty". **Remaining for full local archival:** the SI Brochure PDF itself has not been downloaded or archived in `literature/files/`, and its table/page numbers have not been checked.
+
+Local file: provenance record only (see above).
+
+Primary claim supported: exact defining values h = 6.62607015e-34 J s, c = 299792458 m s^-1, k_B = 1.380649e-23 J K^-1, N_A = 6.02214076e23 mol^-1. All four match `src/venus_rt/physics/constants.py` exactly; the numerical constants were not altered.
+
+Relevant equation/section/table/figure/page: BIPM "SI defining constants" web page (brochure table not checked).
+
+Used by module/config: `src/venus_rt/physics/constants.py`; `src/venus_rt/validation/planck_oracle.py` (independent decimal copies of h, c, k_B); T120/D051; T130/D052 (N_A, c2).
+
+Notes: Was UNVERIFIED under T120/D051 (operator-supplied values); upgraded by T130/D052.
+
+---
+
+## Hargreaves2025HITEMPCO2 (LOCATED — citation/DOI confirmed on HITRANonline; paper text not accessed)
+
+Citation key: Hargreaves2025HITEMPCO2
+
+Full citation: R. J. Hargreaves, I. E. Gordon, X. Huang, G. C. Toon, L. S. Rothman, "Updating the carbon dioxide line list in HITEMP", *J. Quant. Spectrosc. Radiat. Transfer* 333, 109324 (2025).
+
+DOI / identifier: 10.1016/j.jqsrt.2024.109324 (as linked from https://hitran.org/hitemp/; doi.org resolves to Elsevier PII S002240732400431X).
+
+Status: LOCATED. The ScienceDirect page returned HTTP 403, so the paper text was not read. The database metadata below is VERIFIED_TECHNICAL from HITRANonline's own HITEMP page (accessed 2026-09-23, raw HTML, hash in the provenance file).
 
 Local file: none.
 
-Primary claim supported: exact defining values h = 6.62607015e-34 J s, c = 299792458 m s^-1, k_B = 1.380649e-23 J K^-1.
+Primary claim supported: HITEMP2024 CO2 has 12 isotopologues, 326,260,084 transitions and covers 0–17,697 cm^-1; it ships as `02_HITEMP2024.par.bz2` (6.0 GB); download requires a HITRANonline login.
 
-Relevant equation/section/table/figure/page: SI Brochure table of the seven defining constants (not verified against a local copy).
+Relevant equation/section/table/figure/page: HITRANonline HITEMP table, CO2 row; reference [3] on that page.
 
-Used by module/config: `src/venus_rt/physics/constants.py`; `src/venus_rt/validation/planck_oracle.py` (independent decimal-string copies); T120/D051.
+Used by module/config: SPECTROSCOPY_SPEC.md §1-§4, §12; T130/D052.
 
-Notes: Verify against the BIPM-published PDF before citing in a manuscript. The Stefan-Boltzmann and Wien constants in T120 are DERIVED from these three values in-repo; no tabulated value is relied on.
+Notes: Any statement about how the line list was generated (e.g. Q(296) consistency with TIPS2025) is EVIDENCE REQUIRED until the paper is read.
+
+---
+
+## HITRANonlineHITEMP (VERIFIED_TECHNICAL)
+
+Citation key: HITRANonlineHITEMP
+
+Full citation: HITRANonline, "HITEMP" data page, https://hitran.org/hitemp/ (accessed 2026-09-23).
+
+DOI / identifier: URL.
+
+Status: VERIFIED_TECHNICAL (authoritative database documentation, raw HTML checked; hash in provenance file).
+
+Local file: provenance record only.
+
+Primary claim supported: HITEMP2024 CO2 metadata (see Hargreaves2025HITEMPCO2); the login requirement; the documented extraction tool `python hitemp_bz2_extract.py <filename.par.bz2> <numin> <numax>`.
+
+Relevant equation/section/table/figure/page: HITEMP table; "Extracting HITEMP compressed data" section.
+
+Used by module/config: SPECTROSCOPY_SPEC.md §1, §2, §12.
+
+Notes: —
+
+---
+
+## HITRANonlineDefinitions (VERIFIED_TECHNICAL)
+
+Citation key: HITRANonlineDefinitions
+
+Full citation: HITRANonline, "Definitions and units", https://hitran.org/docs/definitions-and-units/ (accessed 2026-09-23).
+
+DOI / identifier: URL.
+
+Status: VERIFIED_TECHNICAL (raw HTML checked; hash and excerpts in provenance file).
+
+Local file: provenance record only.
+
+Primary claim supported:
+- intensity units cm^-1/(molecule cm^-2) at T_ref = 296 K;
+- the S(T) temperature-conversion expression;
+- gamma_air/gamma_self as HWHM in cm^-1/atm at 296 K, 1 atm;
+- the gamma(p,T) expression with n_air, and the stated default that the self T-exponent equals n_air "in the absence of other data";
+- the pressure-shift expression;
+- intensities weighted by terrestrial abundance I_a, "should be renormalized by the user" for other planetary atmospheres;
+- the E'' = -1 flag in HITRAN2012 and earlier;
+- the Doppler HWHM expression;
+- the page's own rounded c2 = 1.4387769 cm K and N_A = 6.02214129e23, which are NOT used (exact SI values are used instead).
+
+Relevant equation/section/table/figure/page: page sections for line intensity, broadening, shift, Doppler.
+
+Used by module/config: SPECTROSCOPY_SPEC.md §4-§9; `src/venus_rt/spectroscopy/units.py` (`HITRAN_DOCUMENTED_C2_CM_K`, comparison only).
+
+Notes: —
+
+---
+
+## HITRANonlineIsoMeta (VERIFIED_TECHNICAL)
+
+Citation key: HITRANonlineIsoMeta
+
+Full citation: HITRANonline, "Isotopologue metadata", https://hitran.org/docs/iso-meta/ (accessed 2026-09-23).
+
+DOI / identifier: URL.
+
+Status: VERIFIED_TECHNICAL (raw HTML checked for the 626, 838, 837 and 737 rows; all 12 CO2 rows transcribed).
+
+Local file: provenance record only.
+
+Primary claim supported: CO2 isotopologue global/local IDs, AFGL codes, terrestrial abundances, molar masses, Q(296 K), and TIPS file names.
+
+Relevant equation/section/table/figure/page: molecule 2 (CO2) table.
+
+Used by module/config: `src/venus_rt/spectroscopy/co2_isotopologues.py`; SPECTROSCOPY_SPEC.md §3.
+
+Notes: —
+
+---
+
+## Gamache2025TIPS (LOCATED — TIPS2025)
+
+Citation key: Gamache2025TIPS
+
+Full citation: R. R. Gamache, B. Vispoel, J. Tennyson, S. N. Yurchenko, O. L. Polyansky, I. E. Gordon, et al., "Partition sums for molecules and their isotopologues for HITRAN2024", *J. Quant. Spectrosc. Radiat. Transfer* 345, 109568 (2025).
+
+DOI / identifier: 10.1016/j.jqsrt.2025.109568 (as linked from https://hitran.org/supplementary/).
+
+Status: LOCATED (citation confirmed on HITRANonline; paper text not read). HITRANonline states that it serves TIPS2025 (v3, from Zenodo) via the isotopologue-metadata page.
+
+Local file: none. `q7.txt` was fetched to scratch (SHA-256 in provenance file), not committed.
+
+Primary claim supported: the TIPS2025 partition sums are the HITRAN2024-era partition-function source; q7.txt (CO2 626) is tabulated at 1–5000 K in 1 K steps.
+
+Relevant equation/section/table/figure/page: HITRANonline supplementary page, TIPS section, Ref. [4].
+
+Used by module/config: SPECTROSCOPY_SPEC.md §6.2.
+
+Notes: Per-isotopologue temperature ranges beyond 626 are EVIDENCE REQUIRED.
+
+---
+
+## Gordon2026HITRAN2024 (LOCATED)
+
+Citation key: Gordon2026HITRAN2024
+
+Full citation: I. E. Gordon, L. S. Rothman, R. J. Hargreaves, et al., "The HITRAN2024 molecular spectroscopic database", *J. Quant. Spectrosc. Radiat. Transfer* 353, 109807 (2026).
+
+DOI / identifier: 10.1016/j.jqsrt.2026.109807 (as linked from https://hitran.org/docs/hitran-papers/).
+
+Status: LOCATED (citation confirmed on HITRANonline; paper text not read).
+
+Local file: none.
+
+Primary claim supported: HITRAN2024 is the current HITRAN release. It is a secondary comparison source only.
+
+Relevant equation/section/table/figure/page: —
+
+Used by module/config: SPECTROSCOPY_SPEC.md §1.
+
+Notes: —
+
+---
+
+## Terragni2025CIA (LOCATED)
+
+Citation key: Terragni2025CIA
+
+Full citation: J. Terragni, I. E. Gordon, A. M. Adkins, C. Boulet, A. Campargue, D. Chistikov, et al., "Collision induced absorption in HITRAN2024: Enhanced and improved data for atmospheric and planetary studies", *J. Quant. Spectrosc. Radiat. Transfer* 347, 109631 (2025).
+
+DOI / identifier: 10.1016/j.jqsrt.2025.109631 (as linked from https://hitran.org/cia/).
+
+Status: LOCATED.
+
+Local file: none.
+
+Primary claim supported: HITRAN's CIA section includes `CO2-CO2_2024.cia` (37 sets; listed whole-file limits 1–4500 cm^-1). Kept separate from line data.
+
+Relevant equation/section/table/figure/page: HITRANonline CIA table.
+
+Used by module/config: SPECTROSCOPY_SPEC.md §11 (not used computationally).
+
+Notes: —
+
+---
+
+## RFMIsotopologueNotes (VERIFIED_TECHNICAL — secondary)
+
+Citation key: RFMIsotopologueNotes
+
+Full citation: RFM (Reference Forward Model) documentation, University of Oxford EODG, "RFM Handling of Isotopologues", https://eodg.atm.ox.ac.uk/RFM/rfm_iso.html (accessed 2026-09-23).
+
+DOI / identifier: URL.
+
+Status: VERIFIED_TECHNICAL as secondary documentation (raw HTML checked). Not HITRAN's own statement.
+
+Local file: provenance record only.
+
+Primary claim supported: in the 160-character record, CO2 isotopologues 10/11/12 (838/837/737) are coded '0'/'A'/'B' (not hexadecimal).
+
+Relevant equation/section/table/figure/page: —
+
+Used by module/config: `src/venus_rt/spectroscopy/hitran_par.py`, `co2_isotopologues.py`.
+
+Notes: Confirm the codes against real HITEMP2024 records (SPECTROSCOPY_SPEC.md §12).
+
+---
+
+## HAPI_v1.3.0.0 (VERIFIED_TECHNICAL — format table only)
+
+Citation key: HAPI_v1.3.0.0
+
+Full citation: HITRAN team, HITRAN Application Programming Interface (HAPI) v1.3.0.0, `hapi.py`, https://github.com/hitranonline/hapi (MIT licence, "Copyright 2021 HITRAN team").
+
+DOI / identifier: URL; file SHA-256 in provenance file.
+
+Status: VERIFIED_TECHNICAL for the `HITRAN_FORMAT_160` field positions/widths (the HITRAN team's own machine-readable format). No code copied.
+
+Local file: none (fetched to scratch only).
+
+Primary claim supported: 160-character record field positions (SPECTROSCOPY_SPEC.md §4).
+
+Relevant equation/section/table/figure/page: `HITRAN_FORMAT_160` dictionary.
+
+Used by module/config: `src/venus_rt/spectroscopy/hitran_par.py` (positions only).
+
+Notes: The primary description of this format is the HITRAN 2004 database paper (https://hitran.org/media/refs/HITRAN-2004.pdf; per a search-result summary, its Table 2). It was downloaded but could not be read locally because no PDF renderer is installed, so it is UNVERIFIED here.

@@ -2683,3 +2683,65 @@ Reversible?: Yes. Only new files were added: `physics/constants.py`, `rt/thermal
 Human approval required?: Performed under explicit human-operator instruction (Step 103/T120). The V4.1-vs-V5 recording was decided by the operator.
 
 References: THERMAL_RT_SPEC.md §11-13; REFERENCES.md `BIPM2019SIBrochure` (stub, UNVERIFIED: the constant values are those supplied in the T120 instruction and match the SI 2019 definitions, but the local primary document has not been checked); the regression values (instructions 19/20) and Wien constant (instruction 26) were supplied by the operator and independently reproduced here by the 50-digit oracle and by root-finding.
+
+## D052 — Step 104/T130: CO2 line-by-line spectroscopy specification and provenance freeze — new `SPECTROSCOPY_SPEC.md` + spectroscopy helpers; no new validation level (V4 PASS, V4.1 PASS, V5 NOT_STARTED unchanged)
+
+Date: 2026-09-23
+
+Status: ACCEPTED
+
+Question: Before any CO2 absorption code exists, what exact spectroscopic conventions will the line-by-line absorber implement? This covers: database/version, spectral window, isotopologues, abundance semantics, partition functions, S(T), Doppler and Lorentz widths, pressure shift, Voigt normalization, units, number density, optical depth, wing cutoff, and Venus limitations. Which of these can be verified from authoritative sources now?
+
+Decision: Freeze all of them in the new `SPECTROSCOPY_SPEC.md` (§1-§14). Key choices:
+- **Primary database:** HITEMP2024 CO2 (12 isotopologues, 326,260,084 transitions, 0–17,697 cm^-1; Hargreaves et al., JQSRT 333, 109324 (2025), doi:10.1016/j.jqsrt.2024.109324). HITEMP2010 is not the baseline. HITRAN2024 (Gordon et al., JQSRT 353, 109807 (2026)) is a secondary comparison only, never merged.
+- **Window:** 8000–10500 cm^-1. Lines within the wing cutoff `W` outside the window are included.
+- **Isotopologues:** all 12 carried (table transcribed from HITRANonline iso-meta into `co2_isotopologues.py`); 626 is the first validation isotopologue.
+- **Units:** native cm^-1; S in cm^-1/(molecule cm^-2) = cm molecule^-1; phi in cm; sigma in cm^2 molecule^-1; n in molecule cm^-3; alpha in cm^-1. There is a single SI boundary, `alpha_m = 100 alpha_cm`, and `delta_tau = alpha_m path_m`.
+- **Constants:** c2 = h c/k_B derived from the exact SI constants = 1.4387768775039337 cm K. HITRAN's printed 1.4387769 is not used (1.6e-8 relative). Exact N_A = 6.02214076e23 is added to `physics/constants.py` for molecular masses; HITRAN's printed N_A 6.02214129e23 (CODATA 2010) is not used. 1 atm = 101325 Pa, and bar is a different unit.
+- **S(T):** the HITRAN expression with `expm1` stimulated-emission factors, and Q from TIPS2025 (Gamache et al., JQSRT 345, 109568 (2025)). Q is isotopologue-specific. Interpolation is linear between the 1 K nodes, with its error to be quantified in T140. Q is never extrapolated, never approximated independently, and Q(296) comes from the same file. Lines with `E'' < 0` are rejected explicitly.
+- **Abundance:** mode A (database-native, `S_ref` unchanged, paired with total n_CO2) versus mode B (`S_ref × a_planet/I_a`, explicit, no defaults; `renormalized_line_intensity`). HITRAN itself states that the terrestrial weighting "should be renormalized by the user" for other planetary atmospheres. No Venus ratios are applied.
+- **Doppler:** the stored parameter is the Gaussian standard deviation `sigma_G = (nu0/c) sqrt(k_B T/m)`; the HWHM `alpha_D = sigma_G sqrt(2 ln 2)` is used for reporting only.
+- **Lorentz:** HWHM `gamma_L = (T_ref/T)^{n_air} [gamma_air (p − p_CO2) + gamma_self p_CO2]`, p in atm. Using n_air for the self width follows HITRAN's documented default, since HITEMP's 160-character format has no n_self. This is an explicit BASELINE LIMITATION.
+- **Pressure shift:** omitted (`nu_center = nu0`). `delta_air` is never applied to CO2-self broadening, and no self shift exists in the format.
+- **Voigt:** `phi = Re w(z)/(sigma_G sqrt(2π))`, `z = (nu − nu_c + i gamma_L)/(sigma_G sqrt 2)` via `scipy.special.wofz`, with `∫phi = 1`. The primary future invariant is `∫sigma_line = S(T)`.
+- **Wing cutoff:** a mandatory, configurable window `W` with no default. The spec distinguishes the mathematical Voigt, the computational window, and the physical far-wing model. No Venus value is frozen, and convergence must be shown in T140.
+- **Separation of physics:** CIA and continuum stay separate (HITRAN `CO2-CO2_2024.cia` lists 1–4500 cm^-1). Venus high-pressure limitations are listed prominently (SPECTROSCOPY_SPEC.md §13).
+
+**Executable helpers (tested, 48 tests, `tests/spectroscopy/test_spectroscopy_spec_helpers.py`):**
+- `src/venus_rt/spectroscopy/units.py`: c2, Pa/atm, cm^-1 ↔ um, cm^-1 → m^-1 (coordinate), alpha cm^-1 → m^-1, sigma cm^2 → m^2, ideal-gas n, molecular mass.
+- `src/venus_rt/spectroscopy/co2_isotopologues.py`: the 12-row table, par-char lookup, abundance renormalization.
+- `src/venus_rt/spectroscopy/hitran_par.py`: a strict 160-character parser with no unit reinterpretation, tested on a 5-record SYNTHETIC fixture (SHA-256 `7a5290e4…83c9c`) and against an independent width-sum slicing.
+- One test initially failed on its own assumption: I expected the abundances to sum to ≤ 1+1e-12, but the published 6-significant-figure values sum to 1.00000068, within the rounding of the leading entry. The test was corrected to `|Σ−1| < 1e-6`. The data was not altered and no tolerance was weakened on a numerical result.
+- No S(T), profile or alpha code was written (T140).
+
+**Provenance method.** External research was explicitly authorized by the operator for this supervised step (CLAUDE.md §21).
+- Every factual claim was confirmed by downloading the page with `curl` and grepping the raw HTML. A summarizing model's paraphrase is not treated as verification (CLAUDE.md §20).
+- Hashes and verbatim excerpts are recorded in `literature/files/PROVENANCE_spectroscopy_web_sources_2026-09-23.md`.
+- Not accessible: the Hargreaves 2025 full text (HTTP 403), and the HITRAN 2004 format paper (downloaded, but no local PDF renderer).
+- The `0`/`A`/`B` isotopologue codes come from secondary RFM documentation and need confirmation on real HITEMP records.
+
+**BIPM provenance resolution.** h, c, k_B (and N_A) were checked against the BIPM "SI defining constants" page (raw HTML hash recorded) and match `physics/constants.py` exactly; no numerical constant was changed. REFERENCES.md `BIPM2019SIBrochure` moves UNVERIFIED → VERIFIED_TECHNICAL. Remaining: archiving the SI Brochure PDF itself.
+
+**Reference data.**
+- HITEMP2024 miniset: **DATA_PENDING**. Download requires a HITRANonline login (credentials, CLAUDE.md §33), and `data/raw/` is write-protected for the agent. A frozen extraction request is in SPECTROSCOPY_SPEC.md §12 (`hitemp_bz2_extract.py … 9700 9900`).
+- TIPS2025 `q7.txt`: fetched to scratch only (SHA-256 recorded, 1–5000 K, Q(296) = 286.094 matches the metadata). Not committed, pending review of HITRAN redistribution terms (THIRD_PARTY_NOTICES.md, HUMAN REVIEW REQUIRED).
+
+**Validation ladder:** T130 creates no validation level. V4 PASS, V4.1 PASS, V5 NOT_STARTED, all unchanged.
+
+Alternatives rejected:
+- HITEMP2010 or HITRAN2024 as primary.
+- Merging HITEMP and HITRAN.
+- An independent approximate partition function.
+- Applying `delta_air` to pure CO2.
+- A hard-coded "Venus" wing cutoff.
+- Folding CIA into line wings.
+- Committing TIPS/HITEMP data before a license review.
+- Installing a PDF library to read the HITRAN 2004 paper (not authorized).
+
+Required validation: `tests/spectroscopy/test_spectroscopy_spec_helpers.py` (48 tests); full repository suite. Physics validation of the conventions belongs to T140.
+
+Reversible?: Yes. All additions are new files, plus one added constant (N_A) and docstring/record updates. No validated numerical output changed.
+
+Human approval required?: Performed under explicit human-operator instruction (Step 104/T130). Open HUMAN REVIEW items: HITRAN data redistribution terms; supervised acquisition of the HITEMP miniset and TIPS files into `data/raw/`.
+
+References: SPECTROSCOPY_SPEC.md; REFERENCES.md (BIPM2019SIBrochure, Hargreaves2025HITEMPCO2, HITRANonlineHITEMP, HITRANonlineDefinitions, HITRANonlineIsoMeta, Gamache2025TIPS, Gordon2026HITRAN2024, Terragni2025CIA, RFMIsotopologueNotes, HAPI_v1.3.0.0); `literature/files/PROVENANCE_spectroscopy_web_sources_2026-09-23.md`.

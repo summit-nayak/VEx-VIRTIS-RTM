@@ -416,7 +416,15 @@ line-by-line absorption validity, HITRAN/HITEMP validity, CIA/continuum
 validity, cloud thermal-scattering validity, VIRTIS calibration
 validity, surface-emissivity retrieval validity.
 
-## 13. Next thermal/spectroscopy task (not begun by T120)
+## 13. Next thermal/spectroscopy task (not begun by T120) — specification frozen by T130
+
+T130 (DECISIONS.md D052) froze the CO2 line-by-line conventions in
+`SPECTROSCOPY_SPEC.md`. The T100 interface point is §10.2 there:
+`alpha_m_inv = 100 * alpha_cm_inv` and `delta_tau = alpha_m_inv * path_m`
+(dimensionless), supplied as T100's `delta_tau_abs[layer, spectral]`.
+Nothing is wired into T100 yet (T140 onward).
+
+Original T120 note:
 
 The next stage in CLAUDE.md §3's order is line-by-line gas absorption
 (stage 8), which T100 would consume as `delta_tau_abs`. It needs a

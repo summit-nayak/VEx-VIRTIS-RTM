@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-09-23 (Step 103/T120 — Planck spectral radiance + unit/Jacobian validation, DECISIONS.md D051; new V4.1 PASS; V4 unchanged PASS; V5 unchanged NOT_STARTED)
+Last updated: 2026-09-23 (Step 104/T130 — CO2 line-by-line spectroscopy specification + provenance freeze, DECISIONS.md D052; no validation-level change: V4 PASS, V4.1 PASS, V5 NOT_STARTED)
 
 Current git commit: (see `git log -1 --oneline`)
 
@@ -20,7 +20,18 @@ Highest validation level passed: **V4.1 (Planck spectral source / unit-density /
 
 ## Last completed milestone
 
-Task ID: Step 103/T120 — Planck spectral radiance + unit/Jacobian validation (D051) — **VALIDATION_MATRIX.md new V4.1 PASS; V4 unchanged PASS; V5 unchanged NOT_STARTED**
+Task ID: Step 104/T130 — CO2 line-by-line spectroscopy specification + provenance freeze (D052) — **no validation-level change**
+
+Milestone: D052 complete (2026-09-23).
+- New `SPECTROSCOPY_SPEC.md`, with all conventions frozen (HITEMP2024 CO2 primary; 8000–10500 cm^-1; 12 isotopologues, 626 first; TIPS2025; exact-SI c2; abundance modes A/B; baseline Voigt; no shift; mandatory wing cutoff; Venus limitations).
+- New helpers `src/venus_rt/spectroscopy/{units,co2_isotopologues,hitran_par}.py`, plus exact N_A in `physics/constants.py`; 48 tests (`tests/spectroscopy/`).
+- Web sources verified from raw HTML, with hashes in `literature/files/PROVENANCE_spectroscopy_web_sources_2026-09-23.md`. BIPM reference moved to VERIFIED_TECHNICAL.
+- HITEMP miniset **DATA_PENDING** (login); TIPS `q7.txt` hash recorded but not committed.
+- Full repository pytest suite: **4528 passed, 36 skipped, 0 failed** (was 4480, `+48`, zero regressions).
+- Updated: TASK_QUEUE.md (T130 DONE, T140 BACKLOG), DECISIONS.md (D052), REFERENCES.md, THIRD_PARTY_NOTICES.md, THERMAL_RT_SPEC.md §13 (cross-reference).
+- No absorption code was written and nothing was wired into T100.
+
+Prior milestone: Step 103/T120 — Planck spectral radiance + unit/Jacobian validation (D051) — **VALIDATION_MATRIX.md new V4.1 PASS; V4 unchanged PASS; V5 unchanged NOT_STARTED**
 
 Milestone: D051 complete (2026-09-23). New `src/venus_rt/rt/thermal/planck.py`, with five unit-named APIs (`planck_wavelength_m`/`_um`, `planck_frequency_hz`, `planck_wavenumber_m_inv`/`_cm_inv`) and `PLANCK_REPRESENTATION_UNITS`. New `src/venus_rt/physics/constants.py` holds the exact SI constants. New `src/venus_rt/validation/planck_oracle.py` is a 50-digit stdlib-`decimal` oracle; `mpmath` is not installed and was not installed. 164 new tests (`tests/analytic/test_thermal_planck.py`). Artifact `results/runs/T120_planck_unit_validation_20260923T110739Z/` (PASS). Full repository pytest suite: **4480 passed, 36 skipped, 0 failed** (was 4316, `+164`, zero regressions; T030/T040/T100/T110 suites included). T100/T110 are unchanged and still Planck-free. Updated: TASK_QUEUE.md (T120 DONE), DECISIONS.md (D051), VALIDATION_MATRIX.md (new V4.1 row), THERMAL_RT_SPEC.md (§10 closed, new §11-13), REFERENCES.md (`BIPM2019SIBrochure` stub, UNVERIFIED). No spectroscopy, absorption coefficients, Venus profiles, thermal scattering, ARTS, VIRTIS or retrieval work was done.
 
@@ -274,15 +285,21 @@ Associated run IDs: `T030C_double_gauss_quadrature_20260909T204245Z`, `T030D_cor
 
 ## Current task
 
-Task ID: none — awaiting next supervised task. **T100, T110 and T120 are DONE.** The thermal track now has a validated non-scattering atmosphere (D049), an opaque Lambertian surface (D050) and a unit-validated Planck source (D051). They are connected only through the caller: T100/T110 still take plain arrays.
+Task ID: none — awaiting next supervised task. **T100, T110, T120 and T130 are DONE.** The CO2 line-by-line conventions are frozen in SPECTROSCOPY_SPEC.md (D052), but no absorption code exists yet.
 
-Objective (immediate): the human operator authorizes the next step. In CLAUDE.md §3 order, that is line-by-line gas absorption (stage 8), which feeds T100's `delta_tau_abs`. It needs a pre-registered spectroscopy specification first (CLAUDE.md §10: database/version, isotopologues, partition functions, line shape, far-wing cut-off). HITRAN/HITEMP work must use `planck_wavenumber_cm_inv` for cm^-1 grids. V5 remains NOT_STARTED, reserved for the ARTS comparison.
+Objective (immediate): the operator authorizes **T140**, the validated single-line / small-line-set CO2 Voigt kernel against analytic/high-precision oracles (TASK_QUEUE.md). Open supervised items that do not block T140:
+- acquire the HITEMP2024 CO2 miniset (login; SPECTROSCOPY_SPEC.md §12);
+- place the TIPS2025 files under `data/raw/`;
+- review HITRAN data redistribution terms (THIRD_PARTY_NOTICES.md, HUMAN REVIEW REQUIRED).
 
-Status: idle, awaiting operator instruction; nothing blocking.
+Status: idle, awaiting operator instruction.
 
-Expected validation: none pending for T100/T110/T120.
+Expected validation: none pending for T100/T110/T120/T130.
 
-Files/modules involved this task (T120/D051): `src/venus_rt/rt/thermal/planck.py`, `src/venus_rt/physics/constants.py`, `src/venus_rt/validation/planck_oracle.py`, `tests/analytic/test_thermal_planck.py`, `experiments/scripts/run_t120_planck_unit_validation.py` (all new); `results/runs/T120_planck_unit_validation_20260923T110739Z/`; THERMAL_RT_SPEC.md, TASK_QUEUE.md, VALIDATION_MATRIX.md, DECISIONS.md, REFERENCES.md and this file updated. No existing production module was modified. No third-party package was installed.
+Files/modules involved this task (T130/D052):
+- new: `SPECTROSCOPY_SPEC.md`, `src/venus_rt/spectroscopy/{units,co2_isotopologues,hitran_par}.py`, `tests/spectroscopy/test_spectroscopy_spec_helpers.py`, `tests/spectroscopy/fixtures/{synthetic_co2_hitran160.par,README.md}`, `literature/files/PROVENANCE_spectroscopy_web_sources_2026-09-23.md`;
+- modified: `src/venus_rt/physics/constants.py` (N_A added, docstring), `src/venus_rt/spectroscopy/__init__.py` (docstring), and the records above.
+- No third-party package installed; no raw data written.
 
 Provenance note (preserved): the T110 artifact `T110_thermal_surface_boundary_validation_20260923T081232Z` was generated with a dirty work tree on top of `5ebd30f`, before the T110 commit `18e6e1a`. The T120 artifact was likewise generated with the dirty tree on `18e6e1a` before the T120 commit. History is not rewritten.
 

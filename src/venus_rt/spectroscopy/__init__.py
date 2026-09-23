@@ -5,5 +5,10 @@ Every significant use must identify database, release/version, isotopologues,
 partition-function source, and broadening/continuum assumptions (CLAUDE.md
 §10). Never silently replace one spectroscopy model with another.
 
-Development stage: CLAUDE.md §3 stages 8-9. No implementation yet.
+Development stage: CLAUDE.md §3 stages 8-9. T130 (DECISIONS.md D052) froze the
+CO2 line-by-line conventions in SPECTROSCOPY_SPEC.md and added only helpers:
+`units` (unit/coordinate conversions, c2), `co2_isotopologues` (isotopologue
+table, abundance renormalization) and `hitran_par` (160-character record
+parser). No line intensity scaling, line profile or absorption coefficient
+exists yet (T140).
 """

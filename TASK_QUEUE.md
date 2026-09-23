@@ -1393,6 +1393,74 @@ Independent validation:
 
 ---
 
+### T130 — CO2 line-by-line spectroscopy specification + provenance freeze
+
+Status: DONE
+
+Priority: P1
+
+Autonomy: SUPERVISED (Step 104, explicit human-operator instruction; external web research authorized for this step).
+
+Cost: MEDIUM
+
+Scientific phase: Spectroscopy (CLAUDE.md §3 stage 8, specification only)
+
+Prerequisites: T120 (D051).
+
+Independent validation:
+
+Authoritative-source verification (raw HTML of HITRANonline and BIPM pages, hashed); unit/algebra/parser tests only. No physics validation level.
+
+**Completed** (D052): new `SPECTROSCOPY_SPEC.md` freezes the conventions:
+- HITEMP2024 CO2 as the primary database (HITRAN2024 secondary only, never merged);
+- the 8000–10500 cm^-1 window;
+- all 12 isotopologues, with 626 first;
+- the native `.par` field/unit table;
+- exact-SI c2 = 1.4387768775039337 cm K;
+- TIPS2025 isotopologue-specific Q with no extrapolation;
+- the HITRAN S(T) expression;
+- abundance modes A (native) and B (explicit renormalization);
+- Gaussian sigma as the stored Doppler parameter;
+- the baseline Lorentz HWHM, with the n_air-for-self limitation;
+- no pressure shift in the baseline;
+- the wofz-normalized Voigt;
+- the cm^-1 → cm^2 molecule^-1 → cm^-1 → dimensionless units chain;
+- a mandatory configurable wing cutoff distinct from any far-wing model;
+- CIA kept separate;
+- prominent Venus high-pressure limitations.
+
+New helpers `src/venus_rt/spectroscopy/{units,co2_isotopologues,hitran_par}.py` plus exact N_A in `physics/constants.py`; 48 tests with a SYNTHETIC `.par` fixture. BIPM reference moves UNVERIFIED → VERIFIED_TECHNICAL. The HITEMP2024 miniset is **DATA_PENDING** (login required); the TIPS2025 `q7.txt` hash is recorded but the file is not committed (license review pending). No absorption code was written and nothing was wired into T100. VALIDATION_MATRIX.md is unchanged (V4 PASS, V4.1 PASS, V5 NOT_STARTED).
+
+---
+
+### T140 — Validated single-line / small-line-set CO2 Voigt absorption kernel
+
+Status: BACKLOG (next; NOT begun)
+
+Priority: P1
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: Spectroscopy (CLAUDE.md §3 stage 8)
+
+Prerequisites: T130 (D052). The HITEMP miniset (DATA_PENDING) is NOT required for the first single-line oracle tests.
+
+Objective: implement the SPECTROSCOPY_SPEC.md conventions for one or a few 626 lines and validate each one against independent analytic/high-precision oracles, before any large HITEMP range is handled:
+- temperature-scaled S(T), including TIPS interpolation error;
+- Doppler sigma_G;
+- gamma_L;
+- normalized Voigt area and its Gaussian/Lorentzian limits;
+- cross section and `∫sigma_line dnu = S(T)`;
+- number-density alpha;
+- optical depth;
+- wing-cutoff convergence against the analytic truncated-Lorentzian fraction.
+
+Human-review triggers: any need for Venus isotope ratios, a physical far-wing model, line mixing, or committing HITRAN data.
+
+---
+
 ### T200 — Venus nominal atmosphere interface
 
 Status: BACKLOG
