@@ -1,4 +1,4 @@
-# Thermal Radiative-Transfer Specification — T100/T110 (non-scattering absorption-only stage + opaque Lambertian surface boundary)
+# Thermal Radiative-Transfer Specification — T100/T110/T120 (non-scattering absorption-only stage + opaque Lambertian surface boundary + Planck spectral source)
 
 Frozen specification for the thermal RT development track (CLAUDE.md §3
 stages 5-6), analogous in role to `tests/korkin/BENCHMARK_SPEC.md`/
@@ -6,8 +6,10 @@ stages 5-6), analogous in role to `tests/korkin/BENCHMARK_SPEC.md`/
 track. This document freezes the governing equation, coordinate
 convention, spectral-array shapes, and validation record for
 `src/venus_rt/rt/thermal/absorption_only.py` (T100, TASK_QUEUE.md,
-DECISIONS.md D049) and `src/venus_rt/rt/thermal/surface_boundary.py`
-(T110, TASK_QUEUE.md, DECISIONS.md D050).
+DECISIONS.md D049), `src/venus_rt/rt/thermal/surface_boundary.py`
+(T110, TASK_QUEUE.md, DECISIONS.md D050) and
+`src/venus_rt/rt/thermal/planck.py` (T120, TASK_QUEUE.md, DECISIONS.md
+D051, §11-12 below).
 
 ---
 
@@ -274,11 +276,151 @@ Not yet claimed: Planck-law validation, Venus surface-emissivity
 retrieval validity, spectral-emissivity interpretation from VIRTIS,
 cloud/scattering thermal validity, ARTS agreement.
 
-## 10. Next thermal-track task (not begun by T110)
+## 10. Next thermal-track task after T110 — DONE as T120
 
-A future task maps `surface_temperature -> B_surface` (the Planck
-function), with explicit spectral-unit validation, kept separate so
-Planck-unit conventions never contaminate T110's own boundary-condition
-validation. Thermal scattering (H2SO4 aerosol/cloud, CLAUDE.md §3 stage
-11) and coupled surface-atmosphere iteration remain later, unstarted
-stages.
+The Planck mapping `temperature -> B` foreseen here was implemented by
+T120 (§11-12, DECISIONS.md D051) as a separate module. T100 and T110
+are unchanged: they still consume caller-supplied radiance arrays, and
+neither imports the Planck module.
+
+## 11. T120 — Planck spectral radiance (`venus_rt.rt.thermal.planck`)
+
+### 11.1 Exact SI constants
+
+Centralized in `src/venus_rt/physics/constants.py` (post-2019 SI
+defining constants, exact by definition; REFERENCES.md
+`BIPM2019SIBrochure`, status UNVERIFIED — values as supplied in the T120
+task instruction, which match the SI 2019 definitions):
+
+| Symbol | Name in code | Value |
+| --- | --- | --- |
+| h | `PLANCK_CONSTANT_J_S` | `6.62607015e-34` J s |
+| c | `SPEED_OF_LIGHT_M_PER_S` | `299792458` m s^-1 |
+| k_B | `BOLTZMANN_CONSTANT_J_PER_K` | `1.380649e-23` J K^-1 |
+
+No rounded textbook constants are used anywhere. Derived combinations
+(`h*c/k_B`, `2*h*c^2`, `2*h/c^2`) are formed in `planck.py` from these.
+The high-precision oracle (`src/venus_rt/validation/planck_oracle.py`)
+carries its own decimal-string copies and never imports this module.
+
+### 11.2 Representations, equations and units
+
+`sigma` is the spectroscopic wavenumber `1/lambda` (never the angular
+wavenumber `2*pi/lambda`).
+
+| API | Coordinate (unit) | Equation | Returned density |
+| --- | --- | --- | --- |
+| `planck_wavelength_m` | lambda (m) | `2hc^2/lambda^5 / (exp(hc/(lambda k_B T)) - 1)` | W m^-2 sr^-1 m^-1 (= W m^-3 sr^-1) |
+| `planck_wavelength_um` | lambda (um) | `1e-6 * B_lambda[per m](1e-6*lambda_um)` | W m^-2 sr^-1 um^-1 |
+| `planck_frequency_hz` | nu (Hz) | `2h nu^3/c^2 / (exp(h nu/(k_B T)) - 1)` | W m^-2 sr^-1 Hz^-1 |
+| `planck_wavenumber_m_inv` | sigma (m^-1) | `2hc^2 sigma^3 / (exp(hc sigma/(k_B T)) - 1)` | W m^-2 sr^-1 (m^-1)^-1 |
+| `planck_wavenumber_cm_inv` | sigma (cm^-1) | `100 * B_sigma[per m^-1](100*sigma_cm)` | W m^-2 sr^-1 (cm^-1)^-1 |
+
+Machine-readable: `PLANCK_REPRESENTATION_UNITS` (read-only mapping).
+There is no generic `planck(x, T)`; units never come from numeric
+magnitude.
+
+Jacobian identities at the same physical point (`nu = c/lambda`,
+`sigma = 1/lambda`):
+
+    B_nu = B_lambda * lambda^2 / c
+    B_sigma[per m^-1] = B_lambda[per m] * lambda^2 = c * B_nu
+    B_lambda[per um] = 1e-6 * B_lambda[per m]
+    B_sigma[per cm^-1] = 100 * B_sigma[per m^-1]
+    => B_sigma[per cm^-1] = 1e-4 * lambda_um^2 * B_lambda[per um]
+
+**No pi normalization.** B is already per steradian. No factor of pi or
+2*pi is applied in `planck.py` (AST check: the name `pi` never occurs in
+that module). `pi*B` appears only where a caller deliberately converts
+isotropic radiance to hemispheric flux (T110's Lambertian relation;
+`integral B dlambda = sigma_SB T^4 / pi`).
+
+### 11.3 Shapes
+
+Result shape = `temperature_k.shape + coordinate.shape` (outer product,
+each argument scalar or 1-D). Scalar/scalar returns a 0-d read-only
+`numpy.ndarray`. `temperature[layer]` + spectral grid gives
+`B[layer, spectral]`, T100's `source_radiance` layout. Equal-length
+arrays are never broadcast elementwise. Inputs are never mutated;
+outputs are read-only.
+
+### 11.4 Domain validation
+
+Temperature and spectral coordinate: finite and strictly positive,
+otherwise `ValueError` (no clipping/replacement). Inputs of more than
+one dimension or empty arrays: `ValueError`. A valid input whose result
+is not representable in double precision (e.g. `lambda*T > ~1e306` m K,
+where `x` underflows to 0): `FloatingPointError`, never inf/NaN.
+
+### 11.5 Numerical strategy
+
+Bose-Einstein factor `1/(exp(x)-1)`:
+* `x <= 50`: `1/expm1(x)` (full relative accuracy in the Rayleigh-Jeans
+  regime; naive `exp(x)-1` loses ~6 digits at `x=1e-10`, confirmed by a
+  negative-control test);
+* `x > 50`: `exp(-x)/(-expm1(-x))`, never forms `exp(x)`, cannot
+  overflow. Where `exp(-x)` underflows to 0 the radiance is exactly 0.0,
+  even if the power-law prefactor overflowed (no `inf*0 = NaN`).
+
+The switch point is not accuracy-critical (both forms are accurate over
+`0 < x < 709`).
+
+## 12. T120 validation record (DECISIONS.md D051)
+
+Run: `results/runs/T120_planck_unit_validation_20260923T110739Z/` (PASS).
+Tests: `tests/analytic/test_thermal_planck.py` (164 tests).
+
+Tolerances were fixed before any comparison was run. Oracle tolerance
+`rel_err <= 1e-14*(1+x)`: the exponent `x` is formed from three
+double-rounded constants and ~3 operations (`|dx/x| <~ 8 eps`), which
+perturbs B by `~x*|dx/x|` for `x >> 1`, plus ~10 eps from the prefactor
+and Bose-Einstein factor, i.e. `~(2.2 + 1.8x)e-15`; the bound gives ~4x
+headroom. It grows with `x` because the problem's condition number does.
+
+| Check | Result |
+| --- | --- |
+| 50-digit `decimal` oracle, 13 T (50-10000 K) x 51 lambda (0.1 um-1 cm), all 5 APIs (647 compared points each, 16 underflow points each) | max rel error `1.04e-13` (all x); `8.9e-15` for `x <= 50`; max `rel/(1+x)` = `5.8e-16` |
+| Regression 300 K / 10 um | `9.924033330070692` W m^-2 sr^-1 um^-1 (oracle `9.924033330070694`) |
+| Regression 735 K / 1.02 um (Planck-only regression point, NOT a Venus radiance) | `0.4991387006731852` W m^-2 sr^-1 um^-1 (oracle `0.49913870067318544`) |
+| Pointwise Jacobians (nu/lambda, sigma/lambda, sigma/nu, cm^-1/m^-1, um/m), 6 T x 97 lambda | max rel `1.14e-13`; max `rel/(1+x)` = `1.1e-15` |
+| Finite-band invariance (5 bands; lambda_m, lambda_um, nu, sigma_m^-1, sigma_cm^-1) | max rel `1.0e-14` |
+| per-m vs per-um band integral | `3.2e-15` (negative control: per-m density over um coordinates off by exactly `1e6`) |
+| per-m^-1 vs per-cm^-1 band integral | `3.4e-15` (negative control: unscaled density off by exactly `100`) |
+| Stefan-Boltzmann (100/300/735/1000/5772 K; lambda, nu, cm^-1; fixed domain lambda in [1e-9, 1] m; sigma_SB derived as `2 pi^5 k_B^4/(15 h^3 c^2)`) | max rel `1.5e-13` (at 100 K; the Rayleigh-Jeans tail beyond 1 m is ~1.5e-13 of the total, as expected) |
+| Wien displacement (constant derived by root-finding `x = 5(1-e^-x)`) | `b = 2.8977719551851727e-3` m K (supplied `2.897771955e-3`); numerical argmax of B_lambda within `8.6e-8` |
+| B_nu vs B_lambda peak location | differ by factor `1.759781` in wavelength (density maxima are not coordinate invariant) |
+| Rayleigh-Jeans limit | `B/B_RJ - 1` follows `-x/2 + x^2/12` to `O(x^4)` for x = 1e-1 ... 1e-8 |
+| Wien limit | `B/B_W - 1` follows `exp(-x)` for x = 20 ... 300 |
+| Large x (to ~1.4e6) | finite, non-negative, exact 0.0 on underflow, no warnings |
+| Positivity / strict monotonicity in T | confirmed on the oracle grid (strict where representable) |
+| Vectorization (5 T x 23 lambda) vs scalar calls | max rel `2.2e-16` |
+| No cross-spectral coupling, immutability, determinism | confirmed |
+| Structural: no solar/Korkin/T100/T110/scipy import, no `pi` in `planck.py`; T100/T110 do not import Planck | confirmed (AST) |
+| Mutation check (not part of the suite): dropping the 1e-6 or 100 density factor, naive `exp-1`, a 1e-9 constant perturbation, rounded textbook constants, swapped broadcasting | each detected by 8-33 failing tests |
+| T110 bridge: black surface (`epsilon=1`), incl. vacuum to TOA | exact, `0.0` |
+| T110 bridge: grey surface, no downwelling | exact, `0.0` |
+| T100 bridge: `B[layer, spectral]` from a 6-layer temperature profile | finite, non-negative, bounded; per-cm^-1 vs per-um through transport `1.1e-15` |
+| Isothermal T100+T110+T120 equilibrium (3 representations x epsilon in {0, 0.3, 0.7, 1}, 7 layers incl. vacuum and optically thick) | every boundary, both directions, surface and `F_down/pi` equal Planck(T) to `2.2e-16` |
+
+**VALIDATION_MATRIX.md: V4 unchanged (PASS); new V4.1 (Planck spectral
+source / unit-density / Jacobian validation) PASS; V5 unchanged
+(NOT_STARTED, reserved for the ARTS comparison per CLAUDE.md §18).**
+
+Permitted claim (verbatim): "The thermal-source module reproduces Planck
+spectral radiance in wavelength, frequency, and spectroscopic-wavenumber
+representations with validated SI/unit-density transformations and
+Jacobian-equivalent band radiances."
+
+Not claimed: Venus spectroscopy validity, LTE validity throughout Venus,
+line-by-line absorption validity, HITRAN/HITEMP validity, CIA/continuum
+validity, cloud thermal-scattering validity, VIRTIS calibration
+validity, surface-emissivity retrieval validity.
+
+## 13. Next thermal/spectroscopy task (not begun by T120)
+
+The next stage in CLAUDE.md §3's order is line-by-line gas absorption
+(stage 8), which T100 would consume as `delta_tau_abs`. It needs a
+pre-registered spectroscopy specification (database/version,
+isotopologues, partition functions, line shape, far-wing cut-off,
+CLAUDE.md §10) before any code. Planck radiance for spectroscopy work in
+cm^-1 must use `planck_wavenumber_cm_inv`.

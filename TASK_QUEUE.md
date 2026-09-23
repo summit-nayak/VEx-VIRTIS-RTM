@@ -1359,6 +1359,40 @@ Vacuum, black-surface and isothermal limiting cases.
 
 ---
 
+### T120 — Spectral Planck radiance + unit/Jacobian validation
+
+Status: DONE
+
+Priority: P1
+
+Autonomy: SUPERVISED (Step 103, explicit human-operator instruction).
+
+Cost: MEDIUM
+
+Scientific phase: Thermal RT
+
+Prerequisites: T100 (D049), T110 (D050).
+
+Allowed files/modules: `src/venus_rt/rt/thermal/planck.py` (new), `src/venus_rt/physics/constants.py` (new), `src/venus_rt/validation/planck_oracle.py` (new), `tests/analytic/test_thermal_planck.py` (new), `experiments/scripts/run_t120_planck_unit_validation.py` (new), project records. No change to T100/T110 or any solar/Korkin module.
+
+Independent validation:
+
+50-digit `decimal` oracle; Stefan-Boltzmann and Wien-displacement analytic results; Rayleigh-Jeans/Wien limits; exact coordinate-Jacobian identities pointwise and band-integrated; T100/T110 bridges and isothermal equilibrium.
+
+**Completed** (D051): new `src/venus_rt/rt/thermal/planck.py`, with one unit-named function per representation (`planck_wavelength_m`/`_um`, `planck_frequency_hz`, `planck_wavenumber_m_inv`/`_cm_inv`) and the read-only unit table `PLANCK_REPRESENTATION_UNITS`. The exact SI 2019 constants are centralized in `src/venus_rt/physics/constants.py`. Per-um and per-cm^-1 densities are rescaled by 1e-6 and 100 respectively, applied to both the coordinate and the density. There is no pi normalization and no dependency on the solar/Korkin stack, T100, T110 or scipy (all AST-tested). Results are outer-product shaped (`B[temperature, spectral]`), and scalar inputs give a 0-d read-only array. Overflow-free numerics: `expm1` up to x=50, then `exp(-x)/(-expm1(-x))`, with exact 0.0 on underflow. Invalid inputs raise `ValueError`; non-representable results raise `FloatingPointError`. The independent oracle is `src/venus_rt/validation/planck_oracle.py`, written in the standard-library `decimal` module because `mpmath` is not installed and installing it is not authorized. Validation results (tolerances fixed before any comparison):
+- oracle max rel `1.04e-13` (x<=50: `8.9e-15`);
+- Jacobian rel/(1+x) `1.1e-15`;
+- band invariance `1.0e-14` (per-um `3.2e-15`, per-cm^-1 `3.4e-15`);
+- Stefan-Boltzmann `1.5e-13`;
+- Wien b = `2.8977719551851727e-3` m K;
+- regressions 300 K/10 um = `9.924033330070692` W m^-2 sr^-1 um^-1 and 735 K/1.02 um = `0.4991387006731852` W m^-2 sr^-1 um^-1 (the latter a Planck-only point);
+- T110 bridges exact;
+- isothermal T100+T110+T120 equilibrium `2.2e-16`.
+
+164 new tests; artifact `results/runs/T120_planck_unit_validation_20260923T110739Z/` (PASS). **VALIDATION_MATRIX.md: new V4.1 (Planck spectral source / unit-density / Jacobian) PASS; V4 unchanged PASS; V5 unchanged NOT_STARTED (still ARTS, per CLAUDE.md §18; human-operator decision recorded in D051).** Permitted claim (verbatim): "The thermal-source module reproduces Planck spectral radiance in wavelength, frequency, and spectroscopic-wavenumber representations with validated SI/unit-density transformations and Jacobian-equivalent band radiances." Spec: THERMAL_RT_SPEC.md §11-13. No spectroscopy, absorption coefficients, Venus profiles, thermal scattering, ARTS, VIRTIS convolution or retrieval work was begun.
+
+---
+
 ### T200 — Venus nominal atmosphere interface
 
 Status: BACKLOG

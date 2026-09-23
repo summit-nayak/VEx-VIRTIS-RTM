@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-09-23 (Step 102/T110 — opaque Lambertian thermal surface boundary, DECISIONS.md D050; V4 status unchanged PASS, V5 status unchanged NOT_STARTED)
+Last updated: 2026-09-23 (Step 103/T120 — Planck spectral radiance + unit/Jacobian validation, DECISIONS.md D051; new V4.1 PASS; V4 unchanged PASS; V5 unchanged NOT_STARTED)
 
 Current git commit: (see `git log -1 --oneline`)
 
@@ -16,11 +16,15 @@ Objective: Establish reproducible repository scaffold, environment and autonomy 
 
 Trusted solver level: `absorbing_slab_intensity` (pure absorption, single upward beam, no scattering/emission/surface/multilayer) — validated against an independent analytic reference (V1 PASS). The Korkin single-layer GSIT solver (T030C-N: double-Gauss quadrature, Legendre/Korkin-Q moments, element-layer optical depth, phase-function/Fourier decomposition, exact single scattering, direct-beam Lambertian surface reflection, Gauss-Seidel multiple scattering with the published `m=0` surface warm-start, source-function integration at arbitrary directions, and benchmark-comparison assembly) is TRUSTED for the specific, narrow scope of the frozen Rayleigh/Aerosol+Lambertian-surface single-layer GSIT benchmark (V2 PASS, D037) — homogeneous single-layer atmosphere, SZA=45, `ng1=8,nlr=100,nit=10`, all-moment phase functions. **The multilayer Korkin GSIT solver (T040B-K: vertically inhomogeneous profile/element-grid/Fourier-operator/Gauss-Seidel-sweep/iteration-driver/source-function-integration/final-radiance-assembly pipeline) is now ALSO TRUSTED**, for the specific, narrow scope of the frozen four-case IPRT/MYSTIC multilayer benchmark (V3 PASS, D048) — Cases 1-4 (Rayleigh; Rayleigh+gas; Rayleigh+gas+aerosol; +Lambertian surface), `dtau_max=0.01`, per-case frozen `ng1`/`nm`, `nit=10`, GS-truncated diffuse moments / full-moment exact single scattering. Nothing beyond these two validated scopes (Venus-specific gas absorption/thermal emission/clouds, VIRTIS geometry, retrieval) is trusted yet.
 
-Highest validation level passed: **V4 (analytic thermal RT) — PASS** (T100, DECISIONS.md D049, run `T100_thermal_absorption_validation_20260920T112321Z`) — the non-scattering thermal absorption-only formal-solution solver reproduces the exact piecewise-constant formal solution to numerical precision, architecturally independent of the solar/Korkin stack. **T110/D050 (opaque Lambertian thermal surface boundary) adds a validated thermal-physics building block underneath this same V4 gate** (run `T110_thermal_surface_boundary_validation_20260923T081232Z`) but does NOT itself promote V5 — V5 remains NOT_STARTED. V3 (Korkin multilayer / IPRT-MYSTIC) remains PASS (T040K, DECISIONS.md D048, run `T040K_formal_external_validation_20260920T084334Z`) — all 24 published Korkin multilayer/IPRT-MYSTIC aggregate benchmark statistics reproduce exactly at `"%.2f"` precision for all four frozen cases, from a fresh solver state, deterministically (`0.0` exact across 1440 rows, two independent fresh solves), while the T030 single-layer limit (V2) remains independently confirmed unaffected. V2 (Korkin GSIT) remains PASS (T030, DECISIONS.md D037, run `Step89_gsit_surface_warmstart_benchmark_20260917T101114Z`) — all 8 published CPC Table 3 aggregate error statistics reproduce exactly at `"%.2f"` precision, independently corroborated by row-level agreement with a non-vendored execution of the published reference algorithm to floating-point precision (`RMS=2.97e-15`). V1 (Analytic scalar RT) remains PASS (T020, DECISIONS.md D009, run `T020_absorbing_slab_analytic_20260909T143153Z`). V0.1/V0.2 remain PASS; V0.3/V0.4 remain PARTIAL. See VALIDATION_MATRIX.md.
+Highest validation level passed: **V4.1 (Planck spectral source / unit-density / Jacobian) — PASS** (T120, DECISIONS.md D051, run `T120_planck_unit_validation_20260923T110739Z`). This is a subordinate thermal milestone between V4 and V5, introduced on human-operator decision because CLAUDE.md §18 reserves V5 for the ARTS comparison. The Planck module (`src/venus_rt/rt/thermal/planck.py`, exact SI constants in `src/venus_rt/physics/constants.py`) matches an independent 50-digit oracle to `1.04e-13` and satisfies all Jacobian, band-integral, Stefan-Boltzmann, Wien and isothermal T100+T110+T120 equilibrium checks. V4 (analytic thermal RT) remains PASS (T100, DECISIONS.md D049, run `T100_thermal_absorption_validation_20260920T112321Z`) — the non-scattering thermal absorption-only formal-solution solver reproduces the exact piecewise-constant formal solution to numerical precision, architecturally independent of the solar/Korkin stack. **T110/D050 (opaque Lambertian thermal surface boundary) adds a validated thermal-physics building block underneath this same V4 gate** (run `T110_thermal_surface_boundary_validation_20260923T081232Z`) but does NOT itself promote V5 — V5 remains NOT_STARTED. V3 (Korkin multilayer / IPRT-MYSTIC) remains PASS (T040K, DECISIONS.md D048, run `T040K_formal_external_validation_20260920T084334Z`) — all 24 published Korkin multilayer/IPRT-MYSTIC aggregate benchmark statistics reproduce exactly at `"%.2f"` precision for all four frozen cases, from a fresh solver state, deterministically (`0.0` exact across 1440 rows, two independent fresh solves), while the T030 single-layer limit (V2) remains independently confirmed unaffected. V2 (Korkin GSIT) remains PASS (T030, DECISIONS.md D037, run `Step89_gsit_surface_warmstart_benchmark_20260917T101114Z`) — all 8 published CPC Table 3 aggregate error statistics reproduce exactly at `"%.2f"` precision, independently corroborated by row-level agreement with a non-vendored execution of the published reference algorithm to floating-point precision (`RMS=2.97e-15`). V1 (Analytic scalar RT) remains PASS (T020, DECISIONS.md D009, run `T020_absorbing_slab_analytic_20260909T143153Z`). V0.1/V0.2 remain PASS; V0.3/V0.4 remain PARTIAL. See VALIDATION_MATRIX.md.
 
 ## Last completed milestone
 
-Task ID: Step 102/T110 — opaque Lambertian thermal surface boundary (D050) — **VALIDATION_MATRIX.md V4 status UNCHANGED (remains PASS); V5 status UNCHANGED (remains NOT_STARTED)**
+Task ID: Step 103/T120 — Planck spectral radiance + unit/Jacobian validation (D051) — **VALIDATION_MATRIX.md new V4.1 PASS; V4 unchanged PASS; V5 unchanged NOT_STARTED**
+
+Milestone: D051 complete (2026-09-23). New `src/venus_rt/rt/thermal/planck.py`, with five unit-named APIs (`planck_wavelength_m`/`_um`, `planck_frequency_hz`, `planck_wavenumber_m_inv`/`_cm_inv`) and `PLANCK_REPRESENTATION_UNITS`. New `src/venus_rt/physics/constants.py` holds the exact SI constants. New `src/venus_rt/validation/planck_oracle.py` is a 50-digit stdlib-`decimal` oracle; `mpmath` is not installed and was not installed. 164 new tests (`tests/analytic/test_thermal_planck.py`). Artifact `results/runs/T120_planck_unit_validation_20260923T110739Z/` (PASS). Full repository pytest suite: **4480 passed, 36 skipped, 0 failed** (was 4316, `+164`, zero regressions; T030/T040/T100/T110 suites included). T100/T110 are unchanged and still Planck-free. Updated: TASK_QUEUE.md (T120 DONE), DECISIONS.md (D051), VALIDATION_MATRIX.md (new V4.1 row), THERMAL_RT_SPEC.md (§10 closed, new §11-13), REFERENCES.md (`BIPM2019SIBrochure` stub, UNVERIFIED). No spectroscopy, absorption coefficients, Venus profiles, thermal scattering, ARTS, VIRTIS or retrieval work was done.
+
+Prior milestone: Step 102/T110 — opaque Lambertian thermal surface boundary (D050) — **VALIDATION_MATRIX.md V4 status UNCHANGED (remains PASS); V5 status UNCHANGED (remains NOT_STARTED)**
 
 Milestone: D050 complete (2026-09-23). New module `src/venus_rt/rt/thermal/surface_boundary.py` (`ThermalSurfaceBoundaryResult`, `hemispheric_downward_flux`, `lambertian_thermal_surface_from_flux`/`_from_quadrature`) — see DECISIONS.md D050 for the full record (the governing Lambertian boundary equation and its explicit `/pi`-vs-solar-`/2*pi` distinction, the architectural-independence structural test extended to also exclude Planck/Boltzmann symbols, spectral-array conventions, the isothermal-equilibrium/Kirchhoff invariant, the surface-flux-conservation check, the independent analytic quadrature-convergence oracle, the Kirchhoff and `/(2*pi)` negative controls, and the four T100+T110 end-to-end bridge cases). No Planck function exists in this module (this task's own explicit scope choice — `B_surface` stays a plain caller-supplied array); no atmospheric transport exists in this module (consumes T100's `F_down`/`I_down` only). 57 new tests passing (`tests/analytic/test_thermal_surface_boundary.py`); validation artifact `results/runs/T110_thermal_surface_boundary_validation_20260923T081232Z/` (PASS, all diagnostics at machine/quadrature precision, both negative controls confirmed to fail by design). Full repository pytest suite: **4316 passed, 36 skipped, 0 failed** (was 4259, `+57`, zero regressions — this task added a wholly new module alongside the already-frozen `absorption_only.py`, V0-V4/T030/T040/T100 untouched). Updated: `TASK_QUEUE.md` (T110 DONE), `DECISIONS.md` (D050), `VALIDATION_MATRIX.md` (V4 annotation extended, status unchanged PASS; V5 unchanged NOT_STARTED), `THERMAL_RT_SPEC.md` (new §9-10). **No Planck-law implementation, spectroscopy, HITRAN/HITEMP, ARTS comparison, cloud scattering, Venus-specific profiles, VIRTIS convolution, or emissivity retrieval was performed** (a future task mapping `surface_temperature -> B_surface`, explicitly out of scope, not begun by this task).
 
@@ -270,15 +274,17 @@ Associated run IDs: `T030C_double_gauss_quadrature_20260909T204245Z`, `T030D_cor
 
 ## Current task
 
-Task ID: none — awaiting next supervised task. **T100 (thermal absorption-only solver) and T110 (opaque Lambertian thermal surface boundary) are both DONE.** The thermal-RT track now has a validated non-scattering atmosphere (D049) coupled, via the T100+T110 bridge tests, to a validated opaque Lambertian surface (D050) — both still operating on caller-supplied (not Planck) source/boundary radiance.
+Task ID: none — awaiting next supervised task. **T100, T110 and T120 are DONE.** The thermal track now has a validated non-scattering atmosphere (D049), an opaque Lambertian surface (D050) and a unit-validated Planck source (D051). They are connected only through the caller: T100/T110 still take plain arrays.
 
-Objective (immediate): human operator authorizes the next thermal-track step — most naturally the deferred Planck-function mapping (`surface_temperature -> B_surface`, explicitly scoped out of both T100 and T110, CLAUDE.md §3 stage 5/6's own boundary) or, per CLAUDE.md §3's ordering, coupled surface-atmosphere iteration/Venus-specific continuum work once Planck-law unit validation exists. T110 deliberately did NOT promote VALIDATION_MATRIX.md V5 (D050) — V5 remains NOT_STARTED, reserved for an ARTS-equivalent-physics comparison per CLAUDE.md §18's ladder.
+Objective (immediate): the human operator authorizes the next step. In CLAUDE.md §3 order, that is line-by-line gas absorption (stage 8), which feeds T100's `delta_tau_abs`. It needs a pre-registered spectroscopy specification first (CLAUDE.md §10: database/version, isotopologues, partition functions, line shape, far-wing cut-off). HITRAN/HITEMP work must use `planck_wavenumber_cm_inv` for cm^-1 grids. V5 remains NOT_STARTED, reserved for the ARTS comparison.
 
-Status: idle, awaiting operator instruction; nothing blocking the next thermal-track task.
+Status: idle, awaiting operator instruction; nothing blocking.
 
-Expected validation: none pending for T100/T110 (both complete and recorded above). The Planck-function task's own validation (spectral-unit correctness, e.g. per-wavelength vs. per-wavenumber Planck form) is not yet attempted.
+Expected validation: none pending for T100/T110/T120.
 
-Files/modules involved this task (T110/D050): `src/venus_rt/rt/thermal/surface_boundary.py` (new — found already written, untracked, at task start; verified against every one of this task's own 36 instructions, then tested/validated/committed), `tests/analytic/test_thermal_surface_boundary.py` (new, 57 tests), `experiments/scripts/run_t110_thermal_surface_boundary_validation.py` (new), `results/runs/T110_thermal_surface_boundary_validation_20260923T081232Z/` (new), `THERMAL_RT_SPEC.md` (new §9-10), `TASK_QUEUE.md`/`VALIDATION_MATRIX.md`/`AGENT_STATE.md` (this file)/`DECISIONS.md` (D050) updated. No modification to `src/venus_rt/rt/thermal/absorption_only.py` (T100, reused unchanged as the atmospheric transport consumed by this task's own end-to-end bridge tests) or any T010-T040 module. No Korkin/`gsit`/ARTS source code inspected or translated. No third-party package installed.
+Files/modules involved this task (T120/D051): `src/venus_rt/rt/thermal/planck.py`, `src/venus_rt/physics/constants.py`, `src/venus_rt/validation/planck_oracle.py`, `tests/analytic/test_thermal_planck.py`, `experiments/scripts/run_t120_planck_unit_validation.py` (all new); `results/runs/T120_planck_unit_validation_20260923T110739Z/`; THERMAL_RT_SPEC.md, TASK_QUEUE.md, VALIDATION_MATRIX.md, DECISIONS.md, REFERENCES.md and this file updated. No existing production module was modified. No third-party package was installed.
+
+Provenance note (preserved): the T110 artifact `T110_thermal_surface_boundary_validation_20260923T081232Z` was generated with a dirty work tree on top of `5ebd30f`, before the T110 commit `18e6e1a`. The T120 artifact was likewise generated with the dirty tree on `18e6e1a` before the T120 commit. History is not rewritten.
 
 ## Blockers
 
@@ -339,7 +345,11 @@ Human action required: none for T030 to proceed with implementation planning. Be
 
 Passing:
 
-* none
+* V0.1, V0.2, V1, V2, V3, V4, V4.1 (see VALIDATION_MATRIX.md)
+
+Partial:
+
+* V0.3, V0.4
 
 Failing:
 
@@ -347,7 +357,7 @@ Failing:
 
 Pending:
 
-* V0.1–V0.4, V1–V10 (see VALIDATION_MATRIX.md) — all NOT_STARTED
+* V5–V10 — NOT_STARTED (V5 = ARTS comparison)
 
 ## Important current results
 

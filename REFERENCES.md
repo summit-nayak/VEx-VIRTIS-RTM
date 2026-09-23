@@ -108,3 +108,25 @@ Primary claim supported: establishes that T040's four multilayer benchmark cases
 Used by module/config: `tests/korkin/MULTILAYER_BENCHMARK_SPEC.md` (T040A); `data/benchmark/korkin_gsit_multilayer/` (T040A).
 
 Notes: EXTERNAL RESEARCH REQUIRED before citing Emde et al.'s full bibliographic details (journal, volume, DOI) in any manuscript-facing text — this task verified only the IPRT project page's own case-label content, not the underlying journal article. The MYSTIC-is-part-of-libRadtran claim (`korkins/gsit_multilayer` README) was likewise not independently re-confirmed from a primary source this task (public/well-known but not re-verified here) — see THIRD_PARTY_NOTICES.md.
+
+---
+
+## BIPM2019SIBrochure (stub — UNVERIFIED)
+
+Citation key: BIPM2019SIBrochure
+
+Full citation: Bureau International des Poids et Mesures, *The International System of Units (SI)*, 9th edition (2019).
+
+DOI / identifier: not independently located by this task.
+
+Status: UNVERIFIED. The constant values used were supplied in the T120 human-operator instruction and are the post-2019 SI defining constants. The primary document has not been checked locally (no copy in `literature/`).
+
+Local file: none.
+
+Primary claim supported: exact defining values h = 6.62607015e-34 J s, c = 299792458 m s^-1, k_B = 1.380649e-23 J K^-1.
+
+Relevant equation/section/table/figure/page: SI Brochure table of the seven defining constants (not verified against a local copy).
+
+Used by module/config: `src/venus_rt/physics/constants.py`; `src/venus_rt/validation/planck_oracle.py` (independent decimal-string copies); T120/D051.
+
+Notes: Verify against the BIPM-published PDF before citing in a manuscript. The Stefan-Boltzmann and Wien constants in T120 are DERIVED from these three values in-repo; no tabulated value is relied on.

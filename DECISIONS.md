@@ -2623,3 +2623,63 @@ Reversible?: Yes -- this task added only new source/test/script/spec files (`src
 Human approval required?: Yes -- this task was performed under explicit SUPERVISED-equivalent human-operator instruction (Step 102/T110), including explicit boundaries (no Planck-law implementation, spectroscopy, HITRAN/HITEMP, ARTS comparison, cloud scattering, Venus-specific profiles, VIRTIS convolution, or emissivity retrieval) that this decision honours exactly; the permitted-claim wording (instruction 33) is used verbatim, with no stronger claim made.
 
 References: `THERMAL_RT_SPEC.md` §9-10 (this task's own new frozen specification section -- governing equation, quadrature-flux relation, spectral-array shapes, and the full validation-record table). `src/venus_rt/rt/thermal/absorption_only.py`/T100/D049 (the atmospheric transport this decision's own end-to-end bridge tests consume, reused completely unchanged). `src/venus_rt/rt/korkin_single_layer/quadrature.py`/T030C/D012-D013 (`double_gauss_hemisphere_quadrature`, reused ONLY inside this decision's own tests/validation script as a numeric-convention convenience, never a code dependency of the production module). CLAUDE.md §3 (the 20-stage development hierarchy this task's own "stage 6" placement follows), §6 (surface-atmosphere coupling, this decision's own coupled-boundary treatment).
+
+## D051 — Step 103/T120: Planck spectral radiance with explicit unit-density/Jacobian validation — new `venus_rt.rt.thermal.planck` + `venus_rt.physics.constants`; new subordinate level V4.1 PASS; V4 stays PASS; V5 stays NOT_STARTED
+
+Date: 2026-09-23
+
+Status: ACCEPTED
+
+Question: How should physical temperature be converted into the blackbody spectral radiance that T100 (`source_radiance`) and T110 (`B_surface`) consume, so that the wavelength, frequency and spectroscopic-wavenumber representations, and their per-m/per-um and per-m^-1/per-cm^-1 density variants, are unambiguous and independently validated? And where should the result sit on the validation ladder?
+
+Decision: Add `src/venus_rt/rt/thermal/planck.py` with one function per representation, each named after its coordinate unit: `planck_wavelength_m`, `planck_wavelength_um`, `planck_frequency_hz`, `planck_wavenumber_m_inv`, `planck_wavenumber_cm_inv`, plus the read-only unit table `PLANCK_REPRESENTATION_UNITS` and the conversion factors `METRES_PER_MICROMETRE` (1e-6) and `INVERSE_METRES_PER_INVERSE_CENTIMETRE` (100). There is deliberately no generic `planck(x, T)` and no unit inference from magnitude. The exact SI defining constants (h = 6.62607015e-34 J s, c = 299792458 m s^-1, k_B = 1.380649e-23 J K^-1) are centralized in `src/venus_rt/physics/constants.py`, which that package's own docstring already designated for physical constants. Full equations, units, shapes and numerics: THERMAL_RT_SPEC.md §11.
+
+**Density conversions are applied to both coordinate and density.** `planck_wavelength_um` evaluates the per-m form at `1e-6*lambda_um` and multiplies the result by `1e-6`. `planck_wavenumber_cm_inv` evaluates the per-m^-1 form at `100*sigma_cm` and multiplies the result by `100`. `sigma` is the spectroscopic wavenumber `1/lambda`, never `2*pi/lambda`.
+
+**No pi normalization.** B is per steradian. `planck.py` never references `pi` (AST-tested). The Planck module imports only numpy, `types` and `venus_rt.physics.constants`: nothing from the solar/Korkin stack, T100, T110 or scipy (AST-tested). T100 and T110 remain Planck-free (AST-tested) and are unchanged.
+
+**Shapes.** Result shape = `temperature.shape + coordinate.shape` (outer product; each scalar or 1-D). Scalar/scalar gives a 0-d read-only ndarray. `temperature[layer]` gives `B[layer, spectral]`, T100's layout. Equal-length inputs are never broadcast elementwise.
+
+**Numerics.** `1/expm1(x)` for x <= 50; `exp(-x)/(-expm1(-x))` for x > 50 (no overflow). An underflowed Bose-Einstein factor gives exactly 0.0 even if the power-law prefactor overflowed. A non-representable result raises `FloatingPointError`. Invalid T or coordinate (non-finite, <= 0, >1-D, empty) raises `ValueError`, with no clipping.
+
+**Independent oracle.** `mpmath` is not in the pinned environment and CLAUDE.md §25 forbids installing it autonomously. Instead `src/venus_rt/validation/planck_oracle.py` evaluates each representation's own formula in the standard-library `decimal` module at 50 significant digits, with its own exact decimal constants, never importing production code. `Decimal(float)` is exact, so the oracle sees exactly the inputs production sees.
+
+**Pre-registered tolerances** (fixed in the test module before any comparison was run; justification in THERMAL_RT_SPEC.md §12): oracle `rel_err <= 1e-14*(1+x)`; pointwise Jacobians `rel/(1+x) <= 1e-14`; band integrals `<= 1e-12`; Stefan-Boltzmann `<= 1e-10`; Wien numerical argmax `<= 1e-6`; isothermal equilibrium `<= 1e-13`. The x-dependence reflects the conditioning of `exp(-x)` under double-rounded inputs, not slack for a defect.
+
+**Validation summary** (run `T120_planck_unit_validation_20260923T110739Z`, PASS; full table THERMAL_RT_SPEC.md §12):
+- Oracle max relative error `1.04e-13` over 647 points per API (`8.9e-15` for x <= 50; max rel/(1+x) `5.8e-16`).
+- Pointwise Jacobian max rel/(1+x) `1.1e-15`.
+- Finite-band representation invariance `1.0e-14`; per-m vs per-um `3.2e-15`; per-m^-1 vs per-cm^-1 `3.4e-15`. Negative controls are off by exactly `1e6` and `100`.
+- Stefan-Boltzmann `1.5e-13`, with sigma_SB derived as `2 pi^5 k_B^4/(15 h^3 c^2)` and no tabulated value used. The 100 K residual equals the expected Rayleigh-Jeans tail beyond the fixed 1 m integration limit.
+- Wien: derived b = `2.8977719551851727e-3` m K, agreeing with the supplied `2.897771955e-3`; numerical argmax within `8.6e-8`. The B_nu and B_lambda peaks differ by a factor of 1.7598 in wavelength, and this is documented.
+- Rayleigh-Jeans and Wien series limits confirmed.
+- Regressions: 300 K / 10 um = `9.924033330070692` W m^-2 sr^-1 um^-1. 735 K / 1.02 um = `0.4991387006731852` W m^-2 sr^-1 um^-1; this is a Planck-only point, not a Venus radiance.
+- Vectorization `2.2e-16`.
+- T110 bridges exact (`0.0`).
+- T100 bridge: finite; per-cm^-1 vs per-um through transport `1.1e-15`.
+- Full isothermal T100+T110+T120 equilibrium (3 representations x 4 emissivities, 7 layers including a vacuum and an optically thick layer) `2.2e-16`.
+- A supplementary mutation check, not part of the suite, confirmed that 6 deliberate defects are each caught by 8-33 tests: missing 1e-6 factor, missing 100 factor, naive `exp-1`, 1e-9 constant perturbation, rounded textbook constants, swapped broadcasting.
+- 164 new tests.
+
+**Validation ladder: new V4.1.** The T120 instruction asked for V5 to be marked PASS. However, CLAUDE.md §18 and the existing VALIDATION_MATRIX.md both define V5 as the independent ARTS equivalent-physics comparison, and D050 reserved it for that. On explicit human-operator decision (2026-09-23), T120 is recorded as a NEW subordinate thermal milestone, **V4.1 — Planck spectral source / unit-density / Jacobian validation: PASS**. V4 remains PASS and V5 remains NOT_STARTED, still meaning ARTS. CLAUDE.md (protected) is not modified; the V0-V10 ladder in CLAUDE.md §18 is unchanged, and V4.1 sits between V4 and V5 as a refinement.
+
+**Provenance note (T110, preserved, not rewritten).** The authoritative T110 artifact `T110_thermal_surface_boundary_validation_20260923T081232Z` was generated with a dirty work tree on top of `5ebd30f`; the T110 code was committed afterwards as `18e6e1a`. Likewise, the T120 artifact was generated with a dirty tree on top of `18e6e1a`, and the T120 commit follows it. This does not affect either result: both runs are deterministic and reproducible from their committed scripts.
+
+Permitted claim (verbatim): "The thermal-source module reproduces Planck spectral radiance in wavelength, frequency, and spectroscopic-wavenumber representations with validated SI/unit-density transformations and Jacobian-equivalent band radiances."
+
+Not claimed: Venus spectroscopy validity, LTE validity throughout Venus, line-by-line absorption validity, HITRAN/HITEMP validity, CIA/continuum validity, cloud thermal-scattering validity, VIRTIS calibration validity, surface-emissivity retrieval validity.
+
+Alternatives rejected:
+- A generic `planck(x, T, unit=...)`: rejected because a mandatory-unit dispatcher adds nothing over unit-named functions.
+- Returning a Python float for scalar inputs: rejected in favour of always returning a read-only ndarray, for consistency.
+- `mpmath` as the oracle: not installed, and installing it is not authorized.
+- Taking the constants from `scipy.constants`: rejected so the exact defining values stay explicit in the repo and the oracle stays independent of any library's constant table.
+- Relabelling V5: rejected per the human-operator decision above.
+
+Required validation: `tests/analytic/test_thermal_planck.py` (164 tests); `experiments/scripts/run_t120_planck_unit_validation.py`; T100/T110 suites re-run unchanged; full repository suite.
+
+Reversible?: Yes. Only new files were added: `physics/constants.py`, `rt/thermal/planck.py`, `validation/planck_oracle.py`, the tests and the script. Existing production code is untouched.
+
+Human approval required?: Performed under explicit human-operator instruction (Step 103/T120). The V4.1-vs-V5 recording was decided by the operator.
+
+References: THERMAL_RT_SPEC.md §11-13; REFERENCES.md `BIPM2019SIBrochure` (stub, UNVERIFIED: the constant values are those supplied in the T120 instruction and match the SI 2019 definitions, but the local primary document has not been checked); the regression values (instructions 19/20) and Wien constant (instruction 26) were supplied by the operator and independently reproduced here by the 50-digit oracle and by root-finding.
