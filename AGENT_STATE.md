@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-09-23 (Step 104/T130 — CO2 line-by-line spectroscopy specification + provenance freeze, DECISIONS.md D052; no validation-level change: V4 PASS, V4.1 PASS, V5 NOT_STARTED)
+Last updated: 2026-09-23 (Step 105/T140 — validated independent-line CO2 Voigt absorption kernel, DECISIONS.md D053; no validation-level change: V4 PASS, V4.1 PASS, V5 NOT_STARTED)
 
 Current git commit: (see `git log -1 --oneline`)
 
@@ -20,7 +20,17 @@ Highest validation level passed: **V4.1 (Planck spectral source / unit-density /
 
 ## Last completed milestone
 
-Task ID: Step 104/T130 — CO2 line-by-line spectroscopy specification + provenance freeze (D052) — **no validation-level change**
+Task ID: Step 105/T140 — validated independent-line CO2 Voigt absorption kernel (D053) — **no validation-level change**
+
+Milestone: D053 complete (2026-09-23).
+- New `src/venus_rt/spectroscopy/{partition_function,line_intensity,broadening,voigt,absorption}.py` and oracle `src/venus_rt/validation/spectroscopy_oracle.py`.
+- Every stage matches the independent oracles to ≤ 1.5e-14 (S(T)) or better; the ∫σ_line/S floor is 7.3e-11, a documented float64 absolute-wavenumber effect.
+- Cutoff and grid convergence demonstrated separately; abundance double-count detected; line-set superposition exact; T100 bridge finite.
+- 102 new tests; artifact `results/runs/T140_co2_voigt_kernel_validation_20260923T122023Z/` (PASS). No HITEMP/TIPS data used.
+- Full repository pytest suite: **4630 passed, 36 skipped, 0 failed** (was 4528, `+102`, zero regressions).
+- Updated: SPECTROSCOPY_SPEC.md (§14-§16), TASK_QUEUE.md (T140 DONE, T150 BLOCKED), DECISIONS.md (D053), VALIDATION_MATRIX.md (V7 annotation only).
+
+Prior milestone: Step 104/T130 — CO2 line-by-line spectroscopy specification + provenance freeze (D052) — **no validation-level change**
 
 Milestone: D052 complete (2026-09-23).
 - New `SPECTROSCOPY_SPEC.md`, with all conventions frozen (HITEMP2024 CO2 primary; 8000–10500 cm^-1; 12 isotopologues, 626 first; TIPS2025; exact-SI c2; abundance modes A/B; baseline Voigt; no shift; mandatory wing cutoff; Venus limitations).
@@ -285,21 +295,21 @@ Associated run IDs: `T030C_double_gauss_quadrature_20260909T204245Z`, `T030D_cor
 
 ## Current task
 
-Task ID: none — awaiting next supervised task. **T100, T110, T120 and T130 are DONE.** The CO2 line-by-line conventions are frozen in SPECTROSCOPY_SPEC.md (D052), but no absorption code exists yet.
+Task ID: none — awaiting next supervised task. **T100–T140 are DONE.** The independent-line CO2 Voigt kernel is validated for synthetic lines (D053). No real line data has been processed yet.
 
-Objective (immediate): the operator authorizes **T140**, the validated single-line / small-line-set CO2 Voigt kernel against analytic/high-precision oracles (TASK_QUEUE.md). Open supervised items that do not block T140:
-- acquire the HITEMP2024 CO2 miniset (login; SPECTROSCOPY_SPEC.md §12);
-- place the TIPS2025 files under `data/raw/`;
-- review HITRAN data redistribution terms (THIRD_PARTY_NOTICES.md, HUMAN REVIEW REQUIRED).
+Objective (immediate): **T150** (HITEMP2024/TIPS2025 miniset ingestion and narrow-window cross-section) is BLOCKED on the T130 DATA_PENDING items, all of which are the operator's:
+- supervised HITEMP extraction (HITRANonline login; SPECTROSCOPY_SPEC.md §12);
+- TIPS2025 placement under `data/raw/`;
+- HITRAN redistribution-terms review (THIRD_PARTY_NOTICES.md, HUMAN REVIEW REQUIRED).
 
 Status: idle, awaiting operator instruction.
 
-Expected validation: none pending for T100/T110/T120/T130.
+Expected validation: none pending for T100–T140.
 
-Files/modules involved this task (T130/D052):
-- new: `SPECTROSCOPY_SPEC.md`, `src/venus_rt/spectroscopy/{units,co2_isotopologues,hitran_par}.py`, `tests/spectroscopy/test_spectroscopy_spec_helpers.py`, `tests/spectroscopy/fixtures/{synthetic_co2_hitran160.par,README.md}`, `literature/files/PROVENANCE_spectroscopy_web_sources_2026-09-23.md`;
-- modified: `src/venus_rt/physics/constants.py` (N_A added, docstring), `src/venus_rt/spectroscopy/__init__.py` (docstring), and the records above.
-- No third-party package installed; no raw data written.
+Files/modules involved this task (T140/D053):
+- new: `src/venus_rt/spectroscopy/{partition_function,line_intensity,broadening,voigt,absorption}.py`, `src/venus_rt/validation/spectroscopy_oracle.py`, `tests/spectroscopy/test_co2_voigt_kernel.py`, `experiments/scripts/run_t140_co2_voigt_kernel_validation.py`, `results/runs/T140_co2_voigt_kernel_validation_20260923T122023Z/`;
+- modified: SPECTROSCOPY_SPEC.md, TASK_QUEUE.md, DECISIONS.md, VALIDATION_MATRIX.md, this file.
+- No existing production module was modified. No package installed. No raw or third-party data read or committed.
 
 Provenance note (preserved): the T110 artifact `T110_thermal_surface_boundary_validation_20260923T081232Z` was generated with a dirty work tree on top of `5ebd30f`, before the T110 commit `18e6e1a`. The T120 artifact was likewise generated with the dirty tree on `18e6e1a` before the T120 commit. History is not rewritten.
 

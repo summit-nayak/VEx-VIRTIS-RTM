@@ -2745,3 +2745,95 @@ Reversible?: Yes. All additions are new files, plus one added constant (N_A) and
 Human approval required?: Performed under explicit human-operator instruction (Step 104/T130). Open HUMAN REVIEW items: HITRAN data redistribution terms; supervised acquisition of the HITEMP miniset and TIPS files into `data/raw/`.
 
 References: SPECTROSCOPY_SPEC.md; REFERENCES.md (BIPM2019SIBrochure, Hargreaves2025HITEMPCO2, HITRANonlineHITEMP, HITRANonlineDefinitions, HITRANonlineIsoMeta, Gamache2025TIPS, Gordon2026HITRAN2024, Terragni2025CIA, RFMIsotopologueNotes, HAPI_v1.3.0.0); `literature/files/PROVENANCE_spectroscopy_web_sources_2026-09-23.md`.
+
+## D053 — Step 105/T140: validated independent-line CO2 Voigt absorption kernel — new spectroscopy modules; no validation-level change (V4 PASS, V4.1 PASS, V5 NOT_STARTED)
+
+Date: 2026-09-23
+
+Status: ACCEPTED
+
+Question: Can the T130 conventions (SPECTROSCOPY_SPEC.md §6-§10) be implemented as a line-by-line kernel? The chain is Q(T) → S(T) → sigma_G → gamma_L → normalized Voigt → cross section → number-density alpha → homogeneous-path tau. Is each stage independently validated to numerical precision, without any HITEMP/TIPS data?
+
+Decision: Add five modules under `src/venus_rt/spectroscopy/` (API table in SPECTROSCOPY_SPEC.md §15.1):
+- `partition_function.py`: immutable linear-interpolation table; never extrapolates.
+- `line_intensity.py`: log-domain S(T)/S_ref with stable `ln(1−e^−x)`; abundance modes as a separate factor.
+- `broadening.py`: sigma_G stored, per-isotopologue mass, exact N_A; baseline gamma_L with explicit Pa→atm and n_air on both terms.
+- `voigt.py`: `wofz`, untruncated, never clipped.
+- `absorption.py`: `SpectralLine`/`LineState`; no pressure shift; mandatory keyword-only wing cutoff, no renormalization; per-line cutoff slices; independent-line superposition with **no line mixing**; alpha and tau in cm and m routes.
+
+**No T130 convention was changed.** Everything is implemented exactly as frozen in D052. `T_ref` and `c2` come only from `units` (AST/text-checked).
+
+**Independent oracles:** `src/venus_rt/validation/spectroscopy_oracle.py`, which imports no `venus_rt` code:
+- 50-digit `decimal` routines for Q interpolation, the direct (non-log) S(T)/S_ref, sigma_G, gamma_L and n;
+- a numerical Gaussian⊗Lorentzian convolution by `scipy.integrate.quad`, independent of the Faddeeva function.
+
+**Pre-registered tolerances** (module docstring of `tests/spectroscopy/test_co2_voigt_kernel.py`):
+- S(T): `1e-14·(1+|a|+|ln r|)`;
+- widths and n: `1e-14`;
+- Voigt vs convolution: `1e-9`;
+- Gaussian limit: `1e-13`;
+- areas: `1e-10`;
+- tau routes: `1e-15`.
+
+Disclosure: before the Voigt test was written, a short feasibility probe compared `wofz` with the convolution oracle (agreement ~1e-15). The 1e-9 tolerance had already been fixed from the quadrature's expected accuracy and was not tightened after the probe.
+
+**Results** (run `T140_co2_voigt_kernel_validation_20260923T122023Z`, PASS; full table in SPECTROSCOPY_SPEC.md §15.2):
+
+| Check | Result |
+| --- | --- |
+| S(T) vs oracle (504 points, 100–3000 K, E'' 0–10000 cm^-1) | max rel 1.5e-14 (1.8e-16 × cond) |
+| S(T_ref) = S_ref | exact |
+| sigma_G, gamma_L, n vs oracle | ≤ 3.3e-16 |
+| Voigt vs convolution | 1.6e-15 |
+| Gaussian limit | 2.2e-14 |
+| Lorentz-dominated deviation | ≤ 1e-6 = O((σ/γ)²) |
+| Untruncated area | ≤ 4.4e-16 |
+| ∫σ_line/S − 1 | ≤ 7.3e-11 (see precision note) |
+| Cutoff convergence | missing area → 2γ/(πW) within 1% at W = 1000 widths |
+| Grid convergence | second order, separated from the cutoff error |
+| tau cm vs m | 1.7e-16 |
+| Abundance double-count negative control | detected (factor 0.9) |
+| Single-line end-to-end | ≤ 8.9e-16 |
+| Line-set superposition / permutation / duplicate / out-of-cutoff | 0 / 1.2e-16 / 5.9e-17 / exactly 0 |
+| T100 bridge | finite, correct shapes |
+
+A supplementary mutation check (9 deliberate defects) confirmed that every defect is detected. 102 new tests.
+
+**Two test-assumption corrections (not code or tolerance-on-physics changes):**
+
+The partition-interpolation order check first used an unjustified observed-order band of 1.9–2.1, then 1.8–2.2. For the √T-containing synthetic Q, Q'' changes sign near 214 K and the worst-case midpoint moves with h, so the finite-h order drifts (1.77–1.89).
+
+This was classified as IMPLEMENTATION_ERROR (in the test's own assumption). It was replaced by:
+- the rigorous bound `err ≤ h²/8·max|Q''|/Q` over the worst cell, for the nonlinear Q;
+- an exact second-order identity `err = c h²/4` on a constant-curvature quadratic Q.
+
+Both pass. No production code changed, and no tolerance on a physical/spectroscopic quantity was weakened.
+
+**Precision finding.** The pure-Doppler ∫σ_line/S − 1 = −7.3e-11 comes from float64 rounding of the ABSOLUTE wavenumber (eps·ν ≈ 2e-12 cm^-1 versus sigma_G ≈ 7e-3 cm^-1). The same line centred at 0 integrates to 2.2e-16. This is a representation floor, not a profile error. It is recorded in SPECTROSCOPY_SPEC.md §15.2.
+
+**No HITEMP/TIPS data** was used, read or required. The scratch `q7.txt` diagnostic (T140 instruction 44, optional) was NOT performed, because HITRAN redistribution/usage terms are still unreviewed. T130 DATA_PENDING is unchanged.
+
+**Validation ladder:** no change. V4 PASS, V4.1 PASS, V5 NOT_STARTED. The VALIDATION_MATRIX.md V7 row (spectroscopy validation against an independent dataset) is annotated only and remains NOT_STARTED.
+
+Permitted claim (verbatim): "The independent-line CO2 spectroscopy kernel reproduces the specified temperature-scaled line intensity, Doppler/Lorentz widths, normalized Voigt profile, integrated line strength, absorption coefficient, and homogeneous-path optical depth for synthetic/frozen test cases to numerical precision."
+
+NOT claimed: Venus spectroscopic fidelity, line mixing, high-pressure non-Voigt behaviour, CO2 far-wing physics, continuum, CIA, dense-gas corrections, any HITEMP2024 content.
+
+Alternatives rejected:
+- Renormalizing truncated lines.
+- A default wing cutoff.
+- Applying `delta_air`.
+- A separate self temperature exponent.
+- A pseudo-Voigt approximation.
+- Validating `wofz` against itself.
+- Building `(n_lines, n_grid)` matrices.
+- numba/multiprocessing.
+- Reading the scratch TIPS file.
+
+Required validation: `tests/spectroscopy/test_co2_voigt_kernel.py` (102 tests); `experiments/scripts/run_t140_co2_voigt_kernel_validation.py`; T130/T120/T110/T100 and full-suite regressions.
+
+Reversible?: Yes. The kernel modules, the oracle, the tests and the script are new files, and the spec and records were extended. No existing production module was modified.
+
+Human approval required?: Performed under explicit human-operator instruction (Step 105/T140). The T130 open items (HITEMP acquisition, TIPS placement, HITRAN terms review) remain HUMAN REVIEW REQUIRED.
+
+References: SPECTROSCOPY_SPEC.md §6-§10, §15-§16; D052.

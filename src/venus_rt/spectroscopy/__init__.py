@@ -9,6 +9,8 @@ Development stage: CLAUDE.md §3 stages 8-9. T130 (DECISIONS.md D052) froze the
 CO2 line-by-line conventions in SPECTROSCOPY_SPEC.md and added only helpers:
 `units` (unit/coordinate conversions, c2), `co2_isotopologues` (isotopologue
 table, abundance renormalization) and `hitran_par` (160-character record
-parser). No line intensity scaling, line profile or absorption coefficient
-exists yet (T140).
+parser). T140 (DECISIONS.md D053) added the validated independent-line Voigt
+kernel: `partition_function`, `line_intensity`, `broadening`, `voigt`,
+`absorption` (synthetic-line validation only; no line mixing, continuum or CIA;
+no Venus spectroscopic fidelity claimed).
 """

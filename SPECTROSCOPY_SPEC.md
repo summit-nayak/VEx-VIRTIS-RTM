@@ -1,8 +1,10 @@
-# CO2 Line-by-Line Spectroscopy Specification — T130 (frozen conventions for the future LBL absorber)
+# CO2 Line-by-Line Spectroscopy Specification — T130 conventions + T140 validated kernel
 
 Frozen specification (T130, DECISIONS.md D052) for the CO2 line-by-line
 absorption that later tasks (T140 onward) will implement. It plays the
 same role for spectroscopy that THERMAL_RT_SPEC.md plays for thermal RT.
+
+**Update (T140/D053):** the kernel specified here now exists and is validated for synthetic lines; see §15. The paragraph below describes T130 as it was.
 
 **Scope of T130: specification and provenance only.** No production
 absorption coefficient, opacity spectrum, line profile or `S(T)` code
@@ -265,7 +267,7 @@ SI metres enter only at the single explicit boundary
 `units.cross_section_cm2_to_m2`). No formula mixes cm and m internally.
 Layer thicknesses for Venus are NOT chosen here.
 
-Ideal-gas number density is a baseline assumption. Its adequacy near
+Ideal-gas number density is a baseline assumption. Its adequacy at
 near-surface Venus conditions is **EVIDENCE REQUIRED**.
 
 ### 10.3 Line-wing cutoff policy (frozen)
@@ -317,20 +319,104 @@ Venus spectroscopic fidelity.
 | Terrestrial isotope ratios (mode A) | isotopologue band strengths not Venus-specific | mode B with sourced Venus ratios, a later task |
 | LTE assumed | — | tracked in CLAUDE.md §7 |
 
-## 14. Next task (not begun by T130)
+## 14. Next task after T130 — DONE as T140
 
-**T140 — validated single-line / small-line-set CO2 Voigt absorption
-kernel.** Against independent analytic/high-precision oracles, before any
-large HITEMP range is handled, T140 must validate:
-- temperature-scaled `S(T)` (§6.1, with TIPS interpolation error quantified);
-- Doppler `sigma_G` (§7);
-- `gamma_L` (§8);
-- normalized Voigt area and its Gaussian/Lorentzian limits (§10.1);
-- cross section and `∫ sigma_line dnu = S(T)`;
-- number-density `alpha`;
-- optical depth;
-- cutoff convergence against the analytic truncated-Lorentzian fraction (§10.3).
+T140 (DECISIONS.md D053) implemented and validated the kernel specified
+here; see §15. No T130 convention was changed.
 
-The first validation case is a single 626 line from the synthetic
-fixture or hand-specified parameters, which does not depend on the
-DATA_PENDING miniset.
+## 15. T140 — validated independent-line Voigt kernel (DECISIONS.md D053)
+
+### 15.1 Modules (`src/venus_rt/spectroscopy/`)
+
+| Module | Public API | Implements |
+| --- | --- | --- |
+| `partition_function.py` | `PartitionFunctionTable(temperature_grid_k, q_values)`, `.q(T)` | §6.2: immutable table; strictly increasing T > 0, Q > 0; linear interpolation; out-of-range raises `ValueError` (never extrapolated) |
+| `line_intensity.py` | `line_intensity_ratio`, `line_intensity_at_temperature`, `abundance_scale`, mode constants | §6.1 in the log domain for r = S/S_ref, with `L(x) = ln(1−e^−x)` via `log(−expm1(−x))` (x ≤ ln 2) or `log1p(−e^−x)`; underflow gives exactly 0.0, never NaN; `E'' < 0` rejected. §6.3 modes: native = 1, renormalized = a_planet/I_a (required, no default) |
+| `broadening.py` | `doppler_sigma_cm_inv`, `doppler_hwhm_from_sigma`, `lorentz_hwhm_cm_inv`, `GAUSSIAN_HWHM_PER_SIGMA` | §7 (sigma_G stored; isotopologue mass; exact N_A) and §8 (baseline, n_air on both terms, Pa → atm explicit, `0 <= p_co2 <= p_total`) |
+| `voigt.py` | `voigt_profile(nu, nu_center, sigma_G, gamma_L)` | §10.1 via `scipy.special.wofz`; untruncated; never clipped (negative or non-finite raises) |
+| `absorption.py` | `SpectralLine`, `spectral_line_from_par_record`, `LineState`, `line_state`, `validate_wavenumber_grid`, `line_cross_section`, `line_set_cross_section`, `absorption_coefficient_cm_inv`, `optical_depth_from_alpha_cm_inv`, `optical_depth_from_alpha_m_inv`, `PRESSURE_SHIFT_POLICY` | §9 (nu_center = nu0, `pressure_shift_applied=False`), §10.2-§10.3 (mandatory keyword-only W, no renormalization, per-line cutoff slices so no (n_lines, n_grid) array); independent-line superposition, **no line mixing** |
+
+The number density uses the existing T130 helper
+`units.ideal_gas_number_density_per_cm3`. Grids must be 1-D, finite,
+> 0 and strictly increasing; they are never sorted implicitly. The
+modules import nothing from Venus profiles, T100/T110/T120, the Korkin
+stack or ARTS (AST-tested).
+
+**Oracles:** `src/venus_rt/validation/spectroscopy_oracle.py`, which
+imports no `venus_rt` code:
+- 50-digit `decimal` routines for linear Q interpolation, S(T)/S_ref (direct, not log-domain), sigma_G, gamma_L and n;
+- a numerical Gaussian⊗Lorentzian convolution (`scipy.integrate.quad`) for the Voigt profile, independent of `wofz`.
+
+### 15.2 Validation record
+
+Run: `results/runs/T140_co2_voigt_kernel_validation_20260923T122023Z/`
+(PASS). Tests: `tests/spectroscopy/test_co2_voigt_kernel.py` (102 tests).
+Inputs are synthetic only: the T130 fixture lines plus hand-specified
+626 lines, and a synthetic Q(T) = 1 + 0.9T + 2e-4T² + 5√T that is NOT a
+real partition function. **No HITEMP or TIPS data was used or required.**
+
+| Check | Result (tolerance) |
+| --- | --- |
+| Q interpolation: nodes, midpoints, linear-Q exactness, out-of-range | exact; rejected |
+| Q interpolation error, nonlinear synthetic Q, max rel at midpoints for h = 1/2/5/10/25 K | 7.3e-7 / 2.9e-6 / 1.7e-5 / 6.4e-5 / 3.2e-4 (a numerical-interpolation error, reported separately; within the rigorous `h²/8·max|Q''|` bound; exactly `c h²/4` for a quadratic Q) |
+| S(T)/S_ref vs 50-digit oracle, 504 points (T 100–3000 K, nu0 500–10500 cm^-1, E'' 0–10000 cm^-1) | max rel 1.5e-14; max rel/(1+|a|+|ln r|) = 1.8e-16 (≤ 1e-14·cond) |
+| S(T_ref) = S_ref | exact (0.0) |
+| sigma_G vs oracle (626, 838; 100–3000 K) | 2.2e-16 (≤ 1e-14); sigma_G(626, 9803.92 cm^-1, 735 K) = 0.0121888784 cm^-1; 838/626 = sqrt(M626/M838) |
+| gamma_L vs oracle; limits A–E (zero p, pure CO2, no CO2, doubling, (296/T)^n_air) | 2.2e-16; all exact |
+| Voigt vs convolution oracle (Gaussian-dominated, comparable, Lorentz-dominated; centre to 100 widths) | max rel 1.6e-15, max abs 2.1e-14 cm (≤ 1e-9) |
+| Gaussian limit (gamma_L = 0) | 2.2e-14 (≤ 1e-13) |
+| Lorentz-dominated diagnostic (sigma/gamma = 1e-3) | deviation from the pure Lorentzian ≤ 1.0e-6, the expected O((sigma/gamma)²) |
+| Untruncated area − 1 (3 regimes, centred at 0) | ≤ 4.4e-16 |
+| ∫sigma_line dnu / S(T) − 1 (5 T/p cases, line at 9803.92 cm^-1) | ≤ 7.3e-11 (≤ 1e-10); see precision note below |
+| Wing-cutoff convergence (W = 1…1000 × (sigma_G + gamma_L)) | missing area decreases monotonically (e.g. 735 K, 1 atm: 0.44 → 5.1e-4), matching the Lorentzian tail 2γ/(πW) to within 1% at W = 1000 widths; never renormalized |
+| Grid convergence (fixed W = 50 widths; trapezoid vs quadrature of the same truncated line) | second order (observed 2.00–2.02 once the core is resolved; 4.0e-10 at 4097 points); the cutoff error (1.0e-2) is reported separately |
+| Number density vs oracle | 3.3e-16 |
+| alpha SI boundary | exact factor 100 |
+| tau cm-route vs m-route | 1.7e-16 (≤ 1e-15) |
+| Abundance double-count negative control | wrong/correct = a_planet = 0.9 exactly (detected) |
+| Single-line end-to-end oracle (Q, S, sigma_G, gamma_L, n, sigma_line, tau) | ≤ 8.9e-16 |
+| Line set (8 lines): superposition / permutation / duplicate / 4 lines outside every cutoff | 0.0 / 1.2e-16 / 5.9e-17 / exactly 0 |
+| T100 bridge (3 synthetic layers, `delta_tau[layer, spectral]`, T120 Planck source in cm^-1) | shapes correct, finite, non-negative. Software bridge only. |
+| Mutation check (not part of the suite): HWHM stored as sigma, n_air on the air term only, bar as atm, wrong Voigt normalization, FWHM as HWHM, dropped stimulated-emission denominator, HITRAN-rounded c2, asymmetric cutoff, spurious shift | each detected (1–25 failing tests) |
+
+**Precision note (a numerical finding, not a defect).** The −7.3e-11
+area error of the pure-Doppler case comes from evaluating a very narrow
+line (sigma_G ≈ 7e-3 cm^-1) on an ABSOLUTE wavenumber coordinate near
+9804 cm^-1. Double-precision rounding of nu (≈ eps·nu ≈ 2e-12 cm^-1)
+is ~3e-10 of sigma_G. The same line centred at 0 integrates to
+2.2e-16. This floor applies to any float64 evaluation on absolute cm^-1
+grids and is far below every physical uncertainty. It is recorded here,
+not hidden.
+
+### 15.3 Scope (repeated prominently)
+
+**Passing T140 does NOT mean the independent-line Voigt profile is
+sufficient for Venus.** T140 validates spectroscopy NUMERICS for
+synthetic lines only. It does not validate:
+- line mixing (absent);
+- high-pressure non-Voigt behaviour;
+- CO2 far-wing physics;
+- continuum;
+- CIA;
+- dense-gas (non-ideal) corrections;
+- any HITEMP2024 content;
+- Venus isotope ratios.
+
+Permitted claim (verbatim): "The independent-line CO2 spectroscopy
+kernel reproduces the specified temperature-scaled line intensity,
+Doppler/Lorentz widths, normalized Voigt profile, integrated line
+strength, absorption coefficient, and homogeneous-path optical depth for
+synthetic/frozen test cases to numerical precision."
+
+## 16. Next spectroscopy task (not begun by T140)
+
+**T150 — HITEMP2024/TIPS2025 miniset ingestion and narrow-window
+cross-section.** This is blocked on the T130 DATA_PENDING items (§12:
+supervised HITEMP extraction with a HITRANonline login, placement of the
+TIPS2025 files, and review of HITRAN redistribution terms). Once those
+are resolved, T150 would:
+- parse the 9700–9900 cm^-1 extract with `hitran_par`;
+- confirm the `0`/`A`/`B` codes and whether any `E'' < 0` lines exist;
+- build TIPS2025 `PartitionFunctionTable`s;
+- compute 626 and all-isotopologue cross sections in the 9790–9820 cm^-1 interval with documented W convergence;
+- test the linear-interpolation error on the real 1 K TIPS grid.

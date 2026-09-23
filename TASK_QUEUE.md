@@ -1435,7 +1435,7 @@ New helpers `src/venus_rt/spectroscopy/{units,co2_isotopologues,hitran_par}.py` 
 
 ### T140 — Validated single-line / small-line-set CO2 Voigt absorption kernel
 
-Status: BACKLOG (next; NOT begun)
+Status: DONE
 
 Priority: P1
 
@@ -1458,6 +1458,41 @@ Objective: implement the SPECTROSCOPY_SPEC.md conventions for one or a few 626 l
 - wing-cutoff convergence against the analytic truncated-Lorentzian fraction.
 
 Human-review triggers: any need for Venus isotope ratios, a physical far-wing model, line mixing, or committing HITRAN data.
+
+**Completed** (D053): new `src/venus_rt/spectroscopy/{partition_function,line_intensity,broadening,voigt,absorption}.py` and the independent oracle `src/venus_rt/validation/spectroscopy_oracle.py` (50-digit `decimal` + numerical Gaussian⊗Lorentzian convolution). No T130 convention was changed. Results (tolerances fixed before running):
+- S(T) max rel 1.5e-14 over 504 oracle points; S(T_ref) exact;
+- sigma_G, gamma_L, n ≤ 3.3e-16;
+- Voigt vs convolution 1.6e-15; Gaussian limit 2.2e-14;
+- ∫σ_line/S − 1 ≤ 7.3e-11 (a float64 absolute-wavenumber floor, documented);
+- cutoff convergence matches 2γ/(πW); grid convergence second order, separated from the cutoff error;
+- tau cm vs m 1.7e-16; abundance double-count detected;
+- single-line end-to-end ≤ 8.9e-16; line-set superposition exact;
+- T100 bridge finite.
+
+102 new tests; artifact `results/runs/T140_co2_voigt_kernel_validation_20260923T122023Z/` (PASS). No HITEMP/TIPS data used. VALIDATION_MATRIX.md: V4/V4.1 PASS, V5 NOT_STARTED unchanged; V7 annotated only. Permitted claim (verbatim, D053): "The independent-line CO2 spectroscopy kernel reproduces the specified temperature-scaled line intensity, Doppler/Lorentz widths, normalized Voigt profile, integrated line strength, absorption coefficient, and homogeneous-path optical depth for synthetic/frozen test cases to numerical precision." No Venus spectroscopic fidelity is claimed.
+
+---
+
+### T150 — HITEMP2024/TIPS2025 miniset ingestion and narrow-window cross-section
+
+Status: BLOCKED (on T130 DATA_PENDING: supervised HITEMP extraction with a HITRANonline login, TIPS2025 file placement under `data/raw/`, HITRAN redistribution-terms review). NOT begun.
+
+Priority: P1
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: Spectroscopy (CLAUDE.md §3 stage 8)
+
+Prerequisites: T140 (D053); resolution of the SPECTROSCOPY_SPEC.md §12 items.
+
+Objective:
+- parse the 9700–9900 cm^-1 HITEMP2024 extract; confirm the `0`/`A`/`B` isotopologue codes and whether any `E'' < 0` lines exist;
+- build TIPS2025 `PartitionFunctionTable`s and quantify the linear-interpolation error on the real 1 K grid;
+- compute 626 and all-isotopologue cross sections over 9790–9820 cm^-1, with documented wing-cutoff convergence.
+
+No Venus fidelity claim.
 
 ---
 
