@@ -1,12 +1,13 @@
-# Thermal Radiative-Transfer Specification — T100 (non-scattering absorption-only stage)
+# Thermal Radiative-Transfer Specification — T100/T110 (non-scattering absorption-only stage + opaque Lambertian surface boundary)
 
 Frozen specification for the thermal RT development track (CLAUDE.md §3
-stages 5+), analogous in role to `tests/korkin/BENCHMARK_SPEC.md`/
+stages 5-6), analogous in role to `tests/korkin/BENCHMARK_SPEC.md`/
 `tests/korkin/MULTILAYER_BENCHMARK_SPEC.md` for the solar/Korkin GSIT
 track. This document freezes the governing equation, coordinate
 convention, spectral-array shapes, and validation record for
 `src/venus_rt/rt/thermal/absorption_only.py` (T100, TASK_QUEUE.md,
-DECISIONS.md D049).
+DECISIONS.md D049) and `src/venus_rt/rt/thermal/surface_boundary.py`
+(T110, TASK_QUEUE.md, DECISIONS.md D050).
 
 ---
 
@@ -145,10 +146,139 @@ CO2 spectroscopy validity, LTE validity for Venus, continuum/CIA
 validity, cloud thermal scattering, surface-emissivity retrieval
 validity, ARTS/PyARTS agreement.
 
-## 9. Next thermal-track task (not begun by T100)
+## 9. T110 — opaque Lambertian thermal surface boundary
 
-T110 — Thermal surface boundary (CLAUDE.md §3 stage 6): construct a
-physical BOA boundary condition (surface temperature, emissivity,
-reflected downwelling thermal radiation) to feed into T100's own
-`I_BOA` input, validated against vacuum/black-surface/isothermal
-limiting cases.
+T110 implements the physical BOA boundary condition for an opaque
+Lambertian surface (CLAUDE.md §3 stage 6): thermal emission plus
+Lambertian reflection of downwelling thermal atmospheric radiation. It
+does **not** implement a Planck function — `B_surface` is a plain
+CALLER-SUPPLIED spectral radiance array (a later, separate task maps
+`surface_temperature -> B_surface`). It does **not** compute atmospheric
+transport of any kind — T100 (or a later thermal-scattering solver)
+supplies the downwelling field/flux this module consumes.
+
+### 9.1 Governing boundary equation
+
+For an opaque Lambertian surface with spectral emissivity `epsilon`
+(`0 <= epsilon <= 1`), Kirchhoff's law gives the spectral hemispherical
+reflectivity `rho = 1 - epsilon` (frozen — no independent reflectivity
+parameter is supported). For downwelling hemispheric spectral irradiance
+`F_down`, the upward Lambertian spectral radiance (isotropic over the
+upward hemisphere) is:
+
+    I_up_surface = epsilon * B_surface + rho * F_down / pi
+
+This `/pi` is standard Lambertian-BRDF radiometry (`I_reflected =
+rho*F_down/pi`) — it is architecturally and numerically UNRELATED to
+T030/T040's own `I0=2*pi` internal solar-RT normalization or the
+`/2*pi` benchmark-output unit-flux conversion
+(`internal_intensity_to_unit_toa_flux`, T030N/D032). Those live
+entirely inside the solar/Korkin GSIT stack, never imported here.
+
+### 9.2 Hemispheric downward flux from a discrete angular field
+
+For an azimuth-symmetric downward radiance field, `F_down = 2*pi *
+integral_0^1 mu*I_down(mu) dmu`. With a hemisphere quadrature satisfying
+`sum(w_hemisphere) == 1` (the same convention T030C's own
+`double_gauss_hemisphere_quadrature` establishes, reused here only as a
+NUMERIC CONVENTION, never as a code/type dependency):
+
+    F_down ~= 2*pi * sum_j(w_j * mu_j * I_down_j)
+
+so the reflected radiance becomes `I_reflected ~= 2*rho*sum_j(w_j*mu_j
+*I_down_j)`. The leading factor `2` traces ENTIRELY to `2*pi /
+Lambertian pi` (a physical radiometric identity, true regardless of any
+RT normalization convention) — a numeric coincidence with, not the same
+physics as, T030L3's own `2*rho*sum(...)` BOA-boundary formula
+(T030J/D023, whose own `2` traces to the arbitrary internal
+`I0=2*pi` solar-flux normalization).
+
+### 9.3 Spectral-array conventions
+
+    epsilon.shape    = (n_spectral,) or scalar (broadcast explicitly)
+    B_surface.shape  = (n_spectral,)
+    F_down.shape     = (n_spectral,)
+    I_down.shape     = (n_mu, n_spectral)   (quadrature-based API only)
+
+`B_surface`/`I_down` are spectral RADIANCE; `F_down` is spectral
+IRRADIANCE/FLUX; `I_up_surface` is spectral RADIANCE. No assumption is
+made about per-wavelength/per-wavenumber/per-frequency convention — only
+dimensional consistency between the caller's own inputs is required.
+
+### 9.4 Domain validation (explicit choices)
+
+* `epsilon`: finite, `0 <= epsilon <= 1`, never silently clipped.
+* `B_surface`/`F_down`/`I_down`: finite, `>= 0` — same non-negative-
+  radiance/flux policy as T100 (D049), rejected rather than silently
+  propagated.
+* `mu_hemisphere`: finite, `0 < mu <= 1` (downward hemisphere direction
+  magnitudes); `w_hemisphere`: finite, strictly positive,
+  `sum(w_hemisphere) == 1`.
+* No Boltzmann constant, Planck constant, speed of light, temperature
+  input used in an equation, or wavelength/wavenumber conversion exists
+  anywhere in this module — verified structurally
+  (`test_no_solar_benchmark_normalization_or_planck_dependency`, an
+  AST-based check).
+
+### 9.5 Analytic limits (hard invariants)
+
+* **Black surface** (`epsilon=1`): `rho=0`, `I_up_surface=B_surface`
+  independent of `F_down`.
+* **Perfect reflector** (`epsilon=0`): `rho=1`,
+  `I_up_surface=F_down/pi` (`=2*sum(w*mu*I_down)` for the quadrature
+  form). Surface emission vanishes.
+* **No downwelling** (`F_down=0`): `I_up_surface=epsilon*B_surface`.
+* **Isothermal equilibrium** (Kirchhoff/detailed balance): if the
+  downwelling field is isotropic and equal to `B_surface`, then
+  `F_down=pi*B_surface` and `I_up_surface=B_surface` for ANY
+  `0<=epsilon<=1`.
+* **Surface energy conservation**: `pi*I_up_surface ==
+  pi*epsilon*B_surface + rho*F_down` for every spectral point.
+
+### 9.6 Validation record (T110, DECISIONS.md D050)
+
+See DECISIONS.md D050 for the full record. Summary:
+
+| Check | Result |
+| --- | --- |
+| Black-surface limit (flux + quadrature APIs) | exact, `0.0` |
+| Perfectly-reflecting limit (flux + quadrature APIs) | exact, `0.0` |
+| No-downwelling limit | exact, `0.0` |
+| Isothermal equilibrium (flux API, epsilon in [0,1]) | exact, `0.0` |
+| Isothermal equilibrium (quadrature API, ng1 in {1,2,4,8}) | `<1e-10` |
+| Constant-field quadrature flux identity `F_down=pi*B` | `<1e-10` |
+| Surface hemispheric-flux conservation | `<1e-11` |
+| Quadrature convergence vs. analytic `a+b*mu+c*mu^2` oracle | exact (`<1e-14`) for `ng1>=2`; non-exact for `ng1=1` on a nontrivial field (genuine convergence demonstrated) |
+| Flux-based / quadrature-based API equivalence | `<1e-13` |
+| Kirchhoff negative control (`rho != 1-epsilon`, test-only) | equilibrium detectably broken, `O(1)` |
+| `/(2*pi)` negative control (test-only) | equilibrium and flux conservation both detectably broken, `O(1)` |
+| Linearity in `B_surface`/`F_down` at fixed `epsilon` | `<1e-11` |
+| Spectral-emissivity independence | confirmed, no cross-spectral-point coupling |
+| Immutability (inputs unmutated, outputs read-only) | confirmed |
+| Architectural independence (no solar/Korkin normalization or Planck/Boltzmann symbol) | confirmed (AST-based check) |
+| T100+T110 bridge: vacuum + black surface | exact, `0.0` |
+| T100+T110 bridge: vacuum + grey surface + zero space radiance | exact, `0.0` |
+| T100+T110 bridge: full isothermal atmosphere/surface equilibrium | `<1e-10` |
+| T100+T110 bridge: cold space (nonzero downwelling BOA/reflected flux/non-negative TOA-up) | confirmed |
+
+**VALIDATION_MATRIX.md V4 status unchanged (PASS); V5 status unchanged
+(NOT_STARTED)** — T110 is a thermal-physics building block under the
+already-validated V4 gate, not a new validation-ladder promotion.
+
+Permitted claim (verbatim, no stronger wording): "The opaque Lambertian
+thermal surface boundary satisfies Kirchhoff consistency, hemispheric
+flux conservation, and the vacuum/isothermal analytic limits in physical
+radiance units."
+
+Not yet claimed: Planck-law validation, Venus surface-emissivity
+retrieval validity, spectral-emissivity interpretation from VIRTIS,
+cloud/scattering thermal validity, ARTS agreement.
+
+## 10. Next thermal-track task (not begun by T110)
+
+A future task maps `surface_temperature -> B_surface` (the Planck
+function), with explicit spectral-unit validation, kept separate so
+Planck-unit conventions never contaminate T110's own boundary-condition
+validation. Thermal scattering (H2SO4 aerosol/cloud, CLAUDE.md §3 stage
+11) and coupled surface-atmosphere iteration remain later, unstarted
+stages.
