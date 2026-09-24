@@ -2837,3 +2837,78 @@ Reversible?: Yes. The kernel modules, the oracle, the tests and the script are n
 Human approval required?: Performed under explicit human-operator instruction (Step 105/T140). The T130 open items (HITEMP acquisition, TIPS placement, HITRAN terms review) remain HUMAN REVIEW REQUIRED.
 
 References: SPECTROSCOPY_SPEC.md §6-§10, §15-§16; D052.
+
+## D054 — Step 106/T150: real HITEMP2024 + TIPS CO2-626 ingestion and first real CO2 cross sections — new `tips_loader`, `hitemp_ingest`; no validation-level change (V4 PASS, V4.1 PASS, V5 NOT_STARTED)
+
+Date: 2026-09-24
+
+Status: ACCEPTED
+
+Question: Does the validated T140 kernel correctly ingest the locally held, human-operator-supplied HITEMP2024 CO2 extract and the TIPS CO2-626 partition sums? Does it produce reproducible real 626 cross sections, absorption coefficients and homogeneous-path optical depths?
+
+Data (verified before any science; hashes in DATASET_REGISTRY.md): HITEMP2024 `02_HITEMP2024.par.bz2`; extract `02_HITEMP2024_9700.0-9900.0.par` (1,961,360 × 160-character records, ν 9700.0–9900.0 cm^-1), made by the operator with HITRANonline's `hitemp_bz2_extract.py 02_HITEMP2024.par.bz2 9700 9900`; TIPS `TIPS_2026_v1p0_py.zip` → `2.QTpy`, `molecular_data.QTmol`. All five hashes matched. **Status: LOCAL_DATA_AVAILABLE / REDISTRIBUTION_NOT_CLEARED.** The files are outside the repository and nothing from them is committed. Governance checks: no vendor file tracked or staged.
+
+Decision:
+- `src/venus_rt/spectroscopy/tips_loader.py`: restricted unpickler allowing only `numpy._core.multiarray.scalar` and `numpy.dtype` (the only globals in the vendor pickles). It validates the structure and returns the T140 `PartitionFunctionTable`. The vendor TIPS script is never executed or copied.
+- `src/venus_rt/spectroscopy/hitemp_ingest.py`: streaming around the frozen T130 parser. It provides a full-file audit that counts anomalies rather than skipping them, domain violations raise with the record index, there is no intensity threshold, and chunked accumulation is bitwise chunk-invariant.
+- `absorption.accumulate_line_set_cross_section`: an addition only (in-place form of the unchanged T140 truncation; no renormalization). **No T130/T140 physics convention changed.**
+- Production isotopologue for T150: HITEMP code `1` = 626 only. Abundance mode: database-native (S_ref unchanged, total n_CO2).
+
+Real-data findings:
+- Audit: zero anomalies of every class; ν nondecreasing. Twelve codes are present (`1`–`9`, `0`, `A`, `B`); 626 has 542,434 lines. No `E'' < 0` lines, so no exclusion policy was needed.
+- `0`/`A`/`B` are observed, but their mapping (838/837/737) is still only the secondary-source T130 mapping, merely consistent with an abundance-ordering diagnostic: **EVIDENCE REQUIRED**, and not used.
+- TIPS has 13 CO2 entries (key 13 = 646). No 13th code appears in the HITEMP extract, so 646 is absent from this line list. That is not an error.
+- TIPS 626: 5000 nodes, 1–5000 K at exactly 1 K; Q(1/296/735/5000) exact. Linear vs cubic interpolation at midpoints ≤ 1.5e-6 (100–3000 K).
+
+Validation (pre-registered in the script docstring; run `T150_real_hitemp_tips_ingestion_20260924T150707Z`, PASS):
+
+| Check | Result |
+| --- | --- |
+| Raw-substring parser oracle (16 records: first/last/interior/window/5 strongest 626) | 192 fields, 0 mismatches |
+| S(296 K) = S_ref (206 real lines) | exact (0.0) |
+| Real-line oracles, 9 lines, 296 and 735 K, 1 atm pure CO2 | S(T) 9.0e-15 (1.0e-16 × cond); sigma_G 1.4e-16; gamma_L 1.3e-16; Voigt vs convolution 1.1e-14; cross section 1.1e-14; Doppler-only vs Gaussian 2.8e-14 |
+| Streamed W=2 selection = in-memory subset of the W=10 selection | identical (13,551 lines) |
+| Chunk sizes 7 / 1000 / 1e6 and fresh-state (re-read TIPS, re-streamed file) rerun | bitwise equal |
+| Separate-process rerun (runs …145457Z and …150707Z) | every cutoff-table row, Q value and selection identical |
+| Superposition, 50 real lines, streaming vs per-line T140 sum | 0.0; 5-line oracle 4.1e-16 |
+| n (1 atm) vs oracle; alpha cm→m vs SI route; tau cm vs m; double-count control | ≤ 2.1e-16; ≤ 4.4e-16; 0.0; ratio = I_a to 2.2e-16 |
+| T100 bridge (tau from 735 K/1 atm/1 m/W=10) | shapes/finite/tau ≥ 0; isothermal black boundary 2.2e-16; one layer vs exact recurrence 0.0; two half layers vs one 5.6e-16 |
+
+First real CO2-626 spectra (9803.5–9804.5 cm^-1, dnu 0.002, pure CO2 1 atm, database-native), in the format max σ / σ(9803.921569) / ∫σ dν (cm^2 molecule^-1; cm molecule^-1):
+
+| W (cm^-1) | lines | 296 K | 735 K |
+| --- | --- | --- | --- |
+| 0.5 | 5,401 | 3.7219e-30 / 1.1852e-30 / 1.8662e-30 | 4.2632e-29 / 9.7505e-30 / 1.9870e-29 |
+| 1 | 8,119 | 3.7909e-30 / 1.2914e-30 / 1.9942e-30 | 4.3067e-29 / 1.0151e-29 / 2.0406e-29 |
+| 2 | 13,551 | 3.8570e-30 / 1.3444e-30 / 2.0606e-30 | 4.3388e-29 / 1.0462e-29 / 2.0708e-29 |
+| 5 | 29,793 | 3.8909e-30 / 1.3870e-30 / 2.1013e-30 | 4.3556e-29 / 1.0643e-29 / 2.0893e-29 |
+| 10 | 56,909 | 3.9056e-30 / 1.4014e-30 / 2.1151e-30 | 4.3611e-29 / 1.0695e-29 / 2.0944e-29 |
+
+**Computational Voigt cutoff sensitivity** (not a physical far-wing model): the last step (W 5→10) still changes σ(1.02 µm) by +1.0% at 296 K and +0.49% at 735 K, and the band integral by +0.66% and +0.25%. The sequence is monotone but NOT converged to below 1% at 296 K. This concerns only the truncated Lorentzian wings and is not a statement about Venus far-wing physics. The Doppler-only diagnostic is W-independent (1.5012e-28 max). Maxima occur at 9803.612 cm^-1.
+
+Grid sensitivity (735 K, W=2, diagnostic): common nodes bitwise identical across dnu = 0.01/0.005/0.002/0.001 (pointwise evaluation). Band integral relative to dnu = 0.001: −1.9e-5 / −2.4e-6 / −4.7e-7. The max sampled σ differs by −7.7e-4 at the coarse grids (peak sampling). The observed trapezoid order is 2.97 against the finest grid, not a clean asymptotic estimate; it is reported, not gated.
+
+1 atm pure-CO2 absorption: n = 2.4794e19 (296 K) and 9.9850e18 (735 K) molecule cm^-3. At 735 K, W=10: alpha max 4.355e-10 cm^-1 = 4.355e-8 m^-1, and the synthetic 1 m tau is 1.06e-8–4.35e-8. **The 1 m path is only a unit bridge.**
+
+**Test-assumption correction (IMPLEMENTATION_ERROR, classified before repair):** the first run `T150_real_hitemp_tips_ingestion_20260924T145457Z` FAILED one gate (Doppler-only vs Gaussian 1.17e-9 > 1e-13). Cause: the script evaluated the oracle at the nominal offset x, while production necessarily evaluates at fl(ν0 + x) near 9804 cm^-1 (ulp ≈ 1.8e-12 cm^-1; 10σ_G slope gives ≈1.5e-9). This is the T140 §15.2 absolute-wavenumber floor. The fix: the oracle is evaluated at the realized offset fl(ν0 + x) − ν0 (an exact subtraction). **Tolerances unchanged; no production code changed.** The nominal-offset differences (Voigt 1.6e-11, Gaussian 1.2e-9) are still reported as diagnostics. The failed run is preserved.
+
+Performance (informing T160): hash verification 63 s; full audit parse of 1.96M records 58–105 s; streamed 626 full-file selection 21 s; window-only stream 9 s; per-spectrum evaluation 1.5–44 s (56,909 lines at W=10 ≈ 24–39 s); peak RSS 141 MiB. No multiprocessing, numba, indexing or line store. No plot (matplotlib is not in the locked environment; nothing installed).
+
+Validation ladder: no change. T150 DONE; V4 PASS; V4.1 PASS; V5 NOT_STARTED; V7 annotation only.
+
+Permitted claim (verbatim): "The validated T140 independent-line CO2 kernel successfully ingests the locally verified HITEMP2024 CO2 and TIPS partition-function data and produces reproducible real CO2-626 cross sections, absorption coefficients, and homogeneous-path optical depths for the frozen narrow-window validation configurations."
+
+NOT claimed: Venus spectroscopic fidelity; correct high-pressure CO2 far wings; line-mixing validity; continuum/CIA completeness; ARTS agreement; VIRTIS radiance agreement; surface emissivity.
+
+Open items (HUMAN REVIEW REQUIRED):
+1. HITRAN/HITEMP/TIPS redistribution terms (unchanged).
+2. The vendor files sit under `/mnt/d/venus-rt/data/{raw,processed}/…`, not under the repo's `data/raw` → `/mnt/d/venus-rt/raw-data` symlink target. `data/RAW_MANIFEST.sha256` and its guardrail do not cover them; hashes are instead recorded in DATASET_REGISTRY.md and every run manifest. The operator should decide whether to relocate them or extend the manifest.
+3. The `0`/`A`/`B` code mapping still needs an authoritative source.
+
+Alternatives rejected: unrestricted `pickle.load`; executing the vendor TIPS script; loading all 1.96M records as objects; intensity thresholds or strong-line-only spectra; renormalizing truncated profiles; declaring a "converged" physical cutoff; 90+ bar conditions; installing matplotlib.
+
+Reversible?: Yes. New modules, tests and script, plus one additive function in `absorption.py`.
+
+Human approval required?: Performed under explicit human-operator instruction (Step 106/T150).
+
+References: SPECTROSCOPY_SPEC.md §17; D052; D053; Hargreaves2025HITEMPCO2; Gamache2025TIPS.

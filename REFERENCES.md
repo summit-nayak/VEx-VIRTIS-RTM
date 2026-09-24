@@ -143,13 +143,13 @@ DOI / identifier: 10.1016/j.jqsrt.2024.109324 (as linked from https://hitran.org
 
 Status: LOCATED. The ScienceDirect page returned HTTP 403, so the paper text was not read. The database metadata below is VERIFIED_TECHNICAL from HITRANonline's own HITEMP page (accessed 2026-09-23, raw HTML, hash in the provenance file).
 
-Local file: none.
+Local file: none in the repository. **T150 (D054):** `02_HITEMP2024.par.bz2` (SHA-256 `10dc7564…6ed6473`) and the 9700–9900 cm^-1 extract (SHA-256 `905666f6…f510c6`, 1,961,360 records) are held LOCALLY outside the repository — LOCAL_DATA_AVAILABLE / REDISTRIBUTION_NOT_CLEARED. The real file confirms 12 isotopologue codes (1–9, 0, A, B).
 
 Primary claim supported: HITEMP2024 CO2 has 12 isotopologues, 326,260,084 transitions and covers 0–17,697 cm^-1; it ships as `02_HITEMP2024.par.bz2` (6.0 GB); download requires a HITRANonline login.
 
 Relevant equation/section/table/figure/page: HITRANonline HITEMP table, CO2 row; reference [3] on that page.
 
-Used by module/config: SPECTROSCOPY_SPEC.md §1-§4, §12; T130/D052.
+Used by module/config: SPECTROSCOPY_SPEC.md §1-§4, §12, §17; T130/D052; T150/D054 (`hitemp_ingest.py`).
 
 Notes: Any statement about how the line list was generated (e.g. Q(296) consistency with TIPS2025) is EVIDENCE REQUIRED until the paper is read.
 
@@ -240,15 +240,15 @@ DOI / identifier: 10.1016/j.jqsrt.2025.109568 (as linked from https://hitran.org
 
 Status: LOCATED (citation confirmed on HITRANonline; paper text not read). HITRANonline states that it serves TIPS2025 (v3, from Zenodo) via the isotopologue-metadata page.
 
-Local file: none. `q7.txt` was fetched to scratch (SHA-256 in provenance file), not committed.
+Local file: none. `q7.txt` was fetched to scratch (SHA-256 in provenance file), not committed. **T150 (D054):** the TIPS supplementary Python package `TIPS_2026_v1p0_py.zip` (Version-v3 package; SHA-256 `44e8d955…4b962`) is held LOCALLY outside the repository, with extracted `2.QTpy` and `molecular_data.QTmol` (hashes in DATASET_REGISTRY.md). It is not committed (redistribution not cleared). CO2 626 range verified: 1–5000 K at 1 K, 5000 nodes; 13 CO2 entries including 646.
 
 Primary claim supported: the TIPS2025 partition sums are the HITRAN2024-era partition-function source; q7.txt (CO2 626) is tabulated at 1–5000 K in 1 K steps.
 
 Relevant equation/section/table/figure/page: HITRANonline supplementary page, TIPS section, Ref. [4].
 
-Used by module/config: SPECTROSCOPY_SPEC.md §6.2.
+Used by module/config: SPECTROSCOPY_SPEC.md §6.2, §17; `src/venus_rt/spectroscopy/tips_loader.py` (T150).
 
-Notes: Per-isotopologue temperature ranges beyond 626 are EVIDENCE REQUIRED.
+Notes: Per-isotopologue temperature ranges in the local package (T150): Tmax 5000 K for 626/636/828/727/838/737/646 and 3500 K for 628/627/638/637/827/837, all from 1 K (read through the restricted loader). The ranges of the HITRANonline `q*.txt` files for isotopologues other than 626 were not checked.
 
 ---
 

@@ -41,7 +41,7 @@ is allocated.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -62,6 +62,7 @@ __all__ = [
     "line_state",
     "line_cross_section",
     "line_set_cross_section",
+    "accumulate_line_set_cross_section",
     "absorption_coefficient_cm_inv",
     "optical_depth_from_alpha_cm_inv",
     "optical_depth_from_alpha_m_inv",
@@ -237,6 +238,21 @@ def line_set_cross_section(nu_grid_cm_inv, states: Sequence[LineState], *, wing_
     for state in states:
         _accumulate_line(out, grid, state, W)
     return out
+
+
+def accumulate_line_set_cross_section(
+    out: np.ndarray, nu_grid_cm_inv, states: Iterable[LineState], *, wing_cutoff_cm_inv: float
+) -> None:
+    """In-place ``out += Σ_i sigma_i(nu)`` (T150 streaming path), with the
+    same per-line truncation as `line_set_cross_section` (no
+    renormalization) and lines added in iteration order. `out` must be a
+    writable float array of the grid's shape."""
+    grid = validate_wavenumber_grid(nu_grid_cm_inv)
+    W = _validated_cutoff(wing_cutoff_cm_inv)
+    if not isinstance(out, np.ndarray) or out.shape != grid.shape or out.dtype != np.float64 or not out.flags.writeable:
+        raise ValueError("out must be a writable float64 array with the grid's shape")
+    for state in states:
+        _accumulate_line(out, grid, state, W)
 
 
 def absorption_coefficient_cm_inv(number_density_per_cm3, cross_section_cm2) -> np.ndarray:

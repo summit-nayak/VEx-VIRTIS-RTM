@@ -12,5 +12,8 @@ table, abundance renormalization) and `hitran_par` (160-character record
 parser). T140 (DECISIONS.md D053) added the validated independent-line Voigt
 kernel: `partition_function`, `line_intensity`, `broadening`, `voigt`,
 `absorption` (synthetic-line validation only; no line mixing, continuum or CIA;
-no Venus spectroscopic fidelity claimed).
+no Venus spectroscopic fidelity claimed). T150 (DECISIONS.md D054) added
+real-data ingestion: `tips_loader` (restricted TIPS pickle reader) and
+`hitemp_ingest` (streaming HITEMP audit/selection, chunked accumulation);
+vendor data stays local (redistribution not cleared).
 """

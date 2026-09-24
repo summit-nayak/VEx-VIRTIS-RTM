@@ -296,8 +296,8 @@ Three distinct concepts, never conflated:
 
 | Item | Status | Details |
 | --- | --- | --- |
-| HITEMP2024 CO2 miniset | **DATA_PENDING** | HITEMP downloads require a signed-in HITRANonline account, which is not available to autonomous work (CLAUDE.md §33, credentials). Frozen request: download `02_HITEMP2024.par.bz2` from https://hitran.org/hitemp/, then run HITEMP's documented tool `python hitemp_bz2_extract.py 02_HITEMP2024.par.bz2 9700 9900`. Target location `data/raw/spectroscopy/hitemp2024_co2/`, placed under supervision (guardrail: `data/raw/` is write-protected for the agent). Record: source URL, original filename, exact command/range, SHA-256 of both the `.bz2` and the extract (in `data/RAW_MANIFEST.sha256`), access date, database version, and a DATASET_REGISTRY.md row. Confirm the `0`/`A`/`B` isotopologue codes and any `E'' < 0` lines. No undocumented substitute source is used. |
-| TIPS2025 q7.txt (626) | fetched to scratch, **not committed** | SHA-256 `ad1c625eea7377331b829fcf51e1aa68dfa4a84f0c7c8f7b324b516535c0d480`, 1–5000 K. Awaiting supervised placement at `data/raw/spectroscopy/tips2025/` plus review of HITRANonline data-redistribution terms (THIRD_PARTY_NOTICES.md). The other 11 files have not been fetched. |
+| HITEMP2024 CO2 miniset | **RESOLVED by T150 (§17): LOCAL_DATA_AVAILABLE / REDISTRIBUTION_NOT_CLEARED** (row text below kept as the historical T130 request) | HITEMP downloads require a signed-in HITRANonline account, which is not available to autonomous work (CLAUDE.md §33, credentials). Frozen request: download `02_HITEMP2024.par.bz2` from https://hitran.org/hitemp/, then run HITEMP's documented tool `python hitemp_bz2_extract.py 02_HITEMP2024.par.bz2 9700 9900`. Target location `data/raw/spectroscopy/hitemp2024_co2/`, placed under supervision (guardrail: `data/raw/` is write-protected for the agent). Record: source URL, original filename, exact command/range, SHA-256 of both the `.bz2` and the extract (in `data/RAW_MANIFEST.sha256`), access date, database version, and a DATASET_REGISTRY.md row. Confirm the `0`/`A`/`B` isotopologue codes and any `E'' < 0` lines. No undocumented substitute source is used. |
+| TIPS2025 q7.txt (626) | fetched to scratch, **not committed**; **superseded by T150 (§17):** the TIPS 2026 v1p0 Python package is held locally (LOCAL_DATA_AVAILABLE / REDISTRIBUTION_NOT_CLEARED); its 626 Q(296) = 286.093949 agrees with the q7.txt value 286.094 recorded here | SHA-256 `ad1c625eea7377331b829fcf51e1aa68dfa4a84f0c7c8f7b324b516535c0d480`, 1–5000 K. Awaiting supervised placement at `data/raw/spectroscopy/tips2025/` plus review of HITRANonline data-redistribution terms (THIRD_PARTY_NOTICES.md). The other 11 files have not been fetched. |
 | Parser fixture | done | `tests/spectroscopy/fixtures/synthetic_co2_hitran160.par`: 5 SYNTHETIC records, SHA-256 `7a5290e4…83c9c`, no database content |
 
 ## 13. Known Venus limitations of the baseline (prominent)
@@ -408,7 +408,7 @@ Doppler/Lorentz widths, normalized Voigt profile, integrated line
 strength, absorption coefficient, and homogeneous-path optical depth for
 synthetic/frozen test cases to numerical precision."
 
-## 16. Next spectroscopy task (not begun by T140)
+## 16. Next spectroscopy task after T140 — DONE as T150 (§17, D054)
 
 **T150 — HITEMP2024/TIPS2025 miniset ingestion and narrow-window
 cross-section.** This is blocked on the T130 DATA_PENDING items (§12:
@@ -420,3 +420,43 @@ are resolved, T150 would:
 - build TIPS2025 `PartitionFunctionTable`s;
 - compute 626 and all-isotopologue cross sections in the 9790–9820 cm^-1 interval with documented W convergence;
 - test the linear-interpolation error on the real 1 K TIPS grid.
+
+## 17. T150 — real HITEMP2024 + TIPS CO2-626 ingestion (DECISIONS.md D054)
+
+**Data status: LOCAL_DATA_AVAILABLE / REDISTRIBUTION_NOT_CLEARED.** The vendor
+files live outside the repository (`/mnt/d/venus-rt/data/{raw,processed}/spectroscopy/`);
+nothing from them (records, pickles, Q tables) is committed. Hashes: DATASET_REGISTRY.md.
+This supersedes the §12 DATA_PENDING rows for the HITEMP miniset and for TIPS (now the
+`TIPS_2026_v1p0_py.zip` Version-v3 supplementary Python package, not individual `q*.txt`
+files; scientific reference unchanged, Gamache et al. 2025).
+
+### 17.1 New modules
+
+| Module | API | Notes |
+| --- | --- | --- |
+| `tips_loader.py` | `restricted_tips_unpickle`, `load_tips_molecule_metadata`, `load_tips_partition_table`, `tips_partition_table_from_mapping`, `TIPS_ALLOWED_PICKLE_GLOBALS` | Restricted unpickler: only `numpy._core.multiarray.scalar` and `numpy.dtype` (the only globals in the vendor pickles). Validates root dict, key present, numeric T/Q, finite, T > 0, Q > 0, no duplicate T; orders T ascending; returns the T140 `PartitionFunctionTable` (no extrapolation). The vendor `TIPS_2026_v1p0.py` is never executed or copied. |
+| `hitemp_ingest.py` | `iter_raw_records`, `stream_par_records`, `stream_spectral_lines`, `audit_par_file`, `cross_section_from_lines` | Streaming around the frozen T130 parser (pre-filter slices use `HITRAN_160_FIELDS`; every selected record is parsed by `parse_par_record`). Anomalies are counted or raised, never skipped; no intensity threshold. `cross_section_from_lines` materializes `LineState`s per chunk and adds lines in iteration order (bitwise chunk-invariant). |
+| `absorption.py` (addition only) | `accumulate_line_set_cross_section` | In-place accumulation with the unchanged T140 per-line truncation; no renormalization. No T140 function or convention changed. |
+
+### 17.2 Real-data findings
+
+- **Miniset audit:** 1,961,360 records, all molecule 2, ν 9700.0–9900.0 cm^-1 nondecreasing; **zero** record-length anomalies, parser failures, non-finite fields, S_ref ≤ 0, E'' < 0 (so the §4 `E'' = -1` policy is never triggered here), negative widths, non-finite n_air, or T140-domain violations. Therefore no exclusion policy was needed.
+- **Isotopologue codes present:** `1` 542,434; `2` 453,417; `3` 482,995; `4` 475,295; `5` 1,203; `6` 1,028; `7` 464; `8` 1,192; `9` 1,119; `0` 381; `A` 762; `B` 1,070 — twelve codes, exactly the T130 set.
+- **`0`/`A`/`B`:** observed. The mapping 0→838, A→837, B→737 is still the §3 secondary-source (RFM) mapping. A diagnostic (max S_ref per code ordered like the T130-mapped abundances) is consistent with it, but no local authoritative metadata confirms it: **EVIDENCE REQUIRED** before any use. T150 uses only code `1` (626).
+- **TIPS 13 vs HITEMP 12:** the TIPS package has 13 CO2 entries (keys 1–13; key k's tag equals the T130 local-ID-k AFGL code for k = 1–12, and key 13 = `646`). The HITEMP miniset contains no 13th code, so 646 is simply absent from this line list. That is not an error.
+- **TIPS 626:** mol_id 2, key `1`, Tmax 5000 K; 5000 nodes at T = 1…5000 K, spacing exactly 1 K; finite, positive, strictly increasing. Q(1) = 1.17230257, Q(296) = 286.093949, Q(735) = 1342.14426, Q(5000) = 887490.742, all exact at nodes. Q(735.5) equals manual interpolation exactly. Linear vs natural-cubic-spline interpolation at midpoints, 100–3000 K: max rel 1.5e-6 (9.4e-7 at 735.5 K). This is the §6.2 interpolation sensitivity; it is reported, not corrected.
+- **626 parameter ranges (9700–9900 cm^-1):** S_ref 1.6e-89 … 2.445e-29 cm molecule^-1; E'' 0 … 30287.175 cm^-1; gamma_air 0.0505–0.095, gamma_self 0.055–0.127 cm^-1 atm^-1 (none zero); n_air 0.65–0.76.
+
+### 17.3 Validation and first real spectra
+
+See D054 for the run ID and the full numbers. Frozen demo window: 9803.5–9804.5 cm^-1
+(contains 1.02 µm = 9803.921569 cm^-1), dnu = 0.002 cm^-1 inclusive (501 points). This
+spacing resolves the 1 atm lines (Voigt HWHM ≳ 0.06 cm^-1). The Doppler-only diagnostic
+(sigma_G ≈ 0.012 cm^-1 at 735 K) is only marginally resolved and is diagnostic only.
+Wing cutoffs W = 0.5, 1, 2, 5, 10 cm^-1 give a **computational Voigt cutoff
+sensitivity**, not a physical far-wing model. Database-native abundance mode: S_ref is
+unchanged, and n is the total CO2 density.
+
+**Scope:** this validates ingestion plus the T140 kernel on real data for narrow
+1 atm windows. It does NOT establish Venus spectroscopic fidelity, high-pressure CO2
+far wings, line mixing, continuum/CIA, ARTS agreement or anything about VIRTIS.

@@ -1475,7 +1475,7 @@ Human-review triggers: any need for Venus isotope ratios, a physical far-wing mo
 
 ### T150 — HITEMP2024/TIPS2025 miniset ingestion and narrow-window cross-section
 
-Status: BLOCKED (on T130 DATA_PENDING: supervised HITEMP extraction with a HITRANonline login, TIPS2025 file placement under `data/raw/`, HITRAN redistribution-terms review). NOT begun.
+Status: DONE (Step 106, DECISIONS.md D054). Data supplied locally by the human operator (LOCAL_DATA_AVAILABLE / REDISTRIBUTION_NOT_CLEARED); scope narrowed by the operator to 626 only, window 9803.5–9804.5 cm^-1.
 
 Priority: P1
 
@@ -1493,6 +1493,24 @@ Objective:
 - compute 626 and all-isotopologue cross sections over 9790–9820 cm^-1, with documented wing-cutoff convergence.
 
 No Venus fidelity claim.
+
+**Completed** (D054): new `src/venus_rt/spectroscopy/{tips_loader,hitemp_ingest}.py` and additive `absorption.accumulate_line_set_cross_section`; 44 new tests (41 synthetic, 3 local-only integration tests skipped without data); script `experiments/scripts/run_t150_real_hitemp_tips_validation.py`; artifact `results/runs/T150_real_hitemp_tips_ingestion_20260924T150707Z/` (PASS; first run `…145457Z` FAILED on an oracle-offset test assumption, preserved, see D054). Findings:
+- zero anomalies in 1,961,360 records; codes 1–9/0/A/B present (0/A/B mapping still EVIDENCE REQUIRED); TIPS 646 absent from the line list;
+- TIPS 626 1–5000 K exact;
+- all real-line oracles ≤ 2.8e-14;
+- cross sections bitwise reproducible; W sensitivity reported (not converged below 1% at 296 K by W = 10).
+
+All-isotopologue spectra and the 9790–9820 cm^-1 interval are deferred to T160.
+
+---
+
+### T160 — Multi-isotopologue / wider-window real CO2 opacity (proposed; NOT begun)
+
+Status: PROPOSED
+
+Prerequisites: T150 (D054); an authoritative mapping for codes 0/A/B (or restricting to codes 1–9); a human decision on the local-data location and manifest (D054 open item 2).
+
+Objective: all-isotopologue CO2 cross sections from the real miniset (TIPS table per isotopologue, mass/I_a per isotopologue) over 9790–9820 cm^-1; wider cutoff sequence; performance architecture for the 8000–10500 cm^-1 window. It must not start production 8000–10500 opacity until reviewed.
 
 ---
 

@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-09-23 (Step 105/T140 — validated independent-line CO2 Voigt absorption kernel, DECISIONS.md D053; no validation-level change: V4 PASS, V4.1 PASS, V5 NOT_STARTED)
+Last updated: 2026-09-24 (Step 106/T150 — real HITEMP2024 + TIPS CO2-626 ingestion and first real cross sections, DECISIONS.md D054; no validation-level change: V4 PASS, V4.1 PASS, V5 NOT_STARTED)
 
 Current git commit: (see `git log -1 --oneline`)
 
@@ -20,7 +20,18 @@ Highest validation level passed: **V4.1 (Planck spectral source / unit-density /
 
 ## Last completed milestone
 
-Task ID: Step 105/T140 — validated independent-line CO2 Voigt absorption kernel (D053) — **no validation-level change**
+Task ID: Step 106/T150 — real HITEMP2024 + TIPS CO2-626 ingestion and first real CO2 cross sections (D054) — **no validation-level change**
+
+Milestone: D054 complete (2026-09-24).
+- New `src/venus_rt/spectroscopy/{tips_loader,hitemp_ingest}.py` (restricted pickle loader; streaming ingestion/audit; chunk-invariant accumulation) plus additive `absorption.accumulate_line_set_cross_section`. No T130/T140 convention changed.
+- Real data: all 5 hashes verified; 1,961,360 records with zero anomalies; 12 codes (1–9/0/A/B); 626 has 542,434 lines; TIPS 626 1–5000 K with Q(296) = 286.093949 and Q(735) = 1342.14426 exact. Data status **LOCAL_DATA_AVAILABLE / REDISTRIBUTION_NOT_CLEARED** (nothing committed).
+- Real-line oracles ≤ 2.8e-14. S(296) = S_ref is exact. Spectra are bitwise reproducible (chunks, fresh state, separate process). The W = 0.5–10 cm^-1 cutoff sensitivity is reported, not converged below 1% at 296 K.
+- Artifact `results/runs/T150_real_hitemp_tips_ingestion_20260924T150707Z/` (PASS). The first run `…145457Z` FAILED on a test-oracle offset assumption (IMPLEMENTATION_ERROR in the script); it is preserved and the tolerances are unchanged.
+- Full repository pytest suite: **4674 passed, 36 skipped, 0 failed** (was 4630, `+44`, zero regressions).
+- HUMAN REVIEW REQUIRED: redistribution terms; the vendor files sit outside the `data/raw` symlink target, so RAW_MANIFEST does not cover them; authoritative 0/A/B mapping.
+- Next spectroscopy task (proposed, not begun): T160 multi-isotopologue / wider-window real CO2 opacity.
+
+Prior milestone: Step 105/T140 — validated independent-line CO2 Voigt absorption kernel (D053) — **no validation-level change**
 
 Milestone: D053 complete (2026-09-23).
 - New `src/venus_rt/spectroscopy/{partition_function,line_intensity,broadening,voigt,absorption}.py` and oracle `src/venus_rt/validation/spectroscopy_oracle.py`.
