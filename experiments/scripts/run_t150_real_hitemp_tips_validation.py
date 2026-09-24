@@ -107,10 +107,15 @@ from venus_rt.physics.constants import BOLTZMANN_CONSTANT_J_PER_K  # noqa: E402
 
 # ---------------------------------------------------------------- frozen inputs
 D = Path("/mnt/d/venus-rt/data")
-HITEMP_BZ2 = D / "raw/spectroscopy/hitemp2024_co2/02_HITEMP2024.par.bz2"
+# Raw vendor archives: protected `data/raw` store (symlink -> /mnt/d/venus-rt/raw-data),
+# covered by data/RAW_MANIFEST.sha256. Path-only correction after the human-reviewed
+# relocation (DECISIONS.md D055); the original run read the same bytes (same SHA-256)
+# from the obsolete, now-deleted /mnt/d/venus-rt/data/raw/... copies.
+RAW = REPO_ROOT / "data" / "raw"
+HITEMP_BZ2 = RAW / "spectroscopy/hitemp2024_co2/02_HITEMP2024.par.bz2"
 MINISET = D / "processed/spectroscopy/hitemp2024_co2/02_HITEMP2024_9700.0-9900.0.par"
 EXTRACTOR = D / "processed/spectroscopy/hitemp2024_co2/hitemp_bz2_extract.py"
-TIPS_ZIP = D / "raw/spectroscopy/tips2025/TIPS_2026_v1p0_py.zip"
+TIPS_ZIP = RAW / "spectroscopy/tips2025/TIPS_2026_v1p0_py.zip"
 TIPS_QTPY = D / "processed/spectroscopy/tips2025/2.QTpy"
 TIPS_QTMOL = D / "processed/spectroscopy/tips2025/molecular_data.QTmol"
 EXPECTED_SHA256 = {

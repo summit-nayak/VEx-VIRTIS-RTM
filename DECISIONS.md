@@ -2912,3 +2912,36 @@ Reversible?: Yes. New modules, tests and script, plus one additive function in `
 Human approval required?: Performed under explicit human-operator instruction (Step 106/T150).
 
 References: SPECTROSCOPY_SPEC.md §17; D052; D053; Hargreaves2025HITEMPCO2; Gamache2025TIPS.
+
+## D055 — T150 post-validation closure: raw-data relocation into the protected store, RAW_MANIFEST coverage, authoritative `0`/`A`/`B` mapping — provenance only; no science change (V4 PASS, V4.1 PASS, V5 NOT_STARTED)
+
+Date: 2026-09-24
+
+Status: ACCEPTED
+
+Question: Can D054's three HUMAN REVIEW items be closed without changing any T150 physics or result?
+
+Decision:
+- **Raw-data location (D054 item 2) — CLOSED.** Old issue: the vendor archives were outside the repo's protected raw-data symlink target (`data/raw` → `/mnt/d/venus-rt/raw-data`), so `data/RAW_MANIFEST.sha256` and its guardrail did not cover them. Resolution (human operator, reviewed): the archives were copied into `/mnt/d/venus-rt/raw-data/spectroscopy/{hitemp2024_co2,tips2025}/` and hash-verified. The processed staging symlink `/mnt/d/venus-rt/data/processed/spectroscopy/hitemp2024_co2/02_HITEMP2024.par.bz2` was repointed to the protected archive. The old duplicates under `/mnt/d/venus-rt/data/raw/spectroscopy/` were then deleted. Agent actions:
+  - added both archives to the EXISTING `data/RAW_MANIFEST.sha256`, using its repo-relative `data/raw/…` convention; no new mechanism was introduced;
+  - verified `sha256sum --strict -c` (both OK) and that the manifest equals a full regeneration of `data/raw/`;
+  - tested `.claude/hooks/guardrails.sh` directly: Write/Edit/rm/mv/redirect/truncate are denied for both archives via both `data/raw/…` and `/mnt/d/venus-rt/raw-data/…`; read-only hashing is allowed. There is no regression, and `.claude/` was not modified.
+- **Manifest-regeneration bug found and corrected (documentation).** The documented command `find data/raw -type f …` does not follow the `data/raw` symlink and silently produces an EMPTY manifest. It is corrected to `find data/raw/ …` in the manifest header and `data/README.md`. Note: the guardrail's Bash check (case-insensitive redirect match) also blocks the agent from running the regeneration redirect itself. That is acceptable (a supervised/human action) and was not changed.
+- **`0`/`A`/`B` mapping (D054 item 3) — CLOSED, VERIFIED_TECHNICAL.** HITRANonline iso-meta (re-accessed 2026-09-24; raw HTML SHA-256 unchanged, `2bc1e9e7…f3549e`) lists local ID `0` for 838 (global 15), 11 for 837 (global 120) and 12 for 737 (global 122). HAPI v1.3.0.0 (HITRAN team; SHA-256 unchanged, `3b3a18a8…0cde0b20`) decodes the `.par` character `'0'`→10 and `'A'`/`'B'`→11/12. Therefore `0`→838, `A`→837, `B`→737. RFM is now corroboration only. `PAR_ISOTOPOLOGUE_CHAR_TO_LOCAL_ID` is unchanged (only its docstring now cites the sources). T150 production used only code `1` (626) and is unaffected.
+- **TIPS 13 vs HITEMP 12 — unchanged interpretation.** TIPS exposes 13 CO2 entries (13 = 646), while the HITEMP2024 miniset exposes 12 codes. 646 has no HITEMP code in this line list. This is not called a database inconsistency.
+- **Redistribution (D054 item 1) — remains OPEN / HUMAN REVIEW REQUIRED.** Status stays LOCAL_DATA_AVAILABLE / REDISTRIBUTION_NOT_CLEARED; no permission is claimed.
+- **Script path correction only:** `run_t150_real_hitemp_tips_validation.py` now reads the raw archives from `REPO_ROOT/data/raw/spectroscopy/…`. The old path no longer exists. The hashes are identical, so the historical run 150707Z read the same bytes. No other constant changed.
+
+Revalidation (run `T150_closure_smoke_20260924T163352Z`, PASS; script `experiments/scripts/run_t150_closure_smoke.py`, which imports every frozen constant from the T150 script):
+- all five SHA-256 values match; the processed `.bz2` symlink resolves to `/mnt/d/venus-rt/raw-data/spectroscopy/hitemp2024_co2/02_HITEMP2024.par.bz2`; the RAW_MANIFEST check passes;
+- miniset: 1,961,360 records × 160 chars (161 bytes), ν 9700.0 / 9900.0; a full-file stream gives 542,434 626 lines;
+- TIPS 626: Q(296) = 286.093949 and Q(735) = 1342.14426, exact;
+- W = 2 cm^-1, 1 atm pure CO2, 9803.5–9804.5 cm^-1 at 0.002: A (296 K) and B (735 K) are **bitwise equal** to the frozen 150707Z arrays (max rel diff 0.0; array SHA-256 `5b2b9443…b1b445` / `46608ab9…2b3d2`; 13,551 lines).
+
+Validation ladder: no change. T150 DONE; V4 PASS; V4.1 PASS; V5 NOT_STARTED. T160 not begun.
+
+Reversible?: Yes (documentation, manifest entries, one path constant, one new smoke script).
+
+Human approval required?: Performed under explicit human-operator instruction (T150 post-validation closure).
+
+References: D054; SPECTROSCOPY_SPEC.md §3, §17; HITRANonlineIsoMeta; HAPI_v1.3.0.0; `literature/files/PROVENANCE_spectroscopy_web_sources_2026-09-23.md` (2026-09-24 re-access section).

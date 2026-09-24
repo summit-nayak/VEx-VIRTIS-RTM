@@ -226,7 +226,7 @@ Relevant equation/section/table/figure/page: molecule 2 (CO2) table.
 
 Used by module/config: `src/venus_rt/spectroscopy/co2_isotopologues.py`; SPECTROSCOPY_SPEC.md §3.
 
-Notes: —
+Notes: Re-accessed 2026-09-24 (T150 closure, DECISIONS.md D055); the raw HTML hash is unchanged (`2bc1e9e7…f3549e`). The CO2 table's "local ID" column reads `0` for 838 (global ID 15; raw HTML `<td>15</td><td>0</td>`), `11` for 837 (global ID 120) and `12` for 737 (global ID 122). This supports the `.par` code `0` → 838 directly. For `A`/`B`, the letter→local-ID step comes from HAPI_v1.3.0.0 (below).
 
 ---
 
@@ -335,5 +335,7 @@ Primary claim supported: 160-character record field positions (SPECTROSCOPY_SPEC
 Relevant equation/section/table/figure/page: `HITRAN_FORMAT_160` dictionary.
 
 Used by module/config: `src/venus_rt/spectroscopy/hitran_par.py` (positions only).
+
+Second claim (added 2026-09-24, D055; VERIFIED_TECHNICAL): the `.par` isotopologue character decoding in HAPI's `.par` reader (same file, same SHA-256 `3b3a18a8…0cde0b20`, re-fetched 2026-09-24): `if line[start:end]=='0': return 10`, otherwise `int(...)`, and letters decode as `11+ord(c)-ord('A')` (comment: "convert letters to numbers: A->11, B->12"). Combined with HITRANonlineIsoMeta, this gives CO2 `0`→838, `A`→837, `B`→737. Read only; no code copied. Used by: `co2_isotopologues.PAR_ISOTOPOLOGUE_CHAR_TO_LOCAL_ID` (evidence only; the mapping itself is unchanged since T130).
 
 Notes: The primary description of this format is the HITRAN 2004 database paper (https://hitran.org/media/refs/HITRAN-2004.pdf; per a search-result summary, its Table 2). It was downloaded but could not be read locally because no PDF renderer is installed, so it is UNVERIFIED here.

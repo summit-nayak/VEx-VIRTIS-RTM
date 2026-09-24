@@ -19,12 +19,17 @@ rationale and safety-architecture details.
   enforced on it (observed: every directory under `/mnt/d/venus-rt/` reports
   `drwxrwxrwx` regardless of `chmod`).
 
-  Populate manually/supervised, then regenerate `RAW_MANIFEST.sha256` (this command
-  still works unchanged — `data/raw` resolves transparently through the symlink):
+  Populate manually/supervised, then regenerate `RAW_MANIFEST.sha256`. The trailing slash
+  on `data/raw/` is REQUIRED. Without it, `find` does not follow the `data/raw` symlink and
+  silently writes an EMPTY manifest (found and corrected 2026-09-24, DECISIONS.md D055):
 
   ```bash
-  find data/raw -type f -print0 | sort -z | xargs -0 sha256sum > data/RAW_MANIFEST.sha256
+  find data/raw/ -type f -print0 | sort -z | xargs -0 sha256sum > data/RAW_MANIFEST.sha256
+  sha256sum -c data/RAW_MANIFEST.sha256   # verify, from the repo root
   ```
+
+  Current contents (2026-09-24): the HITEMP2024 CO2 and TIPS2025 vendor archives under
+  `spectroscopy/` (LOCAL_DATA_AVAILABLE / REDISTRIBUTION_NOT_CLEARED; see DATASET_REGISTRY.md).
 
 * `processed/` → `/mnt/d/venus-rt/processed-data` — derived products only. Every file
   here should record its parent raw product(s) (DATASET_REGISTRY.md §5).
@@ -33,7 +38,9 @@ rationale and safety-architecture details.
   (CLAUDE.md §30). Do not silently edit a frozen benchmark; if a definition is found
   incorrect, add a corrected version and document the change in DECISIONS.md.
 
-All three D: targets are currently empty. See DATASET_REGISTRY.md for the authoritative
+`raw-data` holds the two spectroscopy archives above. The T150 processed spectroscopy
+extracts are at `/mnt/d/venus-rt/data/processed/spectroscopy/`, which is NOT the
+`processed/` symlink target (see DATASET_REGISTRY.md). See DATASET_REGISTRY.md for the authoritative
 role of every dataset once added.
 
 ## Machine-specific storage — not portable configuration

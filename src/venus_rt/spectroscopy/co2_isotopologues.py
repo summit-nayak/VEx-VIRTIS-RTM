@@ -11,10 +11,14 @@ every HITRAN/HITEMP line intensity is already weighted. It is NOT a
 Venus abundance. See `renormalized_line_intensity`.
 
 The `.par` record has one character for the isotopologue: '1'..'9' for
-local IDs 1-9, then '0' for 10, 'A' for 11, 'B' for 12 (not hexadecimal).
-Source: RFM isotopologue notes (https://eodg.atm.ox.ac.uk/RFM/rfm_iso.html,
-accessed 2026-09-23). This is secondary documentation; confirm against a
-real HITEMP2024 record once one is acquired (SPECTROSCOPY_SPEC.md §12).
+local IDs 1-9, then '0' for 10, 'A' for 11, 'B' for 12 (not hexadecimal),
+i.e. '0' -> 838, 'A' -> 837, 'B' -> 737. VERIFIED 2026-09-24 (DECISIONS.md
+D055, SPECTROSCOPY_SPEC.md §3) from HITRAN-team sources: the iso-meta page
+lists local ID "0" for 838 (global ID 15) and 11/12 for 837/737; the official
+HITRAN API (HAPI v1.3.0.0) `.par` reader maps '0' -> 10 and 'A'/'B' -> 11/12.
+The RFM notes (https://eodg.atm.ox.ac.uk/RFM/rfm_iso.html) agree and are
+now corroboration only. All twelve codes occur in the real HITEMP2024
+extract (T150, D054).
 """
 
 from __future__ import annotations

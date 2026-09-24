@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-09-24 (Step 106/T150 — real HITEMP2024 + TIPS CO2-626 ingestion and first real cross sections, DECISIONS.md D054; no validation-level change: V4 PASS, V4.1 PASS, V5 NOT_STARTED)
+Last updated: 2026-09-24 (T150 post-validation closure, DECISIONS.md D055 — provenance only; raw archives in the protected store + RAW_MANIFEST; 0/A/B mapping VERIFIED; no science change: V4 PASS, V4.1 PASS, V5 NOT_STARTED)
 
 Current git commit: (see `git log -1 --oneline`)
 
@@ -20,7 +20,19 @@ Highest validation level passed: **V4.1 (Planck spectral source / unit-density /
 
 ## Last completed milestone
 
-Task ID: Step 106/T150 — real HITEMP2024 + TIPS CO2-626 ingestion and first real CO2 cross sections (D054) — **no validation-level change**
+Task ID: T150 post-validation closure (D055) — **provenance/path only; no validation-level change**
+
+Milestone: D055 complete (2026-09-24).
+- Raw vendor archives are now in the protected store `data/raw/spectroscopy/{hitemp2024_co2,tips2025}/` (→ `/mnt/d/venus-rt/raw-data`; human-reviewed relocation, old duplicates deleted). Both were added to the existing `data/RAW_MANIFEST.sha256` (`sha256sum -c` OK). Guardrail hook tested: no regression.
+- The manifest regeneration command was fixed (`find data/raw/` with a trailing slash; without it, the symlink is not followed and the manifest comes out empty).
+- `0`→838, `A`→837, `B`→737 are VERIFIED_TECHNICAL (HITRANonline iso-meta + HAPI v1.3.0.0 `.par` reader, accessed 2026-09-24). Mapping code unchanged.
+- T150 script raw-path constants were repointed (same hashes). Smoke run `results/runs/T150_closure_smoke_20260924T163352Z/` PASS: all 5 hashes, symlink, manifest, 1,961,360 records, 542,434 626 lines, Q(296)/Q(735) exact, W=2 cross sections at 296/735 K bitwise equal to the frozen T150 arrays.
+- Full repository pytest suite (run after all code/test edits): **4674 passed, 36 skipped, 0 failed** (unchanged vs D054; no test added or modified; run started after the last code edit).
+- HUMAN REVIEW REQUIRED (remaining): HITRAN/HITEMP/TIPS redistribution terms only. D054 items 2 and 3 are CLOSED.
+- Observation (not changed): the processed spectroscopy files live at `/mnt/d/venus-rt/data/processed/`, not at the `data/processed` symlink target `/mnt/d/venus-rt/processed-data`.
+- Next (proposed, NOT begun; awaiting human go-ahead): T160.
+
+Prior milestone: Step 106/T150 — real HITEMP2024 + TIPS CO2-626 ingestion and first real CO2 cross sections (D054) — **no validation-level change**
 
 Milestone: D054 complete (2026-09-24).
 - New `src/venus_rt/spectroscopy/{tips_loader,hitemp_ingest}.py` (restricted pickle loader; streaming ingestion/audit; chunk-invariant accumulation) plus additive `absorption.accumulate_line_set_cross_section`. No T130/T140 convention changed.
@@ -28,7 +40,7 @@ Milestone: D054 complete (2026-09-24).
 - Real-line oracles ≤ 2.8e-14. S(296) = S_ref is exact. Spectra are bitwise reproducible (chunks, fresh state, separate process). The W = 0.5–10 cm^-1 cutoff sensitivity is reported, not converged below 1% at 296 K.
 - Artifact `results/runs/T150_real_hitemp_tips_ingestion_20260924T150707Z/` (PASS). The first run `…145457Z` FAILED on a test-oracle offset assumption (IMPLEMENTATION_ERROR in the script); it is preserved and the tolerances are unchanged.
 - Full repository pytest suite: **4674 passed, 36 skipped, 0 failed** (was 4630, `+44`, zero regressions).
-- HUMAN REVIEW REQUIRED: redistribution terms; the vendor files sit outside the `data/raw` symlink target, so RAW_MANIFEST does not cover them; authoritative 0/A/B mapping.
+- HUMAN REVIEW REQUIRED: redistribution terms (OPEN); the vendor files sit outside the `data/raw` symlink target (CLOSED by D055); authoritative 0/A/B mapping (CLOSED by D055).
 - Next spectroscopy task (proposed, not begun): T160 multi-isotopologue / wider-window real CO2 opacity.
 
 Prior milestone: Step 105/T140 — validated independent-line CO2 Voigt absorption kernel (D053) — **no validation-level change**

@@ -80,7 +80,7 @@ discarded: every parsed record keeps `iso_char` and `local_iso_id`.
 | 12 | `B` | 737 | 13C17O2 | 122 | 1.53745e-9 | 47.001618 | 2.2120e4 | q122.txt |
 
 Notes:
-- **Isotopologue codes.** The one-character codes `0`/`A`/`B` for local IDs 10/11/12 (not hexadecimal) come from secondary documentation (RFM). **EVIDENCE REQUIRED**: confirm against actual HITEMP2024 records once acquired (§12).
+- **Isotopologue codes — VERIFIED 2026-09-24 (D055).** The one-character codes `0`/`A`/`B` for local IDs 10/11/12 (not hexadecimal), i.e. `0`→838, `A`→837, `B`→737, are confirmed by HITRAN-team sources (accessed 2026-09-24; hashes in `literature/files/PROVENANCE_spectroscopy_web_sources_2026-09-23.md`). HITRANonline iso-meta (`HITRANonlineIsoMeta`) lists local ID "0" for 838 and 11/12 for 837/737. HAPI v1.3.0.0's `.par` reader (`HAPI_v1.3.0.0`) decodes `'0'`→10 and `'A'`/`'B'`→11/12. The secondary RFM notes agree and are now corroboration only. All twelve codes occur in the real HITEMP2024 extract (§17.2). *History: until D055 this row read "secondary documentation (RFM) — EVIDENCE REQUIRED".* Verification of the mapping authorizes nothing by itself: using 838/837/737 in a production calculation remains a separate task decision (T160).
 - **Abundances are not renormalized.** The listed abundances (6 significant figures) sum to 1.00000068, which is within the rounding of the leading entry.
 - **Q(296 K) above is for identification only.** `S(T)` scaling must take Q(296 K) from the TIPS file, never from this rounded column.
 - **First validation isotopologue: 626** (`PRIMARY_VALIDATION_ISOTOPOLOGUE_AFGL = "626"`), a single-isotopologue case that keeps the T140 oracle tests simple. The production path must handle all 12.
@@ -423,7 +423,11 @@ are resolved, T150 would:
 
 ## 17. T150 — real HITEMP2024 + TIPS CO2-626 ingestion (DECISIONS.md D054)
 
-**Data status: LOCAL_DATA_AVAILABLE / REDISTRIBUTION_NOT_CLEARED.** The vendor
+**Data status: LOCAL_DATA_AVAILABLE / REDISTRIBUTION_NOT_CLEARED.** **Location corrected
+2026-09-24 (D055):** the raw vendor archives now live in the protected raw store
+`data/raw/spectroscopy/{hitemp2024_co2,tips2025}/` (→ `/mnt/d/venus-rt/raw-data/…`) and are
+covered by `data/RAW_MANIFEST.sha256`. The processed miniset and TIPS extracts remain at
+`/mnt/d/venus-rt/data/processed/spectroscopy/`. The original T150 wording follows: the vendor
 files live outside the repository (`/mnt/d/venus-rt/data/{raw,processed}/spectroscopy/`);
 nothing from them (records, pickles, Q tables) is committed. Hashes: DATASET_REGISTRY.md.
 This supersedes the §12 DATA_PENDING rows for the HITEMP miniset and for TIPS (now the
@@ -442,7 +446,7 @@ files; scientific reference unchanged, Gamache et al. 2025).
 
 - **Miniset audit:** 1,961,360 records, all molecule 2, ν 9700.0–9900.0 cm^-1 nondecreasing; **zero** record-length anomalies, parser failures, non-finite fields, S_ref ≤ 0, E'' < 0 (so the §4 `E'' = -1` policy is never triggered here), negative widths, non-finite n_air, or T140-domain violations. Therefore no exclusion policy was needed.
 - **Isotopologue codes present:** `1` 542,434; `2` 453,417; `3` 482,995; `4` 475,295; `5` 1,203; `6` 1,028; `7` 464; `8` 1,192; `9` 1,119; `0` 381; `A` 762; `B` 1,070 — twelve codes, exactly the T130 set.
-- **`0`/`A`/`B`:** observed. The mapping 0→838, A→837, B→737 is still the §3 secondary-source (RFM) mapping. A diagnostic (max S_ref per code ordered like the T130-mapped abundances) is consistent with it, but no local authoritative metadata confirms it: **EVIDENCE REQUIRED** before any use. T150 uses only code `1` (626).
+- **`0`/`A`/`B`:** observed. **[Superseded 2026-09-24 by D055: the mapping is now VERIFIED from HITRAN-team sources, §3. The original T150 text follows.]** The mapping 0→838, A→837, B→737 is still the §3 secondary-source (RFM) mapping. A diagnostic (max S_ref per code ordered like the T130-mapped abundances) is consistent with it, but no local authoritative metadata confirms it: **EVIDENCE REQUIRED** before any use. T150 uses only code `1` (626).
 - **TIPS 13 vs HITEMP 12:** the TIPS package has 13 CO2 entries (keys 1–13; key k's tag equals the T130 local-ID-k AFGL code for k = 1–12, and key 13 = `646`). The HITEMP miniset contains no 13th code, so 646 is simply absent from this line list. That is not an error.
 - **TIPS 626:** mol_id 2, key `1`, Tmax 5000 K; 5000 nodes at T = 1…5000 K, spacing exactly 1 K; finite, positive, strictly increasing. Q(1) = 1.17230257, Q(296) = 286.093949, Q(735) = 1342.14426, Q(5000) = 887490.742, all exact at nodes. Q(735.5) equals manual interpolation exactly. Linear vs natural-cubic-spline interpolation at midpoints, 100–3000 K: max rel 1.5e-6 (9.4e-7 at 735.5 K). This is the §6.2 interpolation sensitivity; it is reported, not corrected.
 - **626 parameter ranges (9700–9900 cm^-1):** S_ref 1.6e-89 … 2.445e-29 cm molecule^-1; E'' 0 … 30287.175 cm^-1; gamma_air 0.0505–0.095, gamma_self 0.055–0.127 cm^-1 atm^-1 (none zero); n_air 0.65–0.76.

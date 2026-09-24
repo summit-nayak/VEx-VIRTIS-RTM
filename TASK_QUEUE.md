@@ -1502,13 +1502,15 @@ No Venus fidelity claim.
 
 All-isotopologue spectra and the 9790–9820 cm^-1 interval are deferred to T160.
 
+**Post-validation closure (2026-09-24, D055; no science change):** the raw vendor archives were relocated under human review into the protected `data/raw` store and added to `data/RAW_MANIFEST.sha256`. The `0`/`A`/`B` → 838/837/737 mapping is now VERIFIED from HITRAN-team sources (SPECTROSCOPY_SPEC.md §3). The smoke run `results/runs/T150_closure_smoke_20260924T163352Z/` (PASS) reproduces the frozen T150 cross sections bitwise. D054 open items 2 and 3 are CLOSED; item 1 (redistribution) remains OPEN.
+
 ---
 
 ### T160 — Multi-isotopologue / wider-window real CO2 opacity (proposed; NOT begun)
 
 Status: PROPOSED
 
-Prerequisites: T150 (D054); an authoritative mapping for codes 0/A/B (or restricting to codes 1–9); a human decision on the local-data location and manifest (D054 open item 2).
+Prerequisites: T150 (D054) — met; authoritative 0/A/B mapping — met (D055); local-data location and manifest decision (D054 open item 2) — met (D055). Remaining gate: human go-ahead to begin T160 (not given).
 
 Objective: all-isotopologue CO2 cross sections from the real miniset (TIPS table per isotopologue, mass/I_a per isotopologue) over 9790–9820 cm^-1; wider cutoff sequence; performance architecture for the 8000–10500 cm^-1 window. It must not start production 8000–10500 opacity until reviewed.
 
