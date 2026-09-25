@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-09-24 (T150 post-validation closure, DECISIONS.md D055 — provenance only; raw archives in the protected store + RAW_MANIFEST; 0/A/B mapping VERIFIED; no science change: V4 PASS, V4.1 PASS, V5 NOT_STARTED)
+Last updated: 2026-09-24 (T150 path canonicalization, DECISIONS.md D056 — processed data at canonical `data/processed`; path/provenance only; V4 PASS, V4.1 PASS, V5 NOT_STARTED)
 
 Current git commit: (see `git log -1 --oneline`)
 
@@ -20,7 +20,14 @@ Highest validation level passed: **V4.1 (Planck spectral source / unit-density /
 
 ## Last completed milestone
 
-Task ID: T150 post-validation closure (D055) — **provenance/path only; no validation-level change**
+Task ID: T150 path canonicalization (D056) — **path/provenance only; no validation-level change**
+
+- The T150 validation script, closure smoke script and local real-data test now use repo-relative `data/processed/…` and `data/raw/…` paths only. The retired `/mnt/d/venus-rt/data/processed/spectroscopy` tree is absent, and there is no fallback to it.
+- Smoke run `results/runs/T150_closure_smoke_20260924T205440Z/` PASS: 6 hashes, symlink, manifest, path-independence, T150 W=2 arrays bitwise equal. `tests/spectroscopy/`: 194 passed, 0 skipped.
+- Full repository pytest suite (after the final code/test edit): **4674 passed, 36 skipped, 0 failed** (unchanged; no test added).
+- HUMAN REVIEW REQUIRED (remaining): HITRAN/HITEMP/TIPS redistribution terms only.
+
+Prior milestone: T150 post-validation closure (D055) — **provenance/path only; no validation-level change**
 
 Milestone: D055 complete (2026-09-24).
 - Raw vendor archives are now in the protected store `data/raw/spectroscopy/{hitemp2024_co2,tips2025}/` (→ `/mnt/d/venus-rt/raw-data`; human-reviewed relocation, old duplicates deleted). Both were added to the existing `data/RAW_MANIFEST.sha256` (`sha256sum -c` OK). Guardrail hook tested: no regression.
@@ -29,7 +36,7 @@ Milestone: D055 complete (2026-09-24).
 - T150 script raw-path constants were repointed (same hashes). Smoke run `results/runs/T150_closure_smoke_20260924T163352Z/` PASS: all 5 hashes, symlink, manifest, 1,961,360 records, 542,434 626 lines, Q(296)/Q(735) exact, W=2 cross sections at 296/735 K bitwise equal to the frozen T150 arrays.
 - Full repository pytest suite (run after all code/test edits): **4674 passed, 36 skipped, 0 failed** (unchanged vs D054; no test added or modified; run started after the last code edit).
 - HUMAN REVIEW REQUIRED (remaining): HITRAN/HITEMP/TIPS redistribution terms only. D054 items 2 and 3 are CLOSED.
-- Observation (not changed): the processed spectroscopy files live at `/mnt/d/venus-rt/data/processed/`, not at the `data/processed` symlink target `/mnt/d/venus-rt/processed-data`.
+- Processed-data location: RESOLVED by D056 (canonical `data/processed/spectroscopy/…` → `/mnt/d/venus-rt/processed-data`; the retired `/mnt/d/venus-rt/data/processed/` tree was deleted by the human operator).
 - Next (proposed, NOT begun; awaiting human go-ahead): T160.
 
 Prior milestone: Step 106/T150 — real HITEMP2024 + TIPS CO2-626 ingestion and first real CO2 cross sections (D054) — **no validation-level change**

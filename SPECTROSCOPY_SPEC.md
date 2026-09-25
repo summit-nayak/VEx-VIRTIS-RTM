@@ -426,8 +426,10 @@ are resolved, T150 would:
 **Data status: LOCAL_DATA_AVAILABLE / REDISTRIBUTION_NOT_CLEARED.** **Location corrected
 2026-09-24 (D055):** the raw vendor archives now live in the protected raw store
 `data/raw/spectroscopy/{hitemp2024_co2,tips2025}/` (→ `/mnt/d/venus-rt/raw-data/…`) and are
-covered by `data/RAW_MANIFEST.sha256`. The processed miniset and TIPS extracts remain at
-`/mnt/d/venus-rt/data/processed/spectroscopy/`. The original T150 wording follows: the vendor
+covered by `data/RAW_MANIFEST.sha256`. **Processed location canonicalized 2026-09-24 (D056):** the
+miniset and TIPS extracts are at `data/processed/spectroscopy/{hitemp2024_co2,tips2025}/`
+(→ `/mnt/d/venus-rt/processed-data/…`). The retired tree `/mnt/d/venus-rt/data/processed/…` was
+deleted after verification. The original T150 wording follows (historical; its paths are retired): the vendor
 files live outside the repository (`/mnt/d/venus-rt/data/{raw,processed}/spectroscopy/`);
 nothing from them (records, pickles, Q tables) is committed. Hashes: DATASET_REGISTRY.md.
 This supersedes the §12 DATA_PENDING rows for the HITEMP miniset and for TIPS (now the

@@ -17,10 +17,12 @@ import pytest
 from venus_rt.spectroscopy.hitemp_ingest import stream_par_records
 from venus_rt.spectroscopy.tips_loader import load_tips_molecule_metadata, load_tips_partition_table
 
-D = Path("/mnt/d/venus-rt/data")
-QTPY = D / "processed/spectroscopy/tips2025/2.QTpy"
-QTMOL = D / "processed/spectroscopy/tips2025/molecular_data.QTmol"
-MINISET = D / "processed/spectroscopy/hitemp2024_co2/02_HITEMP2024_9700.0-9900.0.par"
+# Canonical repo-relative processed store (data/processed -> /mnt/d/venus-rt/processed-data;
+# DECISIONS.md D056). The retired /mnt/d/venus-rt/data/processed tree is not used.
+D = Path(__file__).resolve().parents[2] / "data" / "processed"
+QTPY = D / "spectroscopy/tips2025/2.QTpy"
+QTMOL = D / "spectroscopy/tips2025/molecular_data.QTmol"
+MINISET = D / "spectroscopy/hitemp2024_co2/02_HITEMP2024_9700.0-9900.0.par"
 
 pytestmark = pytest.mark.skipif(not (QTPY.exists() and QTMOL.exists()), reason="local TIPS data absent (not redistributable)")
 

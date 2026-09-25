@@ -38,9 +38,10 @@ rationale and safety-architecture details.
   (CLAUDE.md §30). Do not silently edit a frozen benchmark; if a definition is found
   incorrect, add a corrected version and document the change in DECISIONS.md.
 
-`raw-data` holds the two spectroscopy archives above. The T150 processed spectroscopy
-extracts are at `/mnt/d/venus-rt/data/processed/spectroscopy/`, which is NOT the
-`processed/` symlink target (see DATASET_REGISTRY.md). See DATASET_REGISTRY.md for the authoritative
+`raw-data` holds the two spectroscopy archives above. `processed-data` holds the T150
+processed spectroscopy extracts under `spectroscopy/` (canonical path `data/processed/…`,
+DECISIONS.md D056). The retired duplicate tree `/mnt/d/venus-rt/data/processed/` is no
+longer used. See DATASET_REGISTRY.md for the authoritative
 role of every dataset once added.
 
 ## Machine-specific storage — not portable configuration

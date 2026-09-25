@@ -2945,3 +2945,35 @@ Reversible?: Yes (documentation, manifest entries, one path constant, one new sm
 Human approval required?: Performed under explicit human-operator instruction (T150 post-validation closure).
 
 References: D054; SPECTROSCOPY_SPEC.md §3, §17; HITRANonlineIsoMeta; HAPI_v1.3.0.0; `literature/files/PROVENANCE_spectroscopy_web_sources_2026-09-23.md` (2026-09-24 re-access section).
+
+## D056 — T150 path canonicalization: processed spectroscopy data moved to the canonical `data/processed` store — path/provenance only; no science change (V4 PASS, V4.1 PASS, V5 NOT_STARTED)
+
+Date: 2026-09-24
+
+Status: ACCEPTED
+
+Question: After the human operator migrated the T150 processed files to the canonical `data/processed` → `/mnt/d/venus-rt/processed-data` store and deleted the duplicate `/mnt/d/venus-rt/data/processed/spectroscopy` tree, does any code or doc still depend on the retired path?
+
+Decision:
+- Canonical paths are repo-relative. Raw: `data/raw/spectroscopy/…` (→ `/mnt/d/venus-rt/raw-data`). Processed: `data/processed/spectroscopy/…` (→ `/mnt/d/venus-rt/processed-data`). The retired tree `/mnt/d/venus-rt/data/processed/spectroscopy` was confirmed absent.
+- Obsolete-path references found and how each was handled:
+  - `experiments/scripts/run_t150_real_hitemp_tips_validation.py`: `D = /mnt/d/venus-rt/data` was removed. MINISET, EXTRACTOR, TIPS_QTPY and TIPS_QTMOL now use `REPO_ROOT/data/processed/…`. No fallback.
+  - `experiments/scripts/run_t150_closure_smoke.py`: PROCESSED_BZ2_LINK is now repo-relative. New gates: the retired tree must be absent, no input may resolve under `/mnt/d/venus-rt/data/`, and the extractor SHA-256 must match.
+  - `tests/spectroscopy/test_t150_ingestion` is unaffected. `tests/spectroscopy/test_t150_real_data_local.py` now uses the repo-relative `data/processed` path. Before this fix, its real-data tests would have been SILENTLY SKIPPED (skipif on the absent old path); they now run (0 skipped in `tests/spectroscopy/`).
+  - Current-location text was updated in DATASET_REGISTRY.md, SPECTROSCOPY_SPEC.md §17, `data/README.md` and AGENT_STATE.md, and the old path is labelled retired/migrated.
+  - Historical records were left intact as history: D054 open item 2, D055, and the original T150 wording in SPECTROSCOPY_SPEC.md §17 (now prefixed "historical; its paths are retired").
+- No constant other than paths changed, and no tolerance changed. `data/raw` and the RAW_MANIFEST are unchanged.
+
+Revalidation (run `T150_closure_smoke_20260924T205440Z`, PASS, canonical paths only):
+- six hashes match (raw HITEMP `10dc7564…`, miniset `905666f6…`, TIPS ZIP `44e8d955…`, `2.QTpy` `5c40c1ca…`, `.QTmol` `27a72485…`, extractor `c783f132…`); the processed `.bz2` symlink resolves to `/mnt/d/venus-rt/raw-data/spectroscopy/hitemp2024_co2/02_HITEMP2024.par.bz2`;
+- 1,961,360 records; 542,434 626 lines; Q(296) = 286.093949 and Q(735) = 1342.14426 exact;
+- W = 2 cross sections at 296 K and 735 K are bitwise equal to the frozen T150 arrays (max rel diff 0.0; array SHA-256 match);
+- RAW_MANIFEST check OK; guardrail hook: all 8 raw-mutation probes denied, read-only allowed (no regression).
+
+Validation ladder: no change. T150 DONE; V4 PASS; V4.1 PASS; V5 NOT_STARTED. T160 not begun.
+
+Reversible?: Yes (path constants and documentation).
+
+Human approval required?: Performed under explicit human-operator instruction (T150 path-canonicalization follow-up).
+
+References: D054; D055; DATASET_REGISTRY.md; SPECTROSCOPY_SPEC.md §17.

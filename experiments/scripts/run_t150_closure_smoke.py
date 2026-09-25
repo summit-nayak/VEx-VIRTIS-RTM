@@ -14,6 +14,10 @@ Pre-registered acceptance criteria:
 * all five SHA-256 values match; the processed HITEMP `.par.bz2` staging
   symlink resolves to the protected raw archive; both raw archives verify
   through `data/RAW_MANIFEST.sha256`;
+* (added D056, path canonicalization) every input resolves through the
+  repo-relative `data/raw` / `data/processed` stores, the retired tree
+  /mnt/d/venus-rt/data/processed/spectroscopy does not exist, and the
+  extractor SHA-256 matches;
 * the miniset has 1,961,360 records x 161 bytes, first/last nu 9700.0/9900.0;
 * a full-file stream of code '1' (626) yields exactly 542,434 lines;
 * TIPS 626 Q(296) == 286.093949 and Q(735) == 1342.14426 exactly;
@@ -49,7 +53,9 @@ SMOKE_W = 2.0
 SMOKE_CONDITIONS = ("A_296K_1atm_pureCO2", "B_735K_1atm_pureCO2")
 EXPECTED_626_LINES = 542_434
 EXPECTED_N_LINES_W2 = 13_551
-PROCESSED_BZ2_LINK = Path("/mnt/d/venus-rt/data/processed/spectroscopy/hitemp2024_co2/02_HITEMP2024.par.bz2")
+# Canonical repo-relative processed store (D056); the retired /mnt/d/venus-rt/data/processed tree is not used.
+PROCESSED_BZ2_LINK = REPO_ROOT / "data/processed/spectroscopy/hitemp2024_co2/02_HITEMP2024.par.bz2"
+RETIRED_PROCESSED_TREE = Path("/mnt/d/venus-rt/data/processed/spectroscopy")
 
 _spec = importlib.util.spec_from_file_location(
     "t150", REPO_ROOT / "experiments/scripts/run_t150_real_hitemp_tips_validation.py")
@@ -95,6 +101,14 @@ def main() -> int:
     ok["raw_manifest"] = (man.returncode == 0
                           and all(f"{p.relative_to(REPO_ROOT)}: OK" in man.stdout for p in (t150.HITEMP_BZ2, t150.TIPS_ZIP)))
     m["hash_manifest_s"] = time.perf_counter() - t0
+    paths = [str(p) for p in (*t150.EXPECTED_SHA256, t150.EXTRACTOR, PROCESSED_BZ2_LINK)]
+    m["path_independence"] = {"retired_tree_exists": RETIRED_PROCESSED_TREE.exists(),
+                               "any_input_under_retired_tree": any(p.startswith("/mnt/d/venus-rt/data/") for p in paths),
+                               "inputs": paths}
+    ok["path_independence"] = not m["path_independence"]["retired_tree_exists"] and not m["path_independence"]["any_input_under_retired_tree"]
+    ext = t150.sha256_file(t150.EXTRACTOR)
+    m["extractor_sha256"] = ext
+    ok["extractor_hash"] = ext == "c783f13288648ffe99d03feffeef584106dc805b9e38e2f01de80c0fd3879660"
     log(f"[1] hashes {ok['five_hashes']}; symlink -> {link_target} {ok['processed_symlink_to_protected_raw']}; "
         f"manifest {ok['raw_manifest']}")
 
@@ -158,7 +172,7 @@ def main() -> int:
     log(f"Overall: {m['overall']}")
 
     config = {"task": "T150 post-validation closure (path/provenance smoke)", "decision": "D055", "parent_run": PARENT_RUN,
-              "inputs": {k: str(getattr(t150, k)) for k in ("HITEMP_BZ2", "MINISET", "TIPS_ZIP", "TIPS_QTPY", "TIPS_QTMOL")},
+              "inputs": {k: str(getattr(t150, k)) for k in ("HITEMP_BZ2", "MINISET", "EXTRACTOR", "TIPS_ZIP", "TIPS_QTPY", "TIPS_QTMOL")},
               "processed_bz2_symlink": str(PROCESSED_BZ2_LINK), "isotopologue": "626 (HITEMP code '1')",
               "wing_cutoff_cm_inv": SMOKE_W, "conditions": {c: t150.CONDITIONS[c] for c in SMOKE_CONDITIONS},
               "grid_cm_inv": [t150.GRID_MIN, t150.GRID_MAX, t150.PRIMARY_DNU_MILLI / 1000],
