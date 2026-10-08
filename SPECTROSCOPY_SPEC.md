@@ -466,3 +466,64 @@ unchanged, and n is the total CO2 density.
 **Scope:** this validates ingestion plus the T140 kernel on real data for narrow
 1 atm windows. It does NOT establish Venus spectroscopic fidelity, high-pressure CO2
 far wings, line mixing, continuum/CIA, ARTS agreement or anything about VIRTIS.
+
+## 18. T160 — Real multi-isotopologue CO2 spectroscopy (9790–9820 cm^-1) (DECISIONS.md D057)
+
+**Data status: LOCAL_DATA_AVAILABLE / REDISTRIBUTION_NOT_CLEARED.** Validated in run
+`T160_multiisotope_co2_20261008T113831Z` (PASS; 18/18 gates) with full-window architecture
+study in `T160_architecture_study_20261008T131637Z` and line census `T160_full_window_census_20260925T075309Z`.
+
+### 18.1 Isotopologue mapping and partition functions
+
+- **12 HITEMP2024 isotopologues:** All 12 CO2 species present in HITEMP2024 (local IDs 1–12,
+  HITRAN characters `1`–`9`, `0`, `A`, `B`) map uniquely to TIPS 2026 keys 1–12 (AFGL codes:
+  626, 636, 628, 627, 638, 637, 828, 827, 727, 838, 837, 737) via `map_hitemp_co2_to_tips`.
+- **TIPS 646 unmapped diagnostic:** TIPS key 13 (AFGL 646) has no entries in the HITEMP line list
+  and is recorded in `unmatched_tips_tags == ("646",)`. No line-list species remains unmapped.
+- **Molar masses:** Evaluated from TIPS `molecular_data.QTmol` and validated against independent
+  NIST atomic weights. Maximum relative error is $4.112\times 10^{-8}$ (due to TIPS 5-digit rounding).
+  Stoichiometric formulas confirmed by Decimal molar mass oracle in `spectroscopy_oracle.py`.
+
+### 18.2 Science window and numerical convergence
+
+- **Primary grid:** 9790.0–9820.0 cm^-1 at $d\nu = 0.002\text{ cm}^{-1}$ (15,001 points), covering the
+  1.02 µm nightside atmospheric transparency feature ($\nu_{\text{ref}} = 9803.9215686\text{ cm}^{-1}$).
+- **Computational cutoff:** Primary $W = 10\text{ cm}^{-1}$; sensitivity tested at $W = 2, 5, 10, 20\text{ cm}^{-1}$
+  (491,205 active lines at $W = 10\text{ cm}^{-1}$; 687,109 at $W = 20\text{ cm}^{-1}$).
+- **Spectral grid convergence:** Verified on high-information sub-windows (1.02 µm feature 9803.0–9805.0 cm^-1
+  and control 9813.0–9814.0 cm^-1) across $d\nu = 0.01, 0.005, 0.002, 0.001\text{ cm}^{-1}$.
+  Common grid nodes are bitwise equal to $d\nu = 0.001\text{ cm}^{-1}$. Trapezoidal integral step-halving
+  convergence ratio is ~22.3–24.9 (matching theoretical $O(d\nu^2)$ convergence ratio 25.0).
+- **Two-route total spectrum invariance:** Route A (sum of 12 per-isotopologue spectra) and Route B
+  (fresh file-order mixed stream) agree to $\le 2.07\times 10^{-13}$ (within $0.0048$ of the Wilkinson
+  floating-point summation bound).
+- **Chunk invariance:** Evaluated across chunk sizes 7, 4096, 65536 on 491,205 lines at 735 K; cross sections
+  are bitwise equal to Route B.
+- **626 regression against frozen T150:** Matches frozen T150 arrays bitwise ($0.0$ relative difference)
+  across all cutoffs $W = 2, 5, 10\text{ cm}^{-1}$ at both 296 K and 735 K.
+
+### 18.3 Abundance modes and synthetic optical depth
+
+- **Database-native mode:** HITEMP line intensities $S_{\text{ref}}$ incorporate terrestrial abundance
+  fractions $I_{a,i}$. Total cross section is per CO2 molecule; total absorption coefficient is
+  $\alpha = n_{\text{CO2}} \sigma_{\text{total}}$. Re-multiplying by $I_{a,i}$ produces an erroneous
+  underestimation of total opacity by ~7.3% to ~7.8% (verified by abundance double-count diagnostic).
+- **Optical depth checks:** Absorption coefficient conversion between cm^-1 and m^-1 matches direct SI
+  within $4.44\times 10^{-16}$. Controlled synthetic optical depth check verifies Beer-Lambert transmission
+  and the optically thin Taylor limit $|e^{-\tau} - (1-\tau)| \le \tau^2/2$.
+- **T100 thermal RT bridge:** Emerging radiance across isothermal single-layer and two-layer slabs
+  satisfies analytical recurrence relations with max relative error $\le 5.55\times 10^{-16}$.
+
+### 18.4 Performance model and T170 architecture recommendation
+
+- **Measured reference kernel scaling:** Accumulation time follows $t \approx a N_{\text{lines}} + b N_{\text{evals}}$
+  with $a = 2.911\times 10^{-5}\text{ s/line}$ and $b = 7.573\times 10^{-8}\text{ s/eval}$. Single-line state
+  evaluation takes $198–222\ \mu\text{s/line}$.
+- **Full-window census (8000–10500 cm^-1):** 25,332,614 active lines at $W = 10\text{ cm}^{-1}$ across
+  1,250,001 points. Full-window evaluation with the unvectorized reference kernel requires ~7.1 CPU hours
+  per atmospheric condition at $W=10\text{ cm}^{-1}$ (~12.5 h at $W=20\text{ cm}^{-1}$).
+- **Formal recommendation for T170:** **Option C (Sorted Block Cache)**. Pre-parse lines into wavenumber-sorted
+  columnar blocks (e.g., 1 cm^-1 blocks) with a SHA-256-verified index. This bounds memory to $O(\text{tile} + 2W)$,
+  eliminates repeated text parsing across atmospheric layers, maintains deterministic line summation order,
+  and establishes the natural architectural foundation for block-vectorized line-state evaluations in T170.
+

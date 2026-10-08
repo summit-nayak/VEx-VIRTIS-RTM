@@ -1506,13 +1506,36 @@ All-isotopologue spectra and the 9790–9820 cm^-1 interval are deferred to T160
 
 ---
 
-### T160 — Multi-isotopologue / wider-window real CO2 opacity (proposed; NOT begun)
+### T160 — Multi-isotopologue / wider-window real CO2 opacity
 
-Status: PROPOSED
+Status: DONE
 
-Prerequisites: T150 (D054) — met; authoritative 0/A/B mapping — met (D055); local-data location and manifest decision (D054 open item 2) — met (D055). Remaining gate: human go-ahead to begin T160 (not given).
+Priority: P0
+
+Autonomy: AUTO (human go-ahead explicitly granted 2026-10-08)
+
+Cost: MEDIUM
+
+Scientific phase: 8 — Line-by-line gas absorption
+
+Prerequisites: T150 (D054) — met; authoritative 0/A/B mapping — met (D055); local-data location and manifest decision (D054 open item 2) — met (D055); human go-ahead granted 2026-10-08.
 
 Objective: all-isotopologue CO2 cross sections from the real miniset (TIPS table per isotopologue, mass/I_a per isotopologue) over 9790–9820 cm^-1; wider cutoff sequence; performance architecture for the 8000–10500 cm^-1 window. It must not start production 8000–10500 opacity until reviewed.
+
+Closure notes (2026-10-08, D057):
+- Primary validation run: `results/runs/T160_multiisotope_co2_20261008T113831Z/` (PASS; 18/18 checks pass; 3886 s, peak RSS 663 MiB).
+- Full-window line census run: `results/runs/T160_full_window_census_20260925T075309Z/` (PASS; 25.3M lines in 8000–10500 cm^-1 at W=10).
+- Architecture study run: `results/runs/T160_architecture_study_20261008T131637Z/` (PASS; Option C sorted block cache recommended for T170).
+- All 12 HITEMP CO2 isotopologues mapped 1-to-1 to TIPS 2026 partition functions; TIPS 646 unmapped diagnostic retained.
+- NIST molar mass check matches within 4.11e-8 relative error; Decimal molar mass oracle verifies composition.
+- Two-route total spectrum invariance: Route A vs Route B max relative diff <= 2.07e-13 (<= 0.0048 of Wilkinson bound).
+- 626 regression against frozen T150: bitwise equal (rel diff 0.0) across all cutoffs W=2, 5, 10 cm^-1 at 296 K and 735 K.
+- Chunk streaming invariance: bitwise equal across chunk sizes 7, 4096, 65536.
+- Sub-window grid convergence: step-halving convergence ratio ~22.3–24.9 matches O(dnu^2) quadrature scaling.
+- Abundance double-count control: confirms database-native mode; re-applying I_a,i attenuates spectrum by ~7.3% to ~7.8%.
+- T100 thermal RT bridge: isothermal slab recurrence max relative error <= 5.55e-16.
+- Full test suite: 4,705 passed, 36 skipped, 0 failed.
+- Follow-on scalable full-window task: T170 (Ready in backlog).
 
 ---
 

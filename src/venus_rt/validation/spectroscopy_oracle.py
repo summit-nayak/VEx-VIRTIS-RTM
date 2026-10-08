@@ -30,6 +30,8 @@ __all__ = [
     "oracle_voigt_convolution",
     "oracle_gaussian",
     "oracle_lorentzian",
+    "NIST_ATOMIC_MASS_U",
+    "oracle_co2_molar_mass_g_per_mol",
 ]
 
 PRECISION_DIGITS = 50
@@ -125,3 +127,35 @@ def oracle_voigt_convolution(x: float, sigma: float, gamma: float, *, epsrel: fl
         val, _ = quad(f, lo, hi, epsabs=0.0, epsrel=epsrel, limit=500)
         total += val
     return total
+
+
+# T160 (DECISIONS.md D057): isotope relative atomic masses (u) from NIST,
+# "Atomic Weights and Isotopic Compositions for All Elements"
+# (https://physics.nist.gov/cgi-bin/Compositions/stand_alone.pl?ele=C and ?ele=O,
+# accessed 2026-09-25; page hashes in
+# literature/files/PROVENANCE_spectroscopy_web_sources_2026-09-23.md).
+# Uncertainties in the last digits (NIST): 13C (23), 16O (17), 17O (69), 18O (76);
+# 12C is exact by definition.
+NIST_ATOMIC_MASS_U = {
+    "12C": "12",
+    "13C": "13.00335483507",
+    "16O": "15.99491461957",
+    "17O": "16.99913175650",
+    "18O": "17.99915961286",
+}
+
+
+def oracle_co2_molar_mass_g_per_mol(afgl_code: str) -> Decimal:
+    """Molar mass of the CO2 isotopologue with AFGL code ``"OCO"``
+    (e.g. ``"626"`` = 16O 12C 16O), built from the NIST atomic masses:
+    O digits 6/7/8 -> 16O/17O/18O, C digit 2/3 -> 12C/13C. Neutral-atom
+    masses summed, molecular binding energy neglected (~1e-9 u), molar-mass
+    constant taken as 1 g/mol (the SI value differs by 3.5e-10 relative)."""
+    o = {"6": "16O", "7": "17O", "8": "18O"}
+    c = {"2": "12C", "3": "13C"}
+    if len(afgl_code) != 3 or afgl_code[0] not in o or afgl_code[1] not in c or afgl_code[2] not in o:
+        raise ValueError(f"not a CO2 AFGL code: {afgl_code!r}")
+    with localcontext() as ctx:
+        ctx.prec = PRECISION_DIGITS
+        return (Decimal(NIST_ATOMIC_MASS_U[o[afgl_code[0]]]) + Decimal(NIST_ATOMIC_MASS_U[c[afgl_code[1]]])
+                + Decimal(NIST_ATOMIC_MASS_U[o[afgl_code[2]]]))

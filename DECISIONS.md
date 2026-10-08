@@ -2977,3 +2977,43 @@ Reversible?: Yes (path constants and documentation).
 Human approval required?: Performed under explicit human-operator instruction (T150 path-canonicalization follow-up).
 
 References: D054; D055; DATASET_REGISTRY.md; SPECTROSCOPY_SPEC.md §17.
+
+## D057 — T160 closure: real multi-isotopologue CO2 spectroscopy over 9790–9820 cm^-1, complete numerical validation, performance characterization, and T170 architecture recommendation (V4/V4.1 PASS, V5 NOT_STARTED)
+
+Date: 2026-10-08
+
+Status: ACCEPTED
+
+Question: Implement real multi-isotopologue CO2 spectroscopy across the primary science window 9790–9820 cm^-1 using all 12 HITEMP2024 isotopologues and TIPS 2026 partition functions. Validate against independent oracles, confirm frozen 626 regression, verify two-route total spectrum invariance, prove chunk streaming invariance, establish spectral grid convergence, check abundance double-counting separation, test synthetic optical depths and the T100 thermal bridge, characterize execution performance, and recommend a scalable architecture for full-window processing in T170.
+
+Decision:
+- **Production library implementation:** `src/venus_rt/spectroscopy/multi_isotopologue.py` defines `HitempTipsMapping`, `map_hitemp_co2_to_tips`, `load_co2_partition_tables`, and `cross_section_from_mixed_lines`. It wraps the verified T140/T150 kernel without code duplication.
+- **Mapping & TIPS alignment:** All 12 HITEMP CO2 isotopologues (local IDs 1–12, HITRAN characters `1`–`9`, `0`, `A`, `B`) map 1-to-1 to TIPS keys 1–12 (AFGL codes 626, 636, 628, 627, 638, 637, 828, 827, 727, 838, 837, 737). The 13th TIPS entry (`646`) has no line-list representation in HITEMP2024 and is logged as unmatched (`unmatched_tips_tags == ("646",)`), confirming no unmapped line-list species exist.
+- **Isotope masses & oracle verification:** Molar masses derived from TIPS `molecular_data.QTmol` match independent NIST atomic weights within $4.112\times 10^{-8}$ relative difference (arising from TIPS reporting masses rounded to 5 significant decimal figures); Decimal molar mass oracle in `src/venus_rt/validation/spectroscopy_oracle.py` confirms exact stoichiometric composition.
+- **Abundance mode handling:** Explicit separation between `database_native` (where HITEMP line intensities $S_{\text{ref}}$ already include terrestrial abundance fractions $I_{a,i}$, so cross section is normalized per total CO2 molecule) and `planetary_renormalized` modes. The abundance double-count diagnostic proves that mistakenly re-multiplying by $I_{a,i}$ erroneously attenuates the integrated spectrum by ~7.3% to ~7.8% (ratio ~0.922–0.927).
+- **Two-route total spectrum invariance:** Route A (sum of 12 per-isotopologue spectra) and Route B (file-order mixed line stream) evaluate identical physical line sets (491,205 lines at $W=10\text{ cm}^{-1}$). The maximum relative difference is $\le 2.07\times 10^{-13}$ at 735 K and $\le 1.01\times 10^{-13}$ at 296 K, which is $\le 0.0048$ of the rigorous Wilkinson floating-point summation error bound ($2(N+11)\epsilon_{\text{mach}} \Sigma$).
+- **626 regression against frozen T150:** Cross sections on the overlapping interval 9803.5–9804.5 cm^-1 at $d\nu = 0.002\text{ cm}^{-1}$ match frozen T150 arrays bitwise (relative difference exactly $0.0$) across all shared cutoffs ($W = 2, 5, 10\text{ cm}^{-1}$) at both 296 K and 735 K.
+- **$S(T_{\text{ref}}) = S_{\text{ref}}$ identity:** Line intensity scaling at $T = 296.0\text{ K}$ matches $S_{\text{ref}}$ with max relative difference $0.0$ across all 12 isotopologues.
+- **Spectral grid convergence:** Evaluated on representative high-information sub-windows (1.02 µm feature 9803.0–9805.0 cm^-1 and control 9813.0–9814.0 cm^-1) across resolutions $d\nu = 0.01, 0.005, 0.002, 0.001\text{ cm}^{-1}$. Common grid nodes are bitwise identical to $d\nu = 0.001\text{ cm}^{-1}$. Trapezoidal integral step-halving convergence ratios between $(0.01\to 0.005)$ and $(0.002\to 0.001)$ are ~22.3–24.9, closely matching theoretical $O(d\nu^2)$ second-order quadrature convergence ($25.0$).
+- **Chunk streaming invariance:** Tested across chunk sizes 7, 4096, and 65536 on 491,205 lines at 735 K; output cross section arrays are bitwise equal to Route B.
+- **Absorption coefficient and optical depth:** Conversion between $\alpha\text{ [cm}^{-1}]$, $\alpha\text{ [m}^{-1}]$, and direct SI formulation agrees within machine epsilon ($\le 4.44\times 10^{-16}$). Controlled synthetic optical depth check validates Beer-Lambert transmittance $T = \exp(-\tau)$ and the optically thin Taylor limit $|e^{-\tau} - (1-\tau)| \le \tau^2/2$.
+- **T100 thermal RT bridge:** Synthetic 1-layer and 2-layer isothermal slab recurrence tests using multi-isotopologue optical depths pass with max relative error $\le 5.55\times 10^{-16}$.
+- **Performance model & full-window architecture:**
+  - Single-threaded reference kernel execution model: accumulate time $t \approx a \cdot N_{\text{lines}} + b \cdot N_{\text{evals}}$, with measured $a = 2.911\times 10^{-5}\text{ s/line}$, $b = 7.573\times 10^{-8}\text{ s/eval}$, and line state evaluation time $\approx 198–222\ \mu\text{s/line}$.
+  - Full-window line census (8000–10500 cm^-1): 25,332,614 active lines within $W=10\text{ cm}^{-1}$ (25,537,450 within $W=20\text{ cm}^{-1}$) across $1,250,001$ grid points ($d\nu = 0.002\text{ cm}^{-1}$).
+  - Architecture study evaluated 4 candidates (Option A: repeated text streaming; Option B: monolithic binary; Option C: sorted block cache with index; Option D: window streaming).
+  - **Recommendation for T170:** Option C (sorted block cache with hashed index) is formally recommended. It bounds memory footprint, eliminates repeated text parsing across atmospheric $(T,p)$ layers, preserves deterministic file-order summation, and provides the natural block unit for future vectorized evaluation.
+
+Revalidation:
+- Primary validation run: `T160_multiisotope_co2_20261008T113831Z` (PASS; 18/18 gates pass; runtime 3886 s, peak RSS 663 MiB).
+- Architecture study run: `T160_architecture_study_20261008T131637Z` (PASS; `architecture_analysis.json` generated).
+- Line census run: `T160_full_window_census_20260925T075309Z` (PASS).
+- Full regression suite: 4,705 passed, 36 skipped, 0 failed in 720 s.
+- RAW_MANIFEST and raw data untouched (`/mnt/d/venus-rt/raw-data` preserved).
+
+Validation ladder: T160 DONE; V4 PASS; V4.1 PASS; V5 remains strictly NOT_STARTED (reserved for independent ARTS comparison).
+
+Reversible?: Yes (new production module, tests, experiment scripts, run artifacts, and documentation).
+
+References: SPECTROSCOPY_SPEC.md §18; TASK_QUEUE.md T160; D054; D055; D056; Gamache et al. 2025; Rothman et al. 2024.
+

@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-09-24 (T150 path canonicalization, DECISIONS.md D056 — processed data at canonical `data/processed`; path/provenance only; V4 PASS, V4.1 PASS, V5 NOT_STARTED)
+Last updated: 2026-10-08 (T160 closure, DECISIONS.md D057 — real multi-isotopologue CO2 spectroscopy over 9790–9820 cm^-1; V4/V4.1 PASS, V5 NOT_STARTED)
 
 Current git commit: (see `git log -1 --oneline`)
 
@@ -20,7 +20,25 @@ Highest validation level passed: **V4.1 (Planck spectral source / unit-density /
 
 ## Last completed milestone
 
-Task ID: T150 path canonicalization (D056) — **path/provenance only; no validation-level change**
+Task ID: Step 107/T160 — Real multi-isotopologue CO2 spectroscopy (9790–9820 cm^-1), numerical validation, performance characterization, and T170 architecture recommendation (D057) — **no validation-level change; V4/V4.1 PASS, V5 NOT_STARTED**
+
+- New `src/venus_rt/spectroscopy/multi_isotopologue.py` (HitempTipsMapping, load_co2_partition_tables, cross_section_from_mixed_lines) wrapping T140/T150 kernel.
+- NIST molar mass oracle and Decimal molar mass oracle added in `src/venus_rt/validation/spectroscopy_oracle.py` (agreement within 4.11e-8 relative error).
+- Primary validation run: `results/runs/T160_multiisotope_co2_20261008T113831Z/` (PASS; 18/18 checks pass; 3886 s, peak RSS 663 MiB).
+- Full-window line census run: `results/runs/T160_full_window_census_20260925T075309Z/` (PASS; 25,332,614 lines in 8000–10500 cm^-1 at W=10).
+- Architecture study run: `results/runs/T160_architecture_study_20261008T131637Z/` (PASS; Option C sorted block cache recommended for T170).
+- All 12 HITEMP CO2 isotopologues mapped 1-to-1 to TIPS 2026 partition functions; TIPS 646 unmapped diagnostic retained.
+- Two-route total spectrum invariance: Route A vs Route B max relative diff <= 2.07e-13 (<= 0.0048 of Wilkinson bound).
+- 626 regression against frozen T150: bitwise equal (rel diff 0.0) across all cutoffs W=2, 5, 10 cm^-1 at 296 K and 735 K.
+- Chunk streaming invariance: bitwise equal across chunk sizes 7, 4096, 65536.
+- Sub-window grid convergence: step-halving convergence ratio ~22.3–24.9 matches O(dnu^2) quadrature scaling.
+- Abundance double-count control: confirms database-native mode; re-applying I_a,i attenuates spectrum by ~7.3% to ~7.8%.
+- T100 thermal RT bridge: isothermal slab recurrence max relative error <= 5.55e-16.
+- Full repository pytest suite: **4705 passed, 36 skipped, 0 failed** (+31 new tests, zero regressions).
+- Current active task: none (T160 completed; T170 proposed in backlog).
+- Prior completed milestone: T150 path canonicalization (D056).
+
+Prior milestone: T150 path canonicalization (D056) — **path/provenance only; no validation-level change**
 
 - The T150 validation script, closure smoke script and local real-data test now use repo-relative `data/processed/…` and `data/raw/…` paths only. The retired `/mnt/d/venus-rt/data/processed/spectroscopy` tree is absent, and there is no fallback to it.
 - Smoke run `results/runs/T150_closure_smoke_20260924T205440Z/` PASS: 6 hashes, symlink, manifest, path-independence, T150 W=2 arrays bitwise equal. `tests/spectroscopy/`: 194 passed, 0 skipped.
@@ -35,9 +53,6 @@ Milestone: D055 complete (2026-09-24).
 - `0`→838, `A`→837, `B`→737 are VERIFIED_TECHNICAL (HITRANonline iso-meta + HAPI v1.3.0.0 `.par` reader, accessed 2026-09-24). Mapping code unchanged.
 - T150 script raw-path constants were repointed (same hashes). Smoke run `results/runs/T150_closure_smoke_20260924T163352Z/` PASS: all 5 hashes, symlink, manifest, 1,961,360 records, 542,434 626 lines, Q(296)/Q(735) exact, W=2 cross sections at 296/735 K bitwise equal to the frozen T150 arrays.
 - Full repository pytest suite (run after all code/test edits): **4674 passed, 36 skipped, 0 failed** (unchanged vs D054; no test added or modified; run started after the last code edit).
-- HUMAN REVIEW REQUIRED (remaining): HITRAN/HITEMP/TIPS redistribution terms only. D054 items 2 and 3 are CLOSED.
-- Processed-data location: RESOLVED by D056 (canonical `data/processed/spectroscopy/…` → `/mnt/d/venus-rt/processed-data`; the retired `/mnt/d/venus-rt/data/processed/` tree was deleted by the human operator).
-- Next (proposed, NOT begun; awaiting human go-ahead): T160.
 
 Prior milestone: Step 106/T150 — real HITEMP2024 + TIPS CO2-626 ingestion and first real CO2 cross sections (D054) — **no validation-level change**
 
