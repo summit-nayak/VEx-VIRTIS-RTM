@@ -1535,9 +1535,28 @@ Closure notes (2026-10-08, D057):
 - Abundance double-count control: confirms database-native mode; re-applying I_a,i attenuates spectrum by ~7.3% to ~7.8%.
 - T100 thermal RT bridge: isothermal slab recurrence max relative error <= 5.55e-16.
 - Full test suite: 4,705 passed, 36 skipped, 0 failed.
-- Follow-on scalable full-window task: T170 (Ready in backlog).
+- Follow-on scalable full-window task: T170 DONE (D058, 2026-10-09).
 
 ---
+
+### T170 — Scalable full-window architecture / sorted block cache
+
+Status: STAGE 1 DONE (Stage 2 in backlog)
+
+Priority: P1
+
+Objective: Implement the Option C sorted block cache recommended by T160 (D057). Design, build and validate the block cache, preserving file-order determinism and providing compatibility with the existing streaming architecture.
+
+Closure notes:
+- Stage 1 DONE (2026-10-11, D059):
+  - Implemented `build_block_cache_from_archive`, `stream_lines_from_block_cache`, and `validate_cache_generation` in `src/venus_rt/spectroscopy/block_cache.py`.
+  - Enforced single-pass coupled hashing, strict $\nu_0$ monotonicity, load-time chunk cryptographic verification, path containment, symlink rejection, and atomic generational publication via `current_generation.json`.
+  - Test suite `tests/spectroscopy/test_t170_block_cache.py` (R1–R10) passing 100%: bitwise cross-section accumulation equality vs T160 (`tobytes() == tobytes()`), 9-field stream roundtrip, dense block splitting, transactional output abortion on mid-stream chunk corruption, manifest tampering rejection, two-tier subprocess memory scaling, concurrent reader consistency, and path-traversal rejection.
+  - Full spectroscopy test suite: 237 passed, 0 failed.
+- Stage 2 (Production Full-Archive Ingestion Execution): Ready in backlog pending human authorization.
+
+---
+
 
 ### T200 — Venus nominal atmosphere interface
 

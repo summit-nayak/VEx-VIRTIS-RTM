@@ -3017,3 +3017,74 @@ Reversible?: Yes (new production module, tests, experiment scripts, run artifact
 
 References: SPECTROSCOPY_SPEC.md §18; TASK_QUEUE.md T160; D054; D055; D056; Gamache et al. 2025; Rothman et al. 2024.
 
+
+## D058 — T170 Architecture: Sorted Block Cache Justification and Design
+
+Date: 2026-10-09
+
+Status: ACCEPTED
+
+Question: Confirm and design the scalable full-window architecture (T170) recommended by T160 (Option C: sorted block cache). Evaluate alternatives and justify the design choices based on scientific requirements, memory bounds, determinism, and existing dependencies.
+
+Decision:
+- **Architecture Validation:** The T160 recommendation (Option C: Sorted Block Cache) is confirmed as the correct architecture.
+  - *Alternatives considered:* Monolithic columnar binary (Option B) requires loading ~1.5GB of data or unviably huge memory if kept as objects, violating memory constraints. HDF5/NetCDF and Parquet/PyArrow provide excellent on-disk indexing and columnar data access but would introduce new heavy dependencies (`h5py`, `pyarrow`) violating the project's strict dependency management rule (CLAUDE.md §25). SQLite is built-in but does not natively interface with NumPy, adding conversion overhead.
+  - *Justification:* A sorted block cache built natively on `numpy.savez_compressed` satisfies all requirements. It requires no new dependencies. It bounds memory by reading only the necessary blocks (e.g. `[nu_min - W, nu_max + W]`). It skips the severe text-parsing overhead (which would take ~7.1h per layer for a full window) evaluated in T160.
+- **Data Model:** 
+  - Blocks are sized at `1.0 cm^-1`. A line with position `nu0` belongs to block `floor(nu0)`.
+  - Each block is stored as a `.npz` file containing 1D NumPy arrays for each attribute of `SpectralLine` (`nu0_cm_inv`, `s_ref`, `e_lower_cm_inv`, `gamma_air`, `gamma_self`, `n_air`, `isotopologue_id`, `molar_mass_g_per_mol`, `reference_abundance`).
+  - Lines within a block are appended in the exact sequence they appear in the raw `.par` file (streaming order). This explicitly preserves the deterministic file-order summation of the reference solver, ensuring bitwise reproducibility against T160.
+- **Cache Location:** `data/processed/spectroscopy/t170_block_cache`
+- **Compatibility:** For T170, the cache reader will yield reconstructed `SpectralLine` objects. This satisfies the "Compatibility with the existing T160 architecture" requirement, allowing it to feed directly into `multi_isotopologue.cross_section_from_mixed_lines` unchanged, while providing the columnar data foundations required for future vectorization.
+
+Reversible?: Yes. The cache generation is a deterministic pure function of the frozen raw `.par.bz2` files.
+
+References: T160 architecture study (D057); CLAUDE.md §25.
+
+---
+
+## D059 — T170 Stage 1: Chunked Block Cache Hardening, Memory Scaling, and Path Safety
+
+Date: 2026-10-11
+
+Status: ACCEPTED
+
+Question: How should the T170 block cache architecture be implemented and verified in Stage 1 to guarantee strict memory boundedness, path safety against traversal/symlinks, cryptographic integrity without bypasses, and exact bitwise reproducibility?
+
+Evidence:
+* Verification of `data/raw/spectroscopy/hitemp2024_co2/02_HITEMP2024.par.bz2` confirmed that the 326,260,084 records are strictly monotonic non-decreasing in $\nu_0$ (0 decreases found across the full scan).
+* A single 1.0 cm^-1 wavenumber block can contain thousands or millions of lines (e.g. at band heads), meaning that flushing solely on wavenumber changes does not bound memory.
+* To guarantee memory boundedness, each block is partitioned into chunks of at most `max_records_per_chunk` (default 100,000 records). Subprocess scaling tests confirm memory footprint is O(1) with respect to total records processed.
+* Reader-side TOCTOU vulnerability was eliminated by binding cryptographic chunk SHA-256 verification directly to load-time file read.
+* Explicit generation reads were secured by requiring manifest digest pinning and strict path containment within the generations directory, outright rejecting symlinked manifests or chunk files.
+* Output atomicity was secured by establishing a transactional output pattern for downstream consumers, ensuring partial calculations are discarded if mid-stream corruption occurs.
+
+Decision:
+1. Implemented chunked block cache architecture in `src/venus_rt/spectroscopy/block_cache.py`:
+   - Single-pass coupled hashing of the raw archive stream feeding decompression and parsing.
+   - Enforce non-decreasing $\nu_0$, raising `UnsortedStreamError` on any decrease.
+   - Flush chunks at block boundary transitions or when buffer reaches `max_records_per_chunk`.
+   - Immutable generation directories (`generations/gen_<timestamp>_<sha8>_<uuid8>`) published via atomic rename, with authoritative state pinned in `current_generation.json`.
+   - Manifest schema version 2 recording block totals, chunk byte sizes, and chunk SHA-256 checksums.
+   - Query-scope pre-validation and load-time chunk SHA-256 verification.
+   - Strict path safety: generation IDs must match `^[a-zA-Z0-9_.-]+$`, path containment enforced, and symlinked chunk or manifest files are strictly rejected.
+2. Implemented acceptance test suite in `tests/spectroscopy/test_t170_block_cache.py` covering tests R1 through R10:
+   - R1: Exact bitwise byte equality (`tobytes() == tobytes()`) against T160 reference cross-section accumulation.
+   - R2: Exact 9-field stream roundtrip across multi-chunk splits.
+   - R3: Dense block splitting, duplicate line centers, and boundary line placement.
+   - R4: Unsorted stream rejection and state isolation.
+   - R5a/b: Configuration error and source digest mismatch rejection at EOF.
+   - R6: Premature archive EOF, trailing bytes, and newline handling.
+   - R7: Query gate and mid-stream corruption aborting transactional scientific outputs.
+   - R8: Manifest tampering detected via pointer digest pin.
+   - R9: Two-tier subprocess memory scaling verifying O(1) peak RSS growth.
+   - R10: Atomic publication, preservation of prior generations, and concurrent reader consistency.
+   - Path safety and symlink rejection tests.
+
+Scientific consequence: Provides the verified, hardened foundation for scaling line-by-line cross-section calculations across the full HITEMP2024 database with zero memory unboundedness and bit-for-bit reproducibility against T160.
+
+Numerical consequence: Bitwise output array equality with T160 reference (`np.array_equal` and `tobytes() == tobytes()`, zero ULP discrepancy).
+
+Reversible?: Yes. Cache generations are pure deterministic functions of the raw archive.
+
+References: DECISIONS.md D057, D058; TASK_QUEUE.md T160, T170.

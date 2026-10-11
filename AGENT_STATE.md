@@ -20,23 +20,14 @@ Highest validation level passed: **V4.1 (Planck spectral source / unit-density /
 
 ## Last completed milestone
 
-Task ID: Step 107/T160 — Real multi-isotopologue CO2 spectroscopy (9790–9820 cm^-1), numerical validation, performance characterization, and T170 architecture recommendation (D057) — **no validation-level change; V4/V4.1 PASS, V5 NOT_STARTED**
+Task ID: Step 108/T170 Stage 1 — Scalable chunked block cache implementation, path safety, and acceptance test suite (D059) — **no validation-level change; V4/V4.1 PASS, V5 NOT_STARTED**
 
-- New `src/venus_rt/spectroscopy/multi_isotopologue.py` (HitempTipsMapping, load_co2_partition_tables, cross_section_from_mixed_lines) wrapping T140/T150 kernel.
-- NIST molar mass oracle and Decimal molar mass oracle added in `src/venus_rt/validation/spectroscopy_oracle.py` (agreement within 4.11e-8 relative error).
-- Primary validation run: `results/runs/T160_multiisotope_co2_20261008T113831Z/` (PASS; 18/18 checks pass; 3886 s, peak RSS 663 MiB).
-- Full-window line census run: `results/runs/T160_full_window_census_20260925T075309Z/` (PASS; 25,332,614 lines in 8000–10500 cm^-1 at W=10).
-- Architecture study run: `results/runs/T160_architecture_study_20261008T131637Z/` (PASS; Option C sorted block cache recommended for T170).
-- All 12 HITEMP CO2 isotopologues mapped 1-to-1 to TIPS 2026 partition functions; TIPS 646 unmapped diagnostic retained.
-- Two-route total spectrum invariance: Route A vs Route B max relative diff <= 2.07e-13 (<= 0.0048 of Wilkinson bound).
-- 626 regression against frozen T150: bitwise equal (rel diff 0.0) across all cutoffs W=2, 5, 10 cm^-1 at 296 K and 735 K.
-- Chunk streaming invariance: bitwise equal across chunk sizes 7, 4096, 65536.
-- Sub-window grid convergence: step-halving convergence ratio ~22.3–24.9 matches O(dnu^2) quadrature scaling.
-- Abundance double-count control: confirms database-native mode; re-applying I_a,i attenuates spectrum by ~7.3% to ~7.8%.
-- T100 thermal RT bridge: isothermal slab recurrence max relative error <= 5.55e-16.
-- Full repository pytest suite: **4705 passed, 36 skipped, 0 failed** (+31 new tests, zero regressions).
-- Current active task: none (T160 completed; T170 proposed in backlog).
-- Prior completed milestone: T150 path canonicalization (D056).
+- Implemented `src/venus_rt/spectroscopy/block_cache.py`: single-pass coupled archive hashing, strict $\nu_0$ monotonicity enforcement, chunked `.npz` storage with configurable buffer limit, atomic generational publication via `current_generation.json`, manifest schema v2, query-scope validation, and load-time chunk SHA-256 verification.
+- Implemented `tests/spectroscopy/test_t170_block_cache.py`: acceptance test suite covering tests R1 through R10 plus path-safety and symlink rejection.
+- All R1–R10 acceptance criteria passing 100%: bitwise cross-section output byte equality (`tobytes() == tobytes()`) vs T160 reference accumulation, 9-field stream roundtrip, dense block splitting, transactional output abortion on mid-stream chunk corruption, manifest tampering rejection via pointer pin, two-tier subprocess memory scaling, concurrent reader consistency, and symlink/traversal rejection.
+- Full spectroscopy test suite: **237 passed, 0 failed**.
+- Current active task: none (T170 Stage 1 completed; Stage 2 production ingestion execution in backlog awaiting authorization).
+- Prior completed milestone: Step 107/T160 (D057).
 
 Prior milestone: T150 path canonicalization (D056) — **path/provenance only; no validation-level change**
 
