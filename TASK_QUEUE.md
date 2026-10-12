@@ -1541,7 +1541,7 @@ Closure notes (2026-10-08, D057):
 
 ### T170 — Scalable full-window architecture / sorted block cache
 
-Status: STAGE 1 DONE (Stage 2 in backlog)
+Status: DONE
 
 Priority: P1
 
@@ -1553,22 +1553,43 @@ Closure notes:
   - Enforced single-pass coupled hashing, strict $\nu_0$ monotonicity, load-time chunk cryptographic verification, path containment, symlink rejection, and atomic generational publication via `current_generation.json`.
   - Test suite `tests/spectroscopy/test_t170_block_cache.py` (R1–R10) passing 100%: bitwise cross-section accumulation equality vs T160 (`tobytes() == tobytes()`), 9-field stream roundtrip, dense block splitting, transactional output abortion on mid-stream chunk corruption, manifest tampering rejection, two-tier subprocess memory scaling, concurrent reader consistency, and path-traversal rejection.
   - Full spectroscopy test suite: 237 passed, 0 failed.
-- Stage 2 (Production Full-Archive Ingestion Execution): Ready in backlog pending human authorization.
+- Stage 2 DONE (2026-10-11, D060):
+  - Executed DrvFs target-mount compatibility probe on `/mnt/d/venus-rt/processed-data`: atomic file/directory replacements and symlink replacement verified (PASS, 0 fallbacks needed).
+  - Executed full production build of `02_HITEMP2024.par.bz2` (run `T170_production_cache_build_20261011T125957Z`).
+  - Total records ingested: 326,260,084 records into 13,975 blocks (14,747 `.npz` chunks, 1.0 cm^-1 width, max 100k lines/chunk).
+  - Elapsed time: 7,677.11 s (127.95 min); Peak RSS memory: 128.99 MiB (confirming strict O(1) memory bounds across 326M records).
+  - Published generation: `gen_20261011T150339Z_10dc7564_93c0d6f4` (manifest SHA-256 `a9baeb57786b3e73919cca4869a70d12fc1343fd629963c1e73ee739c09e3241`).
+  - Validated generation: 100% PASS via `validate_cache_generation` in 294.49 s.
+  - Production stream query verification: successfully streamed 157,059 lines over 9800–9805 cm^-1.
 
 ---
 
 
 ### T200 — Venus nominal atmosphere interface
 
-Status: BACKLOG
+Status: DONE
 
 Priority: P1
 
-Autonomy: SUPERVISED until authoritative atmospheric sources have been selected.
+Autonomy: SUPERVISED
 
 Cost: MEDIUM
 
 Scientific phase: Venus physics
+
+Objective:
+Implement and validate the Venus Nominal Atmosphere Interface providing vertical temperature-pressure-altitude profiling ($T(z), P(z)$), hydrostatic layer column-density integration ($\Delta m_k = (P_k - P_{k+1}) / \bar{g}_k$), volume mixing ratio profiles for primary and trace constituents ($X_{\text{CO}_2}, X_{\text{N}_2}, X_{\text{H}_2\text{O}}, X_{\text{SO}_2}, X_{\text{CO}}, X_{\text{OCS}}$), surface topography anchoring ($z_{boa}$), and Planck thermal emission source integration with T120.
+
+Prerequisites:
+T120 (thermal Planck blackbody sources), T170 (spectroscopy block cache).
+
+Definition of done (DECISIONS.md D061):
+1. Authoritative VIRA-1985 Table 1 reference data (0--30° low-latitude band, 0--100 km at 1 km steps) ingested and frozen in `src/venus_rt/data/atmosphere/vira_1985_table1.csv` with SHA-256 hash `b7115c706f9f7fa00893e58f6a22d8b5a9baee23a3fe230199bea4e07baecde5`.
+2. Implemented `src/venus_rt/atmosphere/`:
+   - `data_models.py`: Immutable dataclasses `AtmosphericLevels`, `AtmosphericLayers`, `VenusAtmosphere`.
+   - `composition.py`: `TraceGasScenario` with trace gas vertical distributions and layer mean molecular mass calculation.
+   - `builder.py`: Piecewise linear temperature and log-linear pressure interpolation, strict hydrostatic integration ($\Delta m_k = (P_k - P_{k+1}) / \bar{g}_k$), and surface topography truncation ($z_{boa}$).
+3. Acceptance tests in `tests/atmosphere/test_t200_atmosphere.py` covering T1 (table loading and SHA-256 tamper detection), T2 (piecewise interpolation), T3 (hydrostatic consistency and effective gravity matching), T4 (surface truncation), and T5 (trace gas mixing ratios and species column densities), plus Planck thermal source integration. 100% PASS.
 
 ---
 

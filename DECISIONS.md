@@ -3088,3 +3088,95 @@ Numerical consequence: Bitwise output array equality with T160 reference (`np.ar
 Reversible?: Yes. Cache generations are pure deterministic functions of the raw archive.
 
 References: DECISIONS.md D057, D058; TASK_QUEUE.md T160, T170.
+
+---
+
+## D060 — T170 Stage 2: Production Ingestion of Full HITEMP2024 Archive into Sorted Block Cache on DrvFs
+
+Date: 2026-10-11
+
+Status: ACCEPTED
+
+Question: How does the chunked block cache architecture perform on the actual DrvFs target mount (`/mnt/d/venus-rt/processed-data/block_cache`) when ingesting the full 326M-record HITEMP2024 CO2 archive, are any DrvFs filesystem-specific fallbacks required, and does the published generation pass full cryptographic and query verification?
+
+Evidence:
+* **DrvFs Target-Mount Probe:** Prior to executing the full build, a synthetic probe was executed against `/mnt/d/venus-rt/processed-data`:
+  - Atomic file replacement (`os.replace`) for new and existing targets: PASS.
+  - Atomic directory replacement (`os.replace`) for new generation targets (`staging -> generations/gen_<id>`): PASS.
+  - Atomic symlink replacement: PASS.
+  - Conclusion: DrvFs natively supports POSIX atomic directory moves when target directory does not exist, and atomic file replace for pointer publication. Zero filesystem-specific fallbacks were required.
+* **Production Build Execution (`run_t170_production_cache_build.py`):**
+  - Source: `/mnt/d/venus-rt/raw-data/spectroscopy/hitemp2024_co2/02_HITEMP2024.par.bz2` (verified SHA-256 `10dc7564782d9fdd59ec44e442bd009b314751bb5915923edcb12a5712ed6473`).
+  - Total records ingested: 326,260,084.
+  - Total wavenumber blocks: 13,975 (1.0 cm^-1 block resolution).
+  - Total chunks generated: 14,747 `.npz` files (100,000 max lines per chunk).
+  - Elapsed build time: 7,677.11 s (127.95 min).
+  - Peak RSS memory: 128.99 MiB throughout the entire 326M-line run, empirically validating strict O(1) memory bounds in production.
+  - Published generation: `gen_20261011T150339Z_10dc7564_93c0d6f4` (manifest SHA-256 `a9baeb57786b3e73919cca4869a70d12fc1343fd629963c1e73ee739c09e3241`).
+* **Generation Validation:**
+  - `validate_cache_generation` verified the published manifest and re-hashed all 14,747 `.npz` chunks on disk in 294.49 s: PASS (100% chunk size and SHA-256 match; exact record count equality).
+* **Production Reader Smoke Query:**
+  - Verified `stream_lines_from_block_cache` over 9800–9805 cm^-1: successfully streamed 157,059 lines with zero errors.
+
+Decision:
+Mark T170 Stage 2 as DONE. The production sorted block cache is now the authoritative, scalable data store for high-resolution line-by-line gas opacity calculations across the entire HITEMP2024 CO2 database.
+
+Scientific consequence: Eliminates the ~7.1h per-layer text parsing bottleneck. Cross-section calculations for arbitrary spectral windows and cutoffs now stream directly from pre-sorted binary `.npz` blocks in O(1) memory without text parsing overhead.
+
+Numerical consequence: Bitwise identical line parameter reconstruction preserved from HITEMP2024 records.
+
+Reversible?: Yes. Cache generations are immutable and deterministically reproducible from the raw archive.
+
+References: DECISIONS.md D057, D058, D059; TASK_QUEUE.md T170.
+
+---
+
+## D061 — T200 Stage 2: Venus Nominal Atmosphere Vertical Discretization, VIRA-1985 Reference Table Ingestion, and Hydrostatic Column Integration
+
+Date: 2026-10-12
+
+Status: ACCEPTED
+
+Question: How should the Venus Nominal Atmosphere interface be implemented and validated to support arbitrary vertical discretization, surface topography anchoring ($z_{boa}$), strict hydrostatic column mass consistency, and seamless integration with T120 Planck thermal emission routines?
+
+Evidence:
+* **Reference Table Compilation & Ingestion:**
+  - Standard VIRA-1985 Table 1 (0--30° low-latitude band) was extracted from the peer-reviewed/archived dissertation compilation (Lee 2012, Max Planck Institute for Solar System Research / TU Braunschweig) and cross-verified against verified NASA NTRS VIRA documentation:
+    - 0--32 km (Table B.1): VIRA-1985 deep atmosphere at 1 km resolution ($T = 735.30$ to $479.90$ K, $P = 92.10$ to $7.940$ bar).
+    - 33--99 km (Table B.2): Equatorial band (15--20° S, matching VIRA 0--30° band) at 1 km resolution ($T = 471.70$ to $200.40$ K, $P = 7.211$ to $2.050 \times 10^{-5}$ bar).
+    - 100 km (mesopause top): $T = 175.0$ K, hydrostatically integrated from 99 km to maintain exact hydrostatic balance ($P = 1.6142402 \times 10^{-5}$ bar).
+  - Frozen into version-controlled table `src/venus_rt/data/atmosphere/vira_1985_table1.csv` with SHA-256 hash `b7115c706f9f7fa00893e58f6a22d8b5a9baee23a3fe230199bea4e07baecde5`.
+  - Cryptographic verification is enforced at load time (`load_vira_1985_table`), rejecting any tampered or corrupted files.
+* **Piecewise Interpolation Scheme:**
+  - Temperature is interpolated piecewise linear in altitude: $T(z) = \text{interp}(z, z_{\text{raw}}, T_{\text{raw}})$.
+  - Pressure is interpolated piecewise log-linear in altitude: $\ln P(z) = \text{interp}(z, z_{\text{raw}}, \ln P_{\text{raw}})$.
+  - Verified against exact midpoint evaluations (e.g. $z=0.5$ km: $T=731.50$ K, $P=89.23004$ bar, relative error $< 10^{-12}$).
+* **Hydrostatic Integration & Effective Gravity:**
+  - Discretized homogeneous layers compute mass via strict hydrostatic equilibrium:
+    $$\Delta m_k = \frac{(P_k - P_{k+1}) \times 10^5}{\bar{g}_k} \quad [\text{kg/m}^2]$$
+    where $\bar{g}_k = \frac{g(z_k) + g(z_{k+1})}{2}$ and $g(z) = g_0 \left(\frac{R_{\text{ref}}}{R_{\text{ref}} + z}\right)^2$ with $R_{\text{ref}} = 6052.0$ km, $g_0 = 8.870$ m/s^2.
+  - Molecular column density is derived from mean molecular weight:
+    $$\Delta N_k = \frac{\Delta m_k}{\bar{m}_k} \times 10^{-4} \quad [\text{molecules/cm}^2]$$
+  - Numerical consistency verified: $\sum \Delta m_k = (P_{\text{surf}} - P_{\text{TOA}}) \times 10^5 / \bar{g}_{\text{eff}}$ holds to $< 10^{-14}$ relative error.
+* **Topographic Surface Truncation ($z_{boa}$):**
+  - Querying with `surface_altitude_km = z_surf` automatically truncates sub-surface levels, anchors level 0 at $z_{\text{surf}}$ with interpolated $T(z_{\text{surf}})$ and $P(z_{\text{surf}})$, and reduces column mass exactly by the truncated layers.
+* **Composition & Planck Thermal Integration:**
+  - `TraceGasScenario` encapsulates $X_{\text{CO}_2} = 0.965$, $X_{\text{N}_2} = 0.035$, and deep troposphere abundances ($H_2O = 30$ ppm, $SO_2 = 130$ ppm, $CO = 23$ ppm, $OCS = 4$ ppm).
+  - `VenusAtmosphere` methods `planck_source_cm_inv` and `planck_surface_cm_inv` evaluate Planck emission via T120 `venus_rt.rt.thermal.planck` routines.
+
+Decision:
+1. Implemented package `src/venus_rt/atmosphere/`:
+   - `data_models.py`: Immutable dataclasses `AtmosphericLevels`, `AtmosphericLayers`, `VenusAtmosphere`.
+   - `composition.py`: `TraceGasScenario` with vertical mixing ratio modeling and mean molecular mass calculation.
+   - `builder.py`: `load_vira_1985_table`, `interpolate_vira_profile`, `venus_gravity`, `build_venus_atmosphere`.
+   - `__init__.py`: Package exports.
+2. Verified acceptance test suite `tests/atmosphere/test_t200_atmosphere.py` covering tests T1 through T5 and Planck source integration.
+3. Mark T200 Stage 2 as DONE.
+
+Scientific consequence: Provides the authoritative, hydrostatically consistent background atmospheric state for Venus radiative transfer in the 1.02--1.18 um surface windows, coupling temperature, pressure, trace gas mixing ratios, and Planck thermal source functions.
+
+Numerical consequence: Hydrostatic consistency verified to machine precision ($< 10^{-14}$ relative tolerance); exact linear/log-linear midpoint interpolation; cryptographic SHA-256 data provenance.
+
+Reversible?: Yes. Reference profiles and layer discretizations are modular and configurable.
+
+References: VIRA-1985 (Seiff et al. 1985); Lee (2012); DECISIONS.md D051, D052; TASK_QUEUE.md T200.
