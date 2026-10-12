@@ -33,6 +33,10 @@ from venus_rt.spectroscopy.continuum import (
     compute_continuum_optical_depth,
     compute_layer_amagat_density,
 )
+from venus_rt.spectroscopy.opacity_coupling import (
+    CoupledAtmosphericOpticalDepth,
+    compute_total_atmospheric_optical_depth,
+)
 
 __all__ = [
     "AMAGAT_DENSITY_MOLECULES_PER_CM3",
@@ -48,4 +52,7 @@ __all__ = [
     "ConstantScalingContinuumModel",
     "compute_layer_amagat_density",
     "compute_continuum_optical_depth",
+    "CoupledAtmosphericOpticalDepth",
+    "compute_total_atmospheric_optical_depth",
 ]
+

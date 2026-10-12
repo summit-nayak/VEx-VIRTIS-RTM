@@ -1629,5 +1629,39 @@ Definition of done (DECISIONS.md D062):
 
 ---
 
+### T220 — Atmospheric opacity coupling module
+
+Status: DONE
+
+Priority: P1
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: Venus physics
+
+Objective:
+Couple the Venus nominal atmosphere (T200), line-by-line block cache (T170), Voigt cross sections (T140–T160), and continuum absorption (T210) into monochromatic layer optical depths $\Delta\tau_{\text{total}}(k, \nu)$, ensuring strict $\mathcal{O}(1)$ memory bounds across dense grids/millions of lines and bidirectional layer coordinate compatibility with the T100 thermal solver.
+
+Prerequisites:
+T100 (thermal absorption RTE solver), T170 (spectroscopy block cache), T200 (Venus nominal atmosphere interface), T210 (continuum absorption interface).
+
+Definition of done (DECISIONS.md D063):
+1. Implemented `src/venus_rt/spectroscopy/opacity_coupling.py`:
+   - `CoupledAtmosphericOpticalDepth` dataclass with T100 and AtmosphericLayers coordinate accessors.
+   - `compute_total_atmospheric_optical_depth` implementing $\mathcal{O}(1)$ streaming chunked memory accumulation with vectorized Faddeeva evaluations and in-place optical depth updates.
+   - Exported symbols via `src/venus_rt/spectroscopy/__init__.py`.
+2. Acceptance tests in `tests/spectroscopy/test_t220_opacity_coupling.py` (6/6 passing):
+   - T1: Memory scaling and shape validation across multi-layer atmosphere.
+   - T2: Layer coordinate ordering (`toa_to_boa` vs `boa_to_toa`) and T100 alignment.
+   - T3: Continuum opacity coupling and additive consistency.
+   - T4: `min_line_intensity_cm` threshold filtering of weak lines.
+   - T5: Out-of-bounds lines skipping without Faddeeva evaluation.
+   - T6: End-to-end bridge with T100 thermal RTE formal solver.
+
+---
+
 Do not automatically activate later Venus tasks until preceding validation gates pass.
+
 

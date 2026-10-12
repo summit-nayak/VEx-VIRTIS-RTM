@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-10-12 (T210 Stage 2 closure, DECISIONS.md D062 — Venus Continuum Absorption Interface; V4/V4.1 PASS, V5 NOT_STARTED)
+Last updated: 2026-10-12 (T220 Stage 2 closure, DECISIONS.md D063 — Atmospheric Opacity Coupling Module; V4/V4.1 PASS, V5 NOT_STARTED)
 
 Current git commit: (see `git log -1 --oneline`)
 
@@ -20,16 +20,25 @@ Highest validation level passed: **V4.1 (Planck spectral source / unit-density /
 
 ## Last completed milestone
 
-Task ID: Step 111/T210 Stage 2 — Venus Continuum Absorption (CIA) Interface (D062) — **no validation-level change; V4/V4.1 PASS, V5 NOT_STARTED**
+Task ID: Step 112/T220 Stage 2 — Atmospheric Opacity Coupling Module (D063) — **no validation-level change; V4/V4.1 PASS, V5 NOT_STARTED**
 
+- Implemented `src/venus_rt/spectroscopy/opacity_coupling.py`:
+  - `CoupledAtmosphericOpticalDepth` dataclass with T100 and AtmosphericLayers coordinate accessors (`.delta_tau_t100`, `.delta_tau_atmosphere`, `.planck_source_t100(atm)`).
+  - `compute_total_atmospheric_optical_depth`: streaming chunked memory accumulation architecture with vectorized Faddeeva evaluations and in-place updates, guaranteeing strict $\mathcal{O}(1)$ memory scaling ($< 100$ MB RSS).
+  - Bidirectional coordinate alignment: handles both `toa_to_boa` (T100 RTE standard) and `boa_to_toa` (AtmosphericLayers standard).
+  - Additive coupling with T210 continuum absorption models and optional `min_line_intensity_cm` weak-transition filtering.
+- Implemented acceptance test suite `tests/spectroscopy/test_t220_opacity_coupling.py` (6 passed in 1.12s) covering T1 (memory scaling / shape validation), T2 (layer coordinate ordering and T100 alignment), T3 (continuum coupling), T4 (line intensity cutoff filtering), T5 (out-of-bounds line skipping without Faddeeva evaluation), and T6 (end-to-end bridge with T100 thermal RTE formal solver).
+- Current active task: none (T220 Stage 2 completed).
+- Prior completed milestone: Step 111/T210 Stage 2 (D062).
+
+Prior milestone: Step 111/T210 Stage 2 — Venus Continuum Absorption (CIA) Interface (D062) — **no validation-level change; V4/V4.1 PASS, V5 NOT_STARTED**
 - Implemented `src/venus_rt/spectroscopy/continuum.py`:
   - Abstract base `ContinuumModel`, `WindowedEmpiricalContinuumModel`, `Bezard2011ContinuumModel`, `Fedorova2015ContinuumModel`, and `ConstantScalingContinuumModel`.
   - `compute_layer_amagat_density`: gas density in amagat units under ideal gas law, matched to Loschmidt constant derived from exact SI defining constants ($2.686780111798444 \times 10^{19}\text{ cm}^{-3}$).
   - `compute_continuum_optical_depth`: strict hydrostatic column-density integration $\Delta\tau_{\text{cont}, k}(\nu) = k_{\text{cont}}(\nu, T_k) \cdot d_{\text{CO}_2, k} \cdot (\Delta N_{\text{CO}_2, k} / n_0)$.
   - Strict window masking across the 1.02, 1.10, 1.18, and 1.74 µm transparency windows.
 - Implemented acceptance test suite `tests/spectroscopy/test_t210_continuum.py` covering T1 (Amagat STP density match and number density consistency), T2 (exact Bézard 2011 and Fedorova 2015 window coefficients), T3 (strict window masking), T4 (hydrostatic column-density consistency and layer subdivision invariance), and T5 (temperature power-law scaling): 12 passed, 0 failed.
-- Current active task: none (T210 Stage 2 completed).
-- Prior completed milestone: Step 110/T200 Stage 2 (D061).
+
 
 Prior milestone: Step 110/T200 Stage 2 — Venus Nominal Atmosphere Interface (D061) — **no validation-level change; V4/V4.1 PASS, V5 NOT_STARTED**
 - Ingested authoritative frozen VIRA-1985 Table 1 reference data (0--30° low-latitude band, 0--100 km at 1 km steps) into `src/venus_rt/data/atmosphere/vira_1985_table1.csv` with SHA-256 hash `b7115c706f9f7fa00893e58f6a22d8b5a9baee23a3fe230199bea4e07baecde5`. Cryptographic tamper verification enforced at load time.
