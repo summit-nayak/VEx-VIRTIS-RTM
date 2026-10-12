@@ -3180,3 +3180,63 @@ Numerical consequence: Hydrostatic consistency verified to machine precision ($<
 Reversible?: Yes. Reference profiles and layer discretizations are modular and configurable.
 
 References: VIRA-1985 (Seiff et al. 1985); Lee (2012); DECISIONS.md D051, D052; TASK_QUEUE.md T200.
+
+---
+
+## D062 — T210 Stage 2: Venus Continuum Absorption (CIA), Far-Wing Opacity Models, and Hydrostatic Optical Depth Formulation
+
+Date: 2026-10-12
+
+Status: ACCEPTED
+
+Question: How should the Venus near-infrared continuum absorption (CIA) and far-wing opacity interface be implemented and integrated with the T200 atmospheric layers to support swappable empirical models (Bézard 2011, Fedorova 2015, retrieval parameterizations), strict window masking, and exact hydrostatic column-density conservation?
+
+Evidence:
+* **Amagat Gas Density Formulation:**
+  - Standard density is defined via exact SI defining constants at STP ($T_0 = 273.15$ K, $P_0 = 1.01325$ bar = $101,325$ Pa):
+    $$n_0 = \frac{P_0}{k_B T_0} = 2.686780111798444 \times 10^{19} \text{ molecules/cm}^3 = 2.686780111798444 \times 10^{25} \text{ molecules/m}^3$$
+  - Amagat density: $d_{\text{CO}_2} = X_{\text{CO}_2} \cdot \left(\frac{P}{P_0}\right) \left(\frac{T_0}{T}\right)$. Verified $d = 1.0000000000000000$ amagat at STP to machine precision ($< 10^{-15}$).
+  - Number density consistency: $d_{\text{CO}_2} \cdot n_0 = n_{\text{ideal gas}} \cdot X_{\text{CO}_2}$ verified to $< 10^{-14}$ relative error.
+* **Empirical Transparency Window Baselines:**
+  - **Bézard et al. (2011, Icarus 216, 173–183):**
+    - 1.02 µm [9700, 9900 cm^-1]: $k_{\text{cont}} = 0.50 \times 10^{-9}\text{ cm}^{-1}\text{amagat}^{-2}$
+    - 1.10 µm [8950, 9200 cm^-1]: $k_{\text{cont}} = 0.70 \times 10^{-9}\text{ cm}^{-1}\text{amagat}^{-2}$
+    - 1.18 µm [8400, 8600 cm^-1]: $k_{\text{cont}} = 0.70 \times 10^{-9}\text{ cm}^{-1}\text{amagat}^{-2}$
+    - 1.74 µm [5650, 5850 cm^-1]: $k_{\text{cont}} = 5.50 \times 10^{-9}\text{ cm}^{-1}\text{amagat}^{-2}$
+  - **Fedorova et al. (2015, PSS 113-114, 66–77, Maxwell Montes SPICAV-IR transits):**
+    - 1.02 µm: $0.50 \times 10^{-9}\text{ cm}^{-1}\text{amagat}^{-2}$
+    - 1.10 µm: $0.45 \times 10^{-9}\text{ cm}^{-1}\text{amagat}^{-2}$
+    - 1.18 µm: $0.40 \times 10^{-9}\text{ cm}^{-1}\text{amagat}^{-2}$
+    - 1.74 µm: $5.50 \times 10^{-9}\text{ cm}^{-1}\text{amagat}^{-2}$
+  - Strict window masking: returns $0.0$ outside defined window boundaries.
+* **Hydrostatic Layer Column Density Integration:**
+  - Evaluated via the exact column-density formulation:
+    $$\Delta\tau_{\text{cont}, k}(\nu) = k_{\text{cont}}(\nu, T_k) \cdot d_{\text{CO}_2, k} \cdot \left(\frac{\Delta N_{\text{CO}_2, k}}{n_0}\right)$$
+  - Subdivision invariance verified: splitting a homogeneous atmospheric layer into two sub-layers preserves total optical depth to machine precision ($< 10^{-14}$ relative tolerance).
+  - Whole-atmosphere profile verified against `VenusAtmosphere`: deep troposphere optical depths are strictly positive and physical ($\sim 0.07$ for 0–1 km layer; total column optical depth $\tau_{1.18} \approx 0.15$), with vanishing opacity in the mesosphere ($< 10^{-6}$ for $z > 70$ km).
+* **Temperature Dependence Scaling:**
+  - Supports empirical power-law scaling $k_{\text{cont}}(T) = k_0 \cdot (T_{\text{ref}} / T)^\eta$ with $T_{\text{ref}} = 296.0$ K. Tested and verified for $\eta \neq 0.0$.
+* **Retrieval Custom Model:**
+  - Implemented `ConstantScalingContinuumModel` supporting arbitrary scalar coefficients for retrieval state vector exploration and MCMC uncertainty propagation.
+
+Decision:
+1. Implemented `src/venus_rt/spectroscopy/continuum.py`:
+   - Abstract `ContinuumModel`, `WindowedEmpiricalContinuumModel`, `Bezard2011ContinuumModel`, `Fedorova2015ContinuumModel`, and `ConstantScalingContinuumModel`.
+   - `compute_layer_amagat_density` and `compute_continuum_optical_depth`.
+   - Exported public symbols via `src/venus_rt/spectroscopy/__init__.py`.
+2. Verified acceptance test suite `tests/spectroscopy/test_t210_continuum.py` (12/12 passing):
+   - T1: Amagat density STP match and number density consistency.
+   - T2: Exact Bézard (2011) and Fedorova (2015) numerical coefficients.
+   - T3: Strict window masking (zero outside window bounds).
+   - T4: Hydrostatic column-density consistency and layer subdivision invariance.
+   - T5: Temperature scaling $(T_{\text{ref}} / T)^\eta$.
+3. Mark T210 Stage 2 as DONE.
+
+Scientific consequence: Provides the required background continuum opacity across Venus's nightside infrared transparency windows (1.02, 1.10, 1.18, and 1.74 µm), enabling accurate surface emissivity retrievals from VIRTIS observations without unphysical zero-absorption window gaps.
+
+Numerical consequence: Optical depths conserve column mass to machine precision ($< 10^{-14}$); strict window masking prevents spurious out-of-band continuum absorption; modular swappable models enable parameter exploration.
+
+Reversible?: Yes. Continuum models are modular, interchangeable, and decouple from the core line-by-line solver.
+
+References: Bézard et al. (2011); Fedorova et al. (2015); Marcq et al. (2008); Lebonnois et al. (2015); DECISIONS.md D051, D061; TASK_QUEUE.md T210.
+

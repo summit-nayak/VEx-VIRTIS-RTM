@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-10-12 (T200 Stage 2 closure, DECISIONS.md D061 — Venus Nominal Atmosphere Interface; V4/V4.1 PASS, V5 NOT_STARTED)
+Last updated: 2026-10-12 (T210 Stage 2 closure, DECISIONS.md D062 — Venus Continuum Absorption Interface; V4/V4.1 PASS, V5 NOT_STARTED)
 
 Current git commit: (see `git log -1 --oneline`)
 
@@ -20,27 +20,24 @@ Highest validation level passed: **V4.1 (Planck spectral source / unit-density /
 
 ## Last completed milestone
 
-Task ID: Step 110/T200 Stage 2 — Venus Nominal Atmosphere Interface (D061) — **no validation-level change; V4/V4.1 PASS, V5 NOT_STARTED**
+Task ID: Step 111/T210 Stage 2 — Venus Continuum Absorption (CIA) Interface (D062) — **no validation-level change; V4/V4.1 PASS, V5 NOT_STARTED**
 
+- Implemented `src/venus_rt/spectroscopy/continuum.py`:
+  - Abstract base `ContinuumModel`, `WindowedEmpiricalContinuumModel`, `Bezard2011ContinuumModel`, `Fedorova2015ContinuumModel`, and `ConstantScalingContinuumModel`.
+  - `compute_layer_amagat_density`: gas density in amagat units under ideal gas law, matched to Loschmidt constant derived from exact SI defining constants ($2.686780111798444 \times 10^{19}\text{ cm}^{-3}$).
+  - `compute_continuum_optical_depth`: strict hydrostatic column-density integration $\Delta\tau_{\text{cont}, k}(\nu) = k_{\text{cont}}(\nu, T_k) \cdot d_{\text{CO}_2, k} \cdot (\Delta N_{\text{CO}_2, k} / n_0)$.
+  - Strict window masking across the 1.02, 1.10, 1.18, and 1.74 µm transparency windows.
+- Implemented acceptance test suite `tests/spectroscopy/test_t210_continuum.py` covering T1 (Amagat STP density match and number density consistency), T2 (exact Bézard 2011 and Fedorova 2015 window coefficients), T3 (strict window masking), T4 (hydrostatic column-density consistency and layer subdivision invariance), and T5 (temperature power-law scaling): 12 passed, 0 failed.
+- Current active task: none (T210 Stage 2 completed).
+- Prior completed milestone: Step 110/T200 Stage 2 (D061).
+
+Prior milestone: Step 110/T200 Stage 2 — Venus Nominal Atmosphere Interface (D061) — **no validation-level change; V4/V4.1 PASS, V5 NOT_STARTED**
 - Ingested authoritative frozen VIRA-1985 Table 1 reference data (0--30° low-latitude band, 0--100 km at 1 km steps) into `src/venus_rt/data/atmosphere/vira_1985_table1.csv` with SHA-256 hash `b7115c706f9f7fa00893e58f6a22d8b5a9baee23a3fe230199bea4e07baecde5`. Cryptographic tamper verification enforced at load time.
 - Implemented `src/venus_rt/atmosphere/`:
   - `data_models.py`: Immutable dataclasses `AtmosphericLevels`, `AtmosphericLayers`, `VenusAtmosphere`.
   - `composition.py`: `TraceGasScenario` providing vertical volume mixing ratio profiles (CO2=0.965, N2=0.035, H2O=30 ppm, SO2=130 ppm, CO=23 ppm, OCS=4 ppm) and layer mean molecular mass calculation.
   - `builder.py`: Piecewise linear temperature and log-linear pressure interpolation, strict hydrostatic layer column-density integration ($\Delta m_k = (P_k - P_{k+1}) / \bar{g}_k$), effective gravity calculation, and surface topography truncation ($z_{boa}$).
-- Implemented acceptance test suite `tests/atmosphere/test_t200_atmosphere.py` covering T1 (table loading & SHA-256 tamper detection), T2 (piecewise interpolation), T3 (hydrostatic consistency & effective gravity matching), T4 (surface truncation), and T5 (trace gas mixing ratios & species column densities), plus Planck thermal source integration: 9 passed, 0 failed.
-- Current active task: none (T200 Stage 2 completed).
-- Prior completed milestone: Step 109/T170 Stage 2 (D060).
-
-Prior milestone: Step 109/T170 Stage 2 — Production Full-Archive Block Cache Build on DrvFs (D060) — **no validation-level change; V4/V4.1 PASS, V5 NOT_STARTED**
-- Executed DrvFs target-mount compatibility probe on `/mnt/d/venus-rt/processed-data`: atomic file/directory replacements and symlink replacement verified (PASS, 0 fallbacks needed).
-- Executed production block cache build (`experiments/scripts/run_t170_production_cache_build.py`) ingesting all 326,260,084 records from `02_HITEMP2024.par.bz2` (SHA-256 `10dc7564782d9fdd59ec44e442bd009b314751bb5915923edcb12a5712ed6473`) into `/mnt/d/venus-rt/processed-data/block_cache`.
-- Total wavenumber blocks: 13,975 (1.0 cm^-1 width); Total chunks: 14,747 `.npz` files (100k records max/chunk).
-- Build execution time: 7,677.11 s (127.95 min); Peak RSS memory: 128.99 MiB (confirming strict O(1) memory scaling across the full 326M-line archive).
-- Published generation: `gen_20261011T150339Z_10dc7564_93c0d6f4` (manifest SHA-256 `a9baeb57786b3e73919cca4869a70d12fc1343fd629963c1e73ee739c09e3241`).
-- Validated generation: 100% PASS via `validate_cache_generation` in 294.49 s.
-- Production stream query verification: successfully streamed 157,059 lines over 9800–9805 cm^-1.
-- Current active task: none (T170 Stage 2 completed; T200 ready in backlog).
-- Prior completed milestone: Step 108/T170 Stage 1 (D059).
+- Implemented acceptance test suite `tests/atmosphere/test_t200_atmosphere.py` (9 passed, 0 failed).
 
 Prior milestone: Step 108/T170 Stage 1 — Scalable chunked block cache implementation, path safety, and acceptance test suite (D059) — **no validation-level change; V4/V4.1 PASS, V5 NOT_STARTED**
 - Implemented `src/venus_rt/spectroscopy/block_cache.py`: single-pass coupled archive hashing, strict $\nu_0$ monotonicity enforcement, chunked `.npz` storage with configurable buffer limit, atomic generational publication via `current_generation.json`, manifest schema v2, query-scope validation, and load-time chunk SHA-256 verification.

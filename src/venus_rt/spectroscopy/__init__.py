@@ -17,3 +17,35 @@ real-data ingestion: `tips_loader` (restricted TIPS pickle reader) and
 `hitemp_ingest` (streaming HITEMP audit/selection, chunked accumulation);
 vendor data stays local (redistribution not cleared).
 """
+
+from venus_rt.spectroscopy.continuum import (
+    AMAGAT_DENSITY_MOLECULES_PER_CM3,
+    AMAGAT_DENSITY_MOLECULES_PER_M3,
+    STANDARD_PRESSURE_BAR,
+    STANDARD_PRESSURE_PA,
+    STANDARD_TEMPERATURE_K,
+    Bezard2011ContinuumModel,
+    ConstantScalingContinuumModel,
+    ContinuumModel,
+    Fedorova2015ContinuumModel,
+    WindowContinuumSpec,
+    WindowedEmpiricalContinuumModel,
+    compute_continuum_optical_depth,
+    compute_layer_amagat_density,
+)
+
+__all__ = [
+    "AMAGAT_DENSITY_MOLECULES_PER_CM3",
+    "AMAGAT_DENSITY_MOLECULES_PER_M3",
+    "STANDARD_TEMPERATURE_K",
+    "STANDARD_PRESSURE_BAR",
+    "STANDARD_PRESSURE_PA",
+    "WindowContinuumSpec",
+    "ContinuumModel",
+    "WindowedEmpiricalContinuumModel",
+    "Bezard2011ContinuumModel",
+    "Fedorova2015ContinuumModel",
+    "ConstantScalingContinuumModel",
+    "compute_layer_amagat_density",
+    "compute_continuum_optical_depth",
+]

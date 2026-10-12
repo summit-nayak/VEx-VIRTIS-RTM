@@ -1593,4 +1593,41 @@ Definition of done (DECISIONS.md D061):
 
 ---
 
+
+### T210 — Venus continuum absorption (CIA) and far-wing opacity interface
+
+Status: DONE
+
+Priority: P1
+
+Autonomy: SUPERVISED
+
+Cost: LOW
+
+Scientific phase: Venus physics
+
+Objective:
+Implement and validate the Venus Continuum Absorption (CIA) and Far-Wing Opacity interface, providing empirical and parameterized collision-induced absorption (CIA) models for the dense lower atmosphere (0–40 km), supporting the 1.02, 1.10, 1.18, and 1.74 µm near-infrared transparency windows with strict window masking and exact hydrostatic column-density integration.
+
+Prerequisites:
+T200 (Venus nominal atmosphere interface), T170 (spectroscopy block cache).
+
+Definition of done (DECISIONS.md D062):
+1. Implemented `src/venus_rt/spectroscopy/continuum.py`:
+   - Abstract `ContinuumModel`, `WindowedEmpiricalContinuumModel`, `Bezard2011ContinuumModel`, `Fedorova2015ContinuumModel`, and `ConstantScalingContinuumModel`.
+   - `compute_layer_amagat_density` for ideal gas density in amagat units.
+   - `compute_continuum_optical_depth` using exact hydrostatic column-density formulation $\Delta\tau_{\text{cont}, k}(\nu) = k_{\text{cont}}(\nu, T_k) \cdot d_{\text{CO}_2, k} \cdot (\Delta N_{\text{CO}_2, k} / n_0)$.
+   - Strict window masking (returns 0.0 outside defined window bounds).
+   - Exported public symbols via `src/venus_rt/spectroscopy/__init__.py`.
+2. Acceptance tests in `tests/spectroscopy/test_t210_continuum.py` (12/12 passing):
+   - T1: Amagat density STP match and number density consistency.
+   - T2: Exact Bézard (2011) and Fedorova (2015) numerical coefficients across all windows.
+   - T3: Strict window masking (returns 0.0 outside window bounds).
+   - T4: Hydrostatic column-density consistency and layer subdivision invariance.
+   - T5: Temperature scaling $(T_{\text{ref}} / T)^\eta$.
+   - Input validation and `ConstantScalingContinuumModel` behavior.
+
+---
+
 Do not automatically activate later Venus tasks until preceding validation gates pass.
+
