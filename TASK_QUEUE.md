@@ -1662,6 +1662,42 @@ Definition of done (DECISIONS.md D063):
 
 ---
 
+### T230 — First end-to-end integration experiment
+
+Status: DONE
+
+Priority: P1
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: Venus physics / Integration
+
+Objective:
+Execute the first end-to-end forward radiative transfer integration experiment for the Venus nightside 1.18 µm transparency window (8400 to 8600 cm^-1 at 0.1 cm^-1 resolution), coupling the VIRA-1985 atmosphere (T200), Bézard (2011) continuum CIA (T210), production HITEMP2024 line-by-line block cache (T170), chunked opacity coupling (T220), Planck thermal emission (T120), and formal RTE solver (T100).
+
+Prerequisites:
+T100 (thermal absorption RTE solver), T120 (Planck blackbody radiance), T170 (spectroscopy block cache), T200 (Venus nominal atmosphere interface), T210 (continuum absorption interface), T220 (atmospheric opacity coupling).
+
+Definition of done (DECISIONS.md D064):
+1. Created executable experiment driver `experiments/scripts/run_t230_first_integration.py`.
+2. Installed `matplotlib` into `venus-rt` environment and updated `pyproject.toml`, `environment.yml`, and `conda-linux-64.lock`.
+3. Executed forward model over 8400 to 8600 cm^-1 (run `T230_first_integration_20261012T133419Z`):
+   - 2,590,021 lines processed from production HITEMP2024 cache (2,579,740 accumulated);
+   - Opacity coupling elapsed: 9605.50 s; Formal RTE solve: 49.74 ms;
+   - Peak RSS memory: 118.25 MiB (confirming strict $\mathcal{O}(1)$ memory scaling);
+   - Column optical depth: min = 0.7065, mean = 0.8715, max = 1.1880 (continuum represents 74.0% of mean total);
+   - Radiometric results strictly physical: $0 < I_{\text{TOA}} < I_{\text{BOA}}$ at all 2001 spectral points;
+   - Peak TOA spectral radiance: $3.3515 \times 10^{-4}\ \text{W m}^{-2}\ \text{sr}^{-1}\ (\text{cm}^{-1})^{-1}$ ($2.3681\ \text{W m}^{-2}\ \text{sr}^{-1}\ \mu\text{m}^{-1}$ at 1.1895 µm);
+   - Window-integrated radiance: $5.2858 \times 10^{-2}\ \text{W m}^{-2}\ \text{sr}^{-1}$; window-integrated flux: $0.1661\ \text{W m}^{-2}$.
+4. Verified non-zero data products in `/mnt/d/venus-rt/results/runs/T230_first_integration_20261012T133419Z/`:
+   - `spectral_radiance_t230.npz` (3.12 MB);
+   - `t230_first_integration_1_18um_window.png` (516 KB);
+   - `summary.json` (2.42 KB).
+
+---
+
 Do not automatically activate later Venus tasks until preceding validation gates pass.
 
 

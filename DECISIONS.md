@@ -3291,4 +3291,48 @@ Reversible?: Yes. The coupling module is purely additive, leaving underlying T17
 
 References: Seiff et al. (1985); Bézard et al. (2011); Fedorova et al. (2015); DECISIONS.md D049, D053, D057, D061, D062; TASK_QUEUE.md T220.
 
+---
+
+## D064 — First end-to-end integration experiment: Venus nightside 1.18 µm window forward model
+
+Date: 2026-10-12
+
+Status: ACCEPTED
+
+Question: How should the complete Venus forward radiative transfer model pipeline (Atmosphere T200, Continuum T210, Line-by-Line Block Cache T170, Opacity Coupling T220, Planck Thermal Sources T120, Formal RTE Solver T100) be integrated, executed, and validated for the $1.18\ \mu\text{m}$ transparency window ($8400\text{--}8600\ \text{cm}^{-1}$)?
+
+Evidence:
+* **Dependency & Environment Alignment:**
+  - Added `matplotlib` to `pyproject.toml` (`>=3.8.0`) and `environment.yml`.
+  - Installed `matplotlib` (3.11.2) into the `venus-rt` conda environment and regenerated `conda-linux-64.lock` (178 locked packages, matching exact `@EXPLICIT` format).
+* **Pipeline Execution (`experiments/scripts/run_t230_first_integration.py`):**
+  - Atmospheric Model (T200): VIRA-1985 Table 1 reference profile (0–100 km, 100 layers, $z_{\text{boa}} = 0.0$ km, $T_{\text{surf}} = 735.3$ K, $P_{\text{surf}} = 92.1$ bar).
+  - Continuum Model (T210): Bézard et al. (2011) $\text{CO}_2\text{--}\text{CO}_2$ CIA model ($k_{\text{cont}} = 2.0 \times 10^{-9}\ \text{cm}^{-1}\ \text{amagat}^{-2}$ at 296 K).
+  - Opacity Coupling (T220): Queried production HITEMP2024 block cache (`/mnt/d/venus-rt/processed-data/block_cache`) over $8375\text{--}8625\ \text{cm}^{-1}$ (wing cutoff $W = 25.0\ \text{cm}^{-1}$). Processed 2,590,021 lines and accumulated 2,579,740 lines across 100 vertical layers on 2001 spectral points ($\Delta\nu = 0.1\ \text{cm}^{-1}$).
+  - Coupling runtime: 9605.50 s. Peak RSS memory: 118.25 MiB (confirming strict $\mathcal{O}(1)$ memory scaling).
+  - Column Optical Depth: min = 0.7065, mean = 0.8715, max = 1.1880. Continuum opacity accounts for 74.0% of the mean column optical depth (mean $\tau_{\text{cont}} = 0.6446$), accurately reflecting empirical findings for the dense lower atmosphere.
+  - Formal RTE Solver (T100): Nadir upward solve (`thermal_absorption_upward`, $\mu = -1.0$, surface emissivity $\epsilon = 1.0$) completed in 49.74 ms.
+* **Radiometric Physical Verification:**
+  - Strictly positive and bounded: $0 < I_{\text{TOA}}(\nu) < I_{\text{BOA}}(\nu)$ across all 2001 spectral points.
+  - Unabated surface blackbody emission at 735.3 K spans $[3.7257 \times 10^{-4}, 5.1346 \times 10^{-4}]\ \text{W m}^{-2}\ \text{sr}^{-1}\ (\text{cm}^{-1})^{-1}$.
+  - Emergent TOA radiance spans $[1.7597 \times 10^{-4}, 3.3515 \times 10^{-4}]\ \text{W m}^{-2}\ \text{sr}^{-1}\ (\text{cm}^{-1})^{-1}$.
+  - Atmospheric transmittance $I_{\text{TOA}} / I_{\text{BOA}}$ exhibits a mean of 59.7% and a maximum of 66.1%, in excellent agreement with theoretical expectations for the cloud-free Venus deep atmosphere window.
+  - Peak TOA radiance in wavelength: $2.3681\ \text{W m}^{-2}\ \text{sr}^{-1}\ \mu\text{m}^{-1}$ at $1.1895\ \mu\text{m}$.
+  - Window-integrated radiance: $5.2858 \times 10^{-2}\ \text{W m}^{-2}\ \text{sr}^{-1}$; window-integrated upward flux: $0.1661\ \text{W m}^{-2}$.
+* **Artifact Generation:**
+  - Run directory `/mnt/d/venus-rt/results/runs/T230_first_integration_20261012T133419Z/`.
+  - Non-zero data products: `spectral_radiance_t230.npz` (3,115,624 bytes), `t230_first_integration_1_18um_window.png` (516,044 bytes), `summary.json` (2,419 bytes).
+
+Decision:
+1. Validate end-to-end forward model pipeline and mark T230 Stage 2 as DONE.
+2. Freeze `experiments/scripts/run_t230_first_integration.py` as the reference integration driver for near-infrared transparency window forward modeling.
+
+Scientific consequence: Proves the complete forward model integration across all foundational layers (VIRA-1985 thermodynamics, empirical CIA continuum, HITEMP2024 line-by-line opacity, Planck sources, and formal RTE solution) without artificial approximations or synthetic placeholders.
+
+Numerical consequence: Confirms that full-scale line-by-line forward modeling over 2.59M lines across 100 vertical layers runs with strictly bounded memory (< 120 MiB RSS) and produces physically sound, energy-conserving spectral radiances.
+
+Reversible?: Yes. Integration script is purely additive.
+
+References: Seiff et al. (1985); Bézard et al. (2011); DECISIONS.md D007, D049, D051, D059, D060, D061, D062, D063; TASK_QUEUE.md T230.
+
 

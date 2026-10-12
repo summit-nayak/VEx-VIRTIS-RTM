@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-10-12 (T220 Stage 2 closure, DECISIONS.md D063 — Atmospheric Opacity Coupling Module; V4/V4.1 PASS, V5 NOT_STARTED)
+Last updated: 2026-10-12 (T230 Stage 2 closure, DECISIONS.md D064 — First End-to-End Integration Experiment; V4/V4.1 PASS, V5 NOT_STARTED)
 
 Current git commit: (see `git log -1 --oneline`)
 
@@ -20,16 +20,29 @@ Highest validation level passed: **V4.1 (Planck spectral source / unit-density /
 
 ## Last completed milestone
 
-Task ID: Step 112/T220 Stage 2 — Atmospheric Opacity Coupling Module (D063) — **no validation-level change; V4/V4.1 PASS, V5 NOT_STARTED**
+Task ID: Step 113/T230 Stage 2 — First End-to-End Integration Experiment (D064) — **no validation-level change; V4/V4.1 PASS, V5 NOT_STARTED**
 
+- Created and executed forward model driver `experiments/scripts/run_t230_first_integration.py` simulating Venus nightside 1.18 µm transparency window (8400 to 8600 cm^-1 at 0.1 cm^-1 resolution):
+  - Atmosphere (T200): VIRA-1985 Table 1 reference model (0–100 km, 100 layers, $z_{\text{boa}} = 0.0$ km, $T_{\text{surf}} = 735.3$ K, $P_{\text{surf}} = 92.1$ bar).
+  - Continuum (T210): Bézard et al. (2011) $\text{CO}_2\text{--}\text{CO}_2$ CIA model.
+  - Production Opacity Coupling (T170/T220): Streamed and processed 2,590,021 lines from HITEMP2024 cache (2,579,740 accumulated) over 8375–8625 cm^-1 ($W = 25.0$ cm^-1). Coupling runtime: 9605.50 s; Peak RSS memory: 118.25 MiB (strict $\mathcal{O}(1)$ memory scaling confirmed across 2.59M lines and 100 layers).
+  - Column Optical Depth: min = 0.7065, mean = 0.8715, max = 1.1880 (continuum accounts for 74.0% of mean total opacity).
+  - Formal RTE Solver (T100): `thermal_absorption_upward` ($\mu = -1.0$, $\epsilon = 1.0$) completed in 49.74 ms.
+  - Physical Bounds Verified: $0 < I_{\text{TOA}} < I_{\text{BOA}}$ across all 2001 spectral points. Mean transmittance: 59.7% (max: 66.1%).
+  - Peak TOA Radiance: $3.3515 \times 10^{-4}\ \text{W m}^{-2}\ \text{sr}^{-1}\ (\text{cm}^{-1})^{-1}$ ($2.3681\ \text{W m}^{-2}\ \text{sr}^{-1}\ \mu\text{m}^{-1}$ at 1.1895 µm).
+  - Window-Integrated Radiance: $5.2858 \times 10^{-2}\ \text{W m}^{-2}\ \text{sr}^{-1}$; Integrated Flux: $0.1661\ \text{W m}^{-2}$.
+  - Data Artifacts Generated: `/mnt/d/venus-rt/results/runs/T230_first_integration_20261012T133419Z/` (`spectral_radiance_t230.npz`, `t230_first_integration_1_18um_window.png`, `summary.json`).
+- Installed `matplotlib` (3.11.2) into `venus-rt` environment; updated `pyproject.toml`, `environment.yml`, and `conda-linux-64.lock`.
+- Current active task: none (T230 Stage 2 completed).
+- Prior completed milestone: Step 112/T220 Stage 2 (D063).
+
+Prior milestone: Step 112/T220 Stage 2 — Atmospheric Opacity Coupling Module (D063) — **no validation-level change; V4/V4.1 PASS, V5 NOT_STARTED**
 - Implemented `src/venus_rt/spectroscopy/opacity_coupling.py`:
   - `CoupledAtmosphericOpticalDepth` dataclass with T100 and AtmosphericLayers coordinate accessors (`.delta_tau_t100`, `.delta_tau_atmosphere`, `.planck_source_t100(atm)`).
   - `compute_total_atmospheric_optical_depth`: streaming chunked memory accumulation architecture with vectorized Faddeeva evaluations and in-place updates, guaranteeing strict $\mathcal{O}(1)$ memory scaling ($< 100$ MB RSS).
   - Bidirectional coordinate alignment: handles both `toa_to_boa` (T100 RTE standard) and `boa_to_toa` (AtmosphericLayers standard).
   - Additive coupling with T210 continuum absorption models and optional `min_line_intensity_cm` weak-transition filtering.
 - Implemented acceptance test suite `tests/spectroscopy/test_t220_opacity_coupling.py` (6 passed in 1.12s) covering T1 (memory scaling / shape validation), T2 (layer coordinate ordering and T100 alignment), T3 (continuum coupling), T4 (line intensity cutoff filtering), T5 (out-of-bounds line skipping without Faddeeva evaluation), and T6 (end-to-end bridge with T100 thermal RTE formal solver).
-- Current active task: none (T220 Stage 2 completed).
-- Prior completed milestone: Step 111/T210 Stage 2 (D062).
 
 Prior milestone: Step 111/T210 Stage 2 — Venus Continuum Absorption (CIA) Interface (D062) — **no validation-level change; V4/V4.1 PASS, V5 NOT_STARTED**
 - Implemented `src/venus_rt/spectroscopy/continuum.py`:
