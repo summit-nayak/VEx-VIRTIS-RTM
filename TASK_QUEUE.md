@@ -1734,7 +1734,7 @@ Definition of done (DECISIONS.md D065):
 
 ### T250 — Multilayer Gauss-Seidel iteration (GSIT) multiple-scattering solver
 
-Status: PARTIAL (Stage 1 Complete: Scientific Design & API Specification; Stage 2 Pending Authorization)
+Status: DONE
 
 Priority: P1
 
@@ -1761,15 +1761,16 @@ Allowed modules/files:
 - `AGENT_STATE.md`
 - `DECISIONS.md`
 
-Definition of done (DECISIONS.md D066):
+Definition of done (DECISIONS.md D066, D067):
 1. Stage 1 (Complete):
    - Ingested and verified 19 benchmark files and SHA-256 checksums for Cases B1, B2, B3, B3_lambert.
    - Documented required tolerances to pass V3: B1 (0.05%/0.02% TOA/BOA, 0.24%/0.06% LOA); B2 (0.03%/0.01% TOA, 0.09%/0.02% LOA, 0.05%/0.01% BOA); B3 (0.05%/0.01% TOA, 0.27%/0.05% LOA, 0.39%/0.06% BOA); B3_lambert (0.05%/0.01% TOA, 0.20%/0.03% LOA, 0.33%/0.05% BOA).
    - Formulated global layer coupling and Gauss-Seidel relaxation equations.
    - Designed public `MultilayerGSITConfig`, `MultilayerGSITResult`, and `solve_multilayer_gsit` API.
-2. Stage 2 (Implementation & Validation, pending user approval):
-   - Implement `src/venus_rt/rt/multilayer/solver.py` and `src/venus_rt/rt/korkin_multilayer/solver.py`.
-   - Implement `tests/korkin/test_t250_multilayer_solver.py` validating 4 benchmark cases and physical limiting invariants.
+2. Stage 2 (Complete, D067):
+   - Implemented `src/venus_rt/rt/multilayer/solver.py` and `src/venus_rt/rt/korkin_multilayer/solver.py` (alias wrapper).
+   - Implemented `tests/korkin/test_t250_multilayer_solver.py` validating 4 benchmark cases and physical limiting invariants.
+   - Validated against all four IPRT-MYSTIC cases (B1, B2, B3, B3_lambert) with exact reproduction of reported relative error statistics across all 12 aggregate benchmarks (11/11 tests passing).
 
 ---
 

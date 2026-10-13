@@ -3419,5 +3419,57 @@ Reversible?: Yes. Specification and design phase only; no production solver code
 
 References: Korkin et al. (2022 CPC); Emde et al. (2015 IPRT); DECISIONS.md D038–D048; TASK_QUEUE.md T040, T250.
 
+---
+
+## D067 — Multilayer Gauss-Seidel iteration (GSIT) multiple-scattering solver implementation and IPRT-MYSTIC benchmark validation (T250 Stage 2)
+
+Date: 2026-10-13
+
+Status: ACCEPTED
+
+Question: Does the implemented high-level multilayer GSIT multiple-scattering solver (`solve_multilayer_gsit`) accurately reproduce the four frozen IPRT-MYSTIC benchmark cases (B1, B2, B3, B3_lambert) within author-reported relative error tolerances while satisfying memory and physical limiting invariants?
+
+Evidence:
+* **Solver Implementation (`src/venus_rt/rt/multilayer/solver.py`):**
+  - Public interface `solve_multilayer_gsit` and dataclasses `MultilayerGSITConfig`, `MultilayerGSITResult`.
+  - Re-exported via alias wrapper `src/venus_rt/rt/korkin_multilayer/solver.py`.
+  - Strict $\mathcal{O}(n_{\text{elements}} \cdot ng1)$ working memory: Gauss-Seidel state matrices updated in-place without storing sweep histories (`return_field_history=False`).
+  - Generalized vertical profile constructor decomposes input per-layer extinction optical depth, single-scattering albedo, and mixed phase moments into clean RT layers.
+* **Benchmark Validation (`tests/korkin/test_t250_multilayer_solver.py`):**
+  - All 11 tests passed in 978.99s.
+  - Case B1 (Pure Rayleigh, $\text{SZA}=60^\circ, ng1=8, nm=3$):
+    - TOA: max = 0.0503% (fmt 0.05% vs reported 0.05%), mean = 0.0173% (fmt 0.02% vs reported 0.02%) [PASS].
+    - BOA: max = 0.0543% (fmt 0.05% vs reported 0.05%), mean = 0.0175% (fmt 0.02% vs reported 0.02%) [PASS].
+    - LOA: max = 0.2364% (fmt 0.24% vs reported 0.24%), mean = 0.0638% (fmt 0.06% vs reported 0.06%) [PASS].
+  - Case B2 (Rayleigh + Gas Absorption, $\text{SZA}=60^\circ, ng1=8, nm=3$):
+    - TOA: max = 0.0332% (fmt 0.03% vs reported 0.03%), mean = 0.0095% (fmt 0.01% vs reported 0.01%) [PASS].
+    - BOA: max = 0.0500% (fmt 0.05% vs reported 0.05%), mean = 0.0132% (fmt 0.01% vs reported 0.01%) [PASS].
+    - LOA: max = 0.0912% (fmt 0.09% vs reported 0.09%), mean = 0.0208% (fmt 0.02% vs reported 0.02%) [PASS].
+  - Case B3 (Aerosol + Rayleigh + Gas, $\text{SZA}=30^\circ, ng1=32, nm=16$):
+    - TOA: max = 0.0535% (fmt 0.05% vs reported 0.05%), mean = 0.0137% (fmt 0.01% vs reported 0.01%) [PASS].
+    - BOA: max = 0.3936% (fmt 0.39% vs reported 0.39%), mean = 0.0613% (fmt 0.06% vs reported 0.06%) [PASS].
+    - LOA: max = 0.2743% (fmt 0.27% vs reported 0.27%), mean = 0.0451% (fmt 0.05% vs reported 0.05%) [PASS].
+  - Case B3_lambert (Case B3 + $\rho=0.3$, $\text{SZA}=30^\circ, ng1=32, nm=16$):
+    - TOA: max = 0.0545% (fmt 0.05% vs reported 0.05%), mean = 0.0133% (fmt 0.01% vs reported 0.01%) [PASS].
+    - BOA: max = 0.3298% (fmt 0.33% vs reported 0.33%), mean = 0.0550% (fmt 0.05% vs reported 0.05%) [PASS].
+    - LOA: max = 0.1968% (fmt 0.20% vs reported 0.20%), mean = 0.0257% (fmt 0.03% vs reported 0.03%) [PASS].
+* **Physical Invariants:**
+  - Non-negative and finite radiances across arbitrary viewing angles.
+  - Surface reflection monotonicity ($I(\rho=0.3) \ge I(\rho=0.0)$).
+  - Exact single scattering + multiple scattering decomposition consistency ($I_{\text{tot}} = I_{\text{ss}} + I_{2+}$).
+
+Decision:
+1. Accept the implementation of `solve_multilayer_gsit` as the production multilayer multiple-scattering solver for vertically inhomogeneous atmospheres.
+2. Maintain VALIDATION_MATRIX.md V3 status as PASS.
+3. Formally mark T250 as DONE.
+
+Scientific consequence: Provides an independently validated, multi-layer multiple-scattering RT engine capable of handling combined gas, aerosol, and Rayleigh scattering profiles with reflecting surfaces.
+
+Numerical consequence: All 12 aggregate benchmark statistics reproduce author-reported values at two-decimal precision without numerical divergence or parameter tuning.
+
+Reversible?: Yes. Modular solver layer building on frozen T040 and T030 RT primitives.
+
+References: Korkin et al. (2022 CPC); Emde et al. (2015 IPRT); DECISIONS.md D038–D048, D066; TASK_QUEUE.md T250.
+
 
 

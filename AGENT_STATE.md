@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-10-13 (T250 Stage 1 closure, DECISIONS.md D066 — Multilayer GSIT Solver Design & Specification; V2 PASS, V3 PASS, V4/V4.1 PASS, V5 NOT_STARTED)
+Last updated: 2026-10-13 (T250 Stage 2 closure, DECISIONS.md D067 — Multilayer GSIT Solver Implementation & Validation; V2 PASS, V3 PASS, V4/V4.1 PASS, V5 NOT_STARTED)
 
 Current git commit: (see `git log -1 --oneline`)
 
@@ -14,19 +14,25 @@ Phase: 1 — Numerical foundation
 
 ## Last completed milestone
 
-Task ID: Step 115/T250 Stage 1 — Multilayer Gauss-Seidel Iteration (GSIT) Solver Design & Specification (D066) — **V3 PASS maintained/frozen**
+Task ID: Step 116/T250 Stage 2 — Multilayer Gauss-Seidel Iteration (GSIT) Solver Implementation & Validation (D067) — **V3 PASS maintained/re-verified**
 
-- Benchmark Ingestion & Provenance:
-  - Located and verified all 19 reference files from Korkin `gsit_multilayer` repository (commit `6f24ca35e1c139c394108e91f69d5b9a42951d66`) at `/mnt/d/venus-rt/benchmarks/korkin_gsit_multilayer/` (via `data/benchmark/korkin_gsit_multilayer/`).
-  - Bit-for-bit SHA-256 verification confirmed for Cases B1, B2, B3, B3_lambert.
-  - Updated `DATASET_REGISTRY.md` and `THIRD_PARTY_NOTICES.md` with canonical path details.
-- Mathematical Formulation:
-  - Formulated element-layer discretization ($\Delta\tau_e \le 0.01$) and boundary interface continuity equations ($I^{\downarrow}_{\text{incident}, e+1} = I^{\downarrow}_{\text{emergent}, e}$; $I^{\uparrow}_{\text{incident}, e-1} = I^{\uparrow}_{\text{emergent}, e}$).
-  - Formulated diffuse BOA reflection and analytical single-scattering + direct surface warm start ($m=0, \rho > 0$).
-- API Design:
-  - Designed public dataclasses `MultilayerGSITConfig`, `MultilayerGSITResult`, and solver function `solve_multilayer_gsit` in `src/venus_rt/rt/multilayer/solver.py` (with compatibility alias `src/venus_rt/rt/korkin_multilayer/solver.py`).
-  - Specified clean adapters bridging `AtmosphericLayers` (T200) and `CoupledAtmosphericOpticalDepth` (T220) into the solver while keeping the kernel physics-agnostic.
-- Current active task: T250 (Stage 1 completed; Stage 2 pending user authorization).
+- Implementation:
+  - Implemented public multilayer multiple-scattering solver `solve_multilayer_gsit` in `src/venus_rt/rt/multilayer/solver.py` with alias export in `src/venus_rt/rt/korkin_multilayer/solver.py`.
+  - `MultilayerGSITConfig`: complete domain validation for per-layer extinction optical depths ($\Delta\tau_k \ge 0$), single-scattering albedos ($\omega_{0,k} \in [0, 1]$), phase moments ($x_0 = 1.0$), geometry ($\text{SZA} \in [0, 90^\circ)$, $\mu_{\text{toa}} \in [-1, 0)$, $\mu_{\text{boa}} \in (0, 1]$), and surface albedo ($\rho \in [0, 1]$).
+  - `MultilayerGSITResult`: emergent TOA/BOA radiances, exact single scattering decomposition, diffuse components, direct solar transmittances, and grid diagnostics.
+  - Strict $\mathcal{O}(n_{\text{elements}} \cdot ng1)$ working memory footprint: GS state updated in-place without storing per-sweep field histories (`return_field_history=False`).
+- Benchmark Validation (`tests/korkin/test_t250_multilayer_solver.py`):
+  - Ingested frozen IPRT-MYSTIC profiles and references from `/mnt/d/venus-rt/benchmarks/korkin_gsit_multilayer/`.
+  - 11/11 tests passed in 978.99s.
+  - Exact reproduction of author-reported two-decimal statistics across all 12 aggregates:
+    - B1 (Pure Rayleigh): TOA max/mean 0.05%/0.02% (fmt 0.05/0.02), BOA max/mean 0.05%/0.02% (fmt 0.05/0.02), LOA max/mean 0.24%/0.06% (fmt 0.24/0.06).
+    - B2 (Rayleigh + Gas): TOA max/mean 0.03%/0.01% (fmt 0.03/0.01), BOA max/mean 0.05%/0.01% (fmt 0.05/0.01), LOA max/mean 0.09%/0.02% (fmt 0.09/0.02).
+    - B3 (Aerosol + Rayleigh + Gas): TOA max/mean 0.05%/0.01% (fmt 0.05/0.01), BOA max/mean 0.39%/0.06% (fmt 0.39/0.06), LOA max/mean 0.27%/0.05% (fmt 0.27/0.05).
+    - B3_lambert (Case B3 + $\rho=0.3$): TOA max/mean 0.05%/0.01% (fmt 0.05/0.01), BOA max/mean 0.33%/0.05% (fmt 0.33/0.05), LOA max/mean 0.20%/0.03% (fmt 0.20/0.03).
+  - Physical limiting invariants confirmed: output shape/finiteness, surface reflection monotonicity ($I_{\text{refl}} \ge I_{\text{black}}$), and exact single+diffuse radiance decomposition consistency.
+- Current active task: T250 completed.
+
+Prior milestone: Step 115/T250 Stage 1 — Multilayer Gauss-Seidel Iteration (GSIT) Solver Design & Specification (D066) — **V3 PASS maintained/frozen**
 Prior milestone: Step 114/T240 Stage 2 — Core Single-Layer Gauss-Seidel Iteration (GSIT) Multiple-Scattering Solver (D065) — **V2 PASS maintained/re-verified**
 - Implemented public single-layer multiple-scattering solver `solve_single_layer_gsit` in `src/venus_rt/rt/korkin_single_layer/solver.py`:
   - `SingleLayerGSITConfig` dataclass with complete parameter domain validation ($\tau_0 > 0, \omega_0 \in [0, 1], \text{SZA} \in [0, 90^\circ), \rho \in [0, 1]$).
