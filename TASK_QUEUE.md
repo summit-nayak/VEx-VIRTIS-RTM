@@ -1698,6 +1698,40 @@ Definition of done (DECISIONS.md D064):
 
 ---
 
+### T240 — Core single-layer Gauss-Seidel iteration (GSIT) multiple-scattering solver
+
+Status: DONE
+
+Priority: P1
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: Multiple scattering / Cloud deck
+
+Objective:
+Implement the public Core Gauss-Seidel Iteration (GSIT) multiple-scattering solver (`src/venus_rt/rt/korkin_single_layer/solver.py`) for a single homogeneous atmospheric slab, coupling Double-Gauss quadrature (T030C), element optical depth grids (T030E), phase moment scaling (T030G), sequential GS sweeps across Fourier orders (T030L1–L4), arbitrary-direction source function integration (T030M), and exact unexpanded single-scattering reconstruction (T030H/N).
+
+Prerequisites:
+T030A–N (single-layer GSIT primitives and validation), T230 (first end-to-end integration experiment).
+
+Definition of done (DECISIONS.md D065):
+1. Implemented `src/venus_rt/rt/korkin_single_layer/solver.py`:
+   - `SingleLayerGSITConfig` dataclass with complete parameter domain validation;
+   - `SingleLayerGSITResult` dataclass with emergent 2D radiances, components, and flux accessors;
+   - `solve_single_layer_gsit` public solver function with arbitrary viewing angle evaluation.
+   - Exported symbols via `src/venus_rt/rt/korkin_single_layer/__init__.py`.
+2. Acceptance tests in `tests/korkin/test_t240_single_layer_solver.py` (15/15 passing):
+   - T1: Rayleigh Benchmark reproduces author reported "0.02"% statistics (max TOA 0.0207%, max BOA 0.0215%);
+   - T2: Aerosol + Lambertian surface benchmark satisfies author tolerances (TOA max 0.0931% <= 0.10%, BOA max 0.1157% <= 0.12%, matching Table 3);
+   - T3: Energy conservation verified in conservative limit ($\omega_0 = 1.0, \rho = 0.0$) across multiple optical depths and SZA angles ($< 0.02\%$ relative error, well within $0.5\%$ gate);
+   - T4: Pure absorption limit ($\omega_0 = 0.0$) collapses exactly to Beer-Lambert direct transmission with zero multiple scattering ($I_{2+} = 0.0, I_{\text{SS}} = 0.0$);
+   - T5: Singularity handling at $\mu \to \mu_0$ produces finite, cancellation-free radiances across direct beam angles ($|I(\mu_0 \pm \epsilon) - I(\mu_0)| < 10^{-10}$);
+   - Input domain validation and normalization consistency ($2\pi$ scaling).
+
+---
+
 Do not automatically activate later Venus tasks until preceding validation gates pass.
 
 

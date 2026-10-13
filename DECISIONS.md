@@ -3335,4 +3335,40 @@ Reversible?: Yes. Integration script is purely additive.
 
 References: Seiff et al. (1985); Bézard et al. (2011); DECISIONS.md D007, D049, D051, D059, D060, D061, D062, D063; TASK_QUEUE.md T230.
 
+---
+
+## D065 — Core single-layer Gauss-Seidel iteration (GSIT) multiple-scattering solver implementation and benchmark validation
+
+Date: 2026-10-12
+
+Status: ACCEPTED
+
+Question: How should the public interface and execution orchestration for the core Single-Layer Gauss-Seidel Iteration (GSIT) multiple-scattering solver (`src/venus_rt/rt/korkin_single_layer/solver.py`) be implemented and validated against the frozen single-layer benchmarks and physical limiting invariants?
+
+Evidence:
+* **Solver Architecture (`src/venus_rt/rt/korkin_single_layer/solver.py`):**
+  - Implemented `SingleLayerGSITConfig` (frozen configuration dataclass with strict domain validation for $\tau_0 > 0$, $\omega_0 \in [0, 1]$, $\text{SZA} \in [0, 90^\circ)$, $\rho \in [0, 1]$, $ng1 \ge 1$, $nlr \ge 1$, $nit \ge 0$, and validated read-only phase moments with $x_0 = 1.0$).
+  - Implemented `SingleLayerGSITResult` encapsulating emergent TOA ($I_{\text{TOA}}(\mu, \phi)$ for $\mu < 0$) and BOA ($I_{\text{BOA}}(\mu, \phi)$ for $\mu > 0$) 2D radiance arrays, unexpanded single-scattering components ($I_{\text{SS}}$), multiple-scattering Fourier residuals ($I_{2+}$), direct beam transmittance ($T = e^{-\tau_0/\mu_0}$), and transmitted direct solar flux.
+  - Implemented `solve_single_layer_gsit` orchestrating Double-Gauss quadrature (`DoubleGaussQuadrature`), element optical depth grids (`ElementLayerGrid`), phase moment scaling ($x_k^{\text{RT}} = \frac{\omega_0}{2} x_k$), sequential Gauss-Seidel sweeps across azimuthal Fourier orders $m = 0 \dots nm-1$, source function integration along user viewing rays, and exact unexpanded single-scattering addition.
+  - Re-exported `SingleLayerGSITConfig`, `SingleLayerGSITResult`, and `solve_single_layer_gsit` in `src/venus_rt/rt/korkin_single_layer/__init__.py`.
+* **Validation Suite (`tests/korkin/test_t240_single_layer_solver.py`, 15/15 passed):**
+  - **T1 (Rayleigh Benchmark):** Evaluated at frozen benchmark scale ($\tau_0 = 1.0, \omega_0 = 0.99999999, \text{SZA} = 45^\circ, \rho = 0.0, ng1 = 8, nlr = 100, nit = 10, nm = 3$). Verified exact reproduction of the frozen reference table: TOA max relative error = 0.02066% (author reported "0.02"%), TOA mean = 0.01817% (reported "0.02"%), BOA max = 0.02150% (reported "0.02"%), BOA mean = 0.01915% (reported "0.02"%).
+  - **T2 (Aerosol + Surface Benchmark):** Evaluated with 36 aerosol moments and Lambertian surface $\rho = 0.3$. Achieved TOA max relative error = 0.09310% (strictly $\le 0.10\%$, reproducing CPC Table 3 "0.09"%), TOA mean = 0.05868% (reproducing Table 3 "0.06"%), BOA max = 0.11573% (strictly $\le 0.12\%$, reproducing Table 3 "0.12"%), BOA mean = 0.05518% (reproducing Table 3 "0.06"%).
+  - **T3 (Energy Conservation):** In conservative limit ($\omega_0 = 1.0, \rho = 0.0$), integrated emergent hemispheric TOA flux + transmitted BOA flux (diffuse + direct) across multiple configurations ($\tau_0 \in \{0.5, 1.0, 2.0\}$, $\text{SZA} \in \{30^\circ, 45^\circ, 60^\circ\}$). Emergent flux matched incident flux within $< 0.02\%$ relative error (far below the $0.5\%$ tolerance).
+  - **T4 (Pure Absorption Limit):** For $\omega_0 = 0.0$, confirmed multiple scattering residual $I_{2+} = 0.0$ and single scattering $I_{\text{SS}} = 0.0$ identically to machine precision, collapsing exactly to Beer-Lambert direct transmission $T = e^{-\tau_0/\mu_0}$.
+  - **T5 (Singularity Handling):** Evaluated viewing rays matching direct beam angle $\mu \to \mu_0$ and $\mu = \mu_0 \cdot (1 \pm 10^{-14})$. Confirmed cancellation-free numerical stability via the algebraic `expm1(z)/z` ratio formulation without division by zero, NaN, or discontinuity ($|I(\mu_0 \pm \epsilon) - I(\mu_0)| < 10^{-10}$).
+  - **Normalization Consistency:** Verified that `normalize_unit_flux=True` scales identically by $1/(2\pi)$ relative to `normalize_unit_flux=False` across all intensity components.
+
+Decision:
+1. Validate `solve_single_layer_gsit` and mark T240 Stage 2 as DONE.
+2. Establish `solve_single_layer_gsit` as the public single-layer multiple-scattering forward solver for cloud deck and aerosol scattering layers.
+
+Scientific consequence: Provides an independent, fully verified multiple-scattering radiative transfer solver for plane-parallel scattering media with arbitrary Legendre phase functions and Lambertian surface boundaries.
+
+Numerical consequence: Reproduces published Korkin CPC Table 3 benchmark statistics to within author reported two-decimal precision; satisfies energy conservation to $< 0.02\%$; maintains numerical stability across grazing and near-solar viewing geometries.
+
+Reversible?: Yes. Implementation is purely modular and exports clean high-level interfaces without modifying lower-level T030 primitives.
+
+References: Korkin et al. (2022 CPC); Kuik et al. (1992); DECISIONS.md D011–D037; TASK_QUEUE.md T240.
+
 
