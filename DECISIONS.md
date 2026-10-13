@@ -3371,4 +3371,53 @@ Reversible?: Yes. Implementation is purely modular and exports clean high-level 
 
 References: Korkin et al. (2022 CPC); Kuik et al. (1992); DECISIONS.md D011–D037; TASK_QUEUE.md T240.
 
+---
+
+## D066 — Multilayer Gauss-Seidel iteration (GSIT) multiple-scattering solver architecture, layer coupling formulation, and API specification (T250 Stage 1)
+
+Date: 2026-10-13
+
+Status: ACCEPTED
+
+Question: How should the public API, layer coupling mathematics, benchmark ingestion, and physical coordinate integration for the Core Multilayer Gauss-Seidel Iteration (GSIT) multiple-scattering solver (`src/venus_rt/rt/multilayer/solver.py` / `src/venus_rt/rt/korkin_multilayer/solver.py`) be specified and designed prior to implementation?
+
+Evidence:
+* **Benchmark Ingestion & Storage:**
+  - Located and verified all 19 reference files from the Korkin `gsit_multilayer` repository (commit `6f24ca35e1c139c394108e91f69d5b9a42951d66`) stored on external storage at `/mnt/d/venus-rt/benchmarks/korkin_gsit_multilayer/` (accessed via repo symlink `data/benchmark/korkin_gsit_multilayer/`).
+  - Bit-for-bit SHA-256 hashes verified for all 4 IPRT-MYSTIC cases (B1, B2, B3, B3_lambert) per `PROVENANCE.md`.
+  - Updated `DATASET_REGISTRY.md` and `THIRD_PARTY_NOTICES.md` with explicit canonical storage path `/mnt/d/venus-rt/benchmarks/korkin_gsit_multilayer/`.
+* **Required V3 Benchmark Tolerances:**
+  - Case B1 (Rayleigh, $\tau_{\text{tot}} \approx 0.2188, \text{SZA} = 60^\circ$): TOA max/mean 0.05% / 0.02%; LOA max/mean 0.24% / 0.06%; BOA max/mean 0.05% / 0.02%.
+  - Case B2 (Rayleigh + Gas, $\tau_{\text{tot}} \approx 0.9672, \text{SZA} = 60^\circ$): TOA max/mean 0.03% / 0.01%; LOA max/mean 0.09% / 0.02%; BOA max/mean 0.05% / 0.01%.
+  - Case B3 (Rayleigh + Gas + Aerosol, $\tau_{\text{tot}} \approx 0.8252, \text{SZA} = 30^\circ$): TOA max/mean 0.05% / 0.01%; LOA max/mean 0.27% / 0.05%; BOA max/mean 0.39% / 0.06%.
+  - Case B3_lambert (Case B3 + $\rho = 0.3$): TOA max/mean 0.05% / 0.01%; LOA max/mean 0.20% / 0.03%; BOA max/mean 0.33% / 0.05%.
+  - Formatted at author-reported `"%.2f"` precision per D038/D048.
+* **Global Layer Coupling Formulation:**
+  - Grid discretization: Physical profile ($\tau_k, \omega_{0,k}, x_{k,l}$) split into element layers of optical depth $\Delta\tau_e \le \Delta\tau_{\text{max}} = 0.01$.
+  - Downward sweep: $I^{\downarrow}_{e+1}(\mu_i) = I^{\downarrow}_{e}(\mu_i) e^{-\Delta\tau_e/\mu_i} + I_{11, \text{dn}}^{(e), m}(\mu_i) + (1 - e^{-\Delta\tau_e/\mu_i}) J_{e+1/2}^m(\mu_i)$.
+    Descending emergent radiance from layer $e$ is identically the incident boundary condition for layer $e+1$ ($I_{\text{incident}, e+1}^\downarrow = I_{\text{emergent}, e}^\downarrow$), with $I_0^\downarrow = 0$ at TOA.
+  - BOA reflection: $I^{\uparrow}_{N_{\text{el}}}(\mu_i) = 2\rho \sum_j w_j \mu_j I^{\downarrow}_{N_{\text{el}}}(\mu_j) + \delta_{m,0} \cdot 2\rho \mu_0 e^{-\tau_{\text{tot}}/\mu_0}$.
+  - Upward sweep: $I^{\uparrow}_{e}(\mu_i) = I^{\uparrow}_{e+1}(\mu_i) e^{-\Delta\tau_e/\mu_i} + I_{11, \text{up}}^{(e), m}(\mu_i) + (1 - e^{-\Delta\tau_e/\mu_i}) J_{e+1/2}^m(-\mu_i)$.
+    Ascending emergent radiance from layer $e$ is identically the incident boundary condition for layer $e-1$ ($I_{\text{incident}, e-1}^\uparrow = I_{\text{emergent}, e}^\uparrow$).
+  - In-place Gauss-Seidel relaxation reuses newly computed downward radiances immediately within the same iteration sweep.
+  - Initialization seed: Marching exact Beer-Lambert attenuated single scattering across all layers for iteration 0, augmented with direct-surface warm start for $m=0, \rho > 0$.
+* **API Design:**
+  - `MultilayerGSITConfig`: accepts 1D arrays/sequences for $\tau_k, \omega_{0,k}, x_{k,l}$, SZA, surface albedo, and solver controls ($ng1, nit, nm, dtau\_max$).
+  - Factory methods `.from_atmospheric_layers(...)` and `.from_coupled_optical_depth(...)` bridge cleanly from T200/T220 physical models while keeping the solver strictly physics-agnostic.
+  - `MultilayerGSITResult`: encapsulates emergent TOA/BOA radiances, single scattering and multiple-scattering components, internal level radiances (e.g. LOA), and solar transmittances.
+  - Function entry point `solve_multilayer_gsit` in `src/venus_rt/rt/multilayer/solver.py` (with alias in `src/venus_rt/rt/korkin_multilayer/solver.py`).
+
+Decision:
+1. Approve T250 Stage 1 scientific design, benchmark ingestion verification, and API specification.
+2. Advance T250 to Stage 2 implementation upon user authorization.
+
+Scientific consequence: Defines the exact multi-layer coupling equations and physics-agnostic data structures necessary to extend GSIT to vertically inhomogeneous planetary atmospheres.
+
+Numerical consequence: Guarantees continuity of radiance across layer interfaces, exact energy conservation in conservative scattering limits, and reproduction of published IPRT-MYSTIC benchmarks.
+
+Reversible?: Yes. Specification and design phase only; no production solver code altered.
+
+References: Korkin et al. (2022 CPC); Emde et al. (2015 IPRT); DECISIONS.md D038–D048; TASK_QUEUE.md T040, T250.
+
+
 

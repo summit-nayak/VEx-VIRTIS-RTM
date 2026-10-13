@@ -1732,6 +1732,47 @@ Definition of done (DECISIONS.md D065):
 
 ---
 
+### T250 — Multilayer Gauss-Seidel iteration (GSIT) multiple-scattering solver
+
+Status: PARTIAL (Stage 1 Complete: Scientific Design & API Specification; Stage 2 Pending Authorization)
+
+Priority: P1
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: Multiple scattering / Inhomogeneous atmosphere
+
+Objective:
+Extend the Gauss-Seidel Iteration (GSIT) multiple-scattering solver to vertically inhomogeneous atmospheres with $N$ coupled physical layers, integrating with `AtmosphericLayers` (T200) and `CoupledAtmosphericOpticalDepth` (T220) while remaining physics-agnostic, and validate against the four IPRT-MYSTIC multilayer benchmark cases (B1, B2, B3, B3_lambert).
+
+Prerequisites:
+T040A–K (multilayer GSIT primitives and validation), T240 (single-layer GSIT solver).
+
+Allowed modules/files:
+- `src/venus_rt/rt/multilayer/solver.py`
+- `src/venus_rt/rt/multilayer/__init__.py`
+- `src/venus_rt/rt/korkin_multilayer/solver.py` (alias wrapper)
+- `tests/korkin/test_t250_multilayer_solver.py`
+- `DATASET_REGISTRY.md`
+- `THIRD_PARTY_NOTICES.md`
+- `TASK_QUEUE.md`
+- `AGENT_STATE.md`
+- `DECISIONS.md`
+
+Definition of done (DECISIONS.md D066):
+1. Stage 1 (Complete):
+   - Ingested and verified 19 benchmark files and SHA-256 checksums for Cases B1, B2, B3, B3_lambert.
+   - Documented required tolerances to pass V3: B1 (0.05%/0.02% TOA/BOA, 0.24%/0.06% LOA); B2 (0.03%/0.01% TOA, 0.09%/0.02% LOA, 0.05%/0.01% BOA); B3 (0.05%/0.01% TOA, 0.27%/0.05% LOA, 0.39%/0.06% BOA); B3_lambert (0.05%/0.01% TOA, 0.20%/0.03% LOA, 0.33%/0.05% BOA).
+   - Formulated global layer coupling and Gauss-Seidel relaxation equations.
+   - Designed public `MultilayerGSITConfig`, `MultilayerGSITResult`, and `solve_multilayer_gsit` API.
+2. Stage 2 (Implementation & Validation, pending user approval):
+   - Implement `src/venus_rt/rt/multilayer/solver.py` and `src/venus_rt/rt/korkin_multilayer/solver.py`.
+   - Implement `tests/korkin/test_t250_multilayer_solver.py` validating 4 benchmark cases and physical limiting invariants.
+
+---
+
 Do not automatically activate later Venus tasks until preceding validation gates pass.
 
 
