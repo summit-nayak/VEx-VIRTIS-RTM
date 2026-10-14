@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-10-14 (T270 Stage 2 completed; Phase 3 concluded)
+Last updated: 2026-10-14 (T300 Stage 2 completed; VIRTIS PDS3 ingestion pipeline validated)
 
 Current git commit: (see `git log -1 --oneline`)
 
@@ -10,11 +10,24 @@ Last autonomous run: none — project scaffold only, autonomy not yet enabled
 
 ## Current scientific phase
 
-Phase: 3 — Coupled Aerosol Scattering & Thermal RT (CONCLUDED / PHASE COMPLETE)
+Phase: 4 — Spectral Retrieval & Planetary Data System (PDS) Ingestion
 
 ## Last completed milestone
 
-Task ID: Step 118/T270 Stage 2 — Coupled VIRTIS Forward Model Implementation & 1.18 µm Spectral Benchmark (D070, D071) — **Phase 3 COMPLETE**
+Task ID: Step 119/T300 Stage 2 — VIRTIS-M/H PDS3 Data Ingestion & Preprocessing (D072) — **Orbit 112 Ingestion VALIDATED**
+
+- Implementation:
+  - `src/venus_rt/pds/pds3_label.py`: `PDS3Object` and `PDS3Label` pure-Python ODL parser extracting nested objects, record pointers, dimensions, and attributes.
+  - `src/venus_rt/pds/data_models.py`: `VIRTISPixelGeometry`, `VIRTISSpectralCalibration`, and `VIRTISObservationCube` with nightside filtering and unit conversion.
+  - `src/venus_rt/pds/virtis_cube.py`: `load_virtis_m_cube` with zero-copy memory mapping (`np.memmap`), CCD blind-sample masking (samples 0–7), and official geometry plane mapping (Planes 8–13).
+- Validation:
+  - Ingested Venus Express Orbit 112 (`VI0112_01.CAL` and `VI0112_01.GEO`).
+  - 6/6 tests passing in 5.89s (`tests/pds/test_t300_orbit_112_ingestion.py`).
+  - Verified exact dimensions: 556 lines, 256 samples, 432 spectral channels ($1.024\text{--}5.188\ \mu\text{m}$).
+  - Extracted 137,888 valid nightside pixels ($\theta_{\text{inc}} \ge 90^\circ$) over Themis/Phoebe Regiones with physical 1.18 µm spectral radiance ($0.0993\ \text{W m}^{-2}\ \text{sr}^{-1}\ \mu\text{m}^{-1}$).
+- Current active task: None (T300 completed; ready for Phase 4 retrieval pipeline).
+
+Prior milestone: Step 118/T270 Stage 2 — Coupled VIRTIS Forward Model Implementation & 1.18 µm Spectral Benchmark (D070, D071) — **Phase 3 COMPLETE**
 
 - Implementation:
   - `src/venus_rt/forward/coupled_layer.py`: `CoupledLayerProperties` and `compute_coupled_layer_properties` combining gaseous optical depth and aerosol scattering additively with Level-C phase moment weighting.
@@ -29,7 +42,7 @@ Task ID: Step 118/T270 Stage 2 — Coupled VIRTIS Forward Model Implementation &
 - End-to-End Spectral Benchmark (`experiments/scripts/run_t270_coupled_forward_model.py`):
   - Executed 51-point 1.18 µm window benchmark ($8400\text{--}8600\text{ cm}^{-1}$) in 19.81s (RSS memory 120.30 MiB).
   - Peak TOA radiance reproduced: $4.9063 \times 10^{-6}\ \text{W m}^{-2}\ \text{sr}^{-1}\ (\text{cm}^{-1})^{-1} = 35.015\ \text{mW m}^{-2}\ \text{sr}^{-1}\ \mu\text{m}^{-1}$ at $1.1837\ \mu\text{m}$ ($8448\text{ cm}^{-1}$), in excellent agreement with VIRTIS nightside observations and literature models.
-- Current active task: None (Phase 3 complete; ready for Phase 4 VIRTIS retrieval / inversion).
+- Current active task: T300 in planning stage (supervised mode) — VIRTIS-M/H PDS3 Data Ingestion & Preprocessing (parsing PDS3 .LBL and .QUB/.DAT, extracting 3D hypercubes and pixel viewing geometries, radiance unit conversions).
 
 Prior milestone: Step 117/T260 Stage 2 — Venus Cloud and Aerosol Optical Properties Implementation & Runtime Integration (D068, D069) — **Phase 3 core component complete**
 

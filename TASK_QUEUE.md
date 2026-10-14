@@ -1970,6 +1970,91 @@ Definition of done:
 
 ---
 
+# Phase 4: Spectral Retrieval & Planetary Data System (PDS) Ingestion
+
+Milestone marker: Transition to Phase 4 marked upon completion of the forward modeling pipeline (T260–T270). Phase 4 focuses on ingesting real ESA Venus Express VIRTIS-M/H hyperspectral data cubes and performing optimal estimation / Bayesian atmospheric retrievals of surface emissivity and cloud optical depth.
+
+---
+
+### T300 — VIRTIS-M/H PDS3 Data Ingestion & Preprocessing
+
+Status: DONE
+
+Priority: P1
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: Phase 4 — Spectral Retrieval & Planetary Data System (PDS) Ingestion
+
+Objective:
+Implement and validate the data ingestion and preprocessing pipeline for ESA Venus Express VIRTIS (Visible and Infrared Thermal Imaging Spectrometer) PDS3 archives. The module parses PDS3 label files (`.LBL`) and associated binary hypercubes (`.QUB` / `.DAT`), extracts calibrated 3D hyperspectral data cubes (spatial $x$, spatial $y$, spectral $\lambda$), reconstructs per-pixel observation geometries (emission angle $\theta_{\text{em}}$, incidence angle $\theta_{\text{inc}}$, phase angle $\alpha$) and spatial coordinates (latitude, longitude), and converts raw Data Numbers (DN) or instrument-calibrated radiance units into standard physical spectral radiances ($\text{W m}^{-2}\ \text{sr}^{-1}\ \mu\text{m}^{-1}$) directly ingestible by the forward radiative transfer and retrieval pipelines.
+
+Prerequisites:
+- T200 (Venus nominal atmosphere interface)
+- T270 (Coupled VIRTIS Forward Model)
+- Access to sample Venus Express VIRTIS-M-IR / VIRTIS-H PDS3 data products
+
+Allowed modules/files:
+- `src/venus_rt/pds/` (new package)
+  - `__init__.py`
+  - `pds3_label.py` (PDS3 ODL/label parser for metadata, object pointers, and structure definitions)
+  - `virtis_cube.py` (3D hypercube reader, geometry plane extractor, wavelength calibration parser)
+  - `data_models.py` (dataclasses for `VIRTISObservationCube`, `VIRTISPixelGeometry`, `VIRTISSpectralCalibration`)
+  - `units.py` (radiance unit conversions from VIRTIS calibrated $\text{W m}^{-2}\ \text{sr}^{-1}\ \mu\text{m}^{-1}$ or DNs to forward model standard conventions)
+- `tests/pds/` (unit and format validation tests with mock and sample PDS3 data)
+- `TASK_QUEUE.md`
+- `AGENT_STATE.md`
+- `DECISIONS.md`
+- `REFERENCES.md`
+- `DATASET_REGISTRY.md`
+
+Required scientific evidence:
+- PDS3 ODL grammar parsing:
+  - Correct parsing of standard PDS3 label syntax (nested `OBJECT = ... END_OBJECT`, pointer references `^QUB_NAME = ("filename", byte_offset)`, attribute types: strings, integers, floats, unit expressions, date-time strings).
+- Hypercube structure and geometry extraction:
+  - Binary array parsing matching `AXIS_NAME = (BAND, SAMPLE, LINE)` or `(SAMPLE, LINE, BAND)` as declared in the `.LBL` file.
+  - Correct extraction and alignment of geometric backplanes (latitude, longitude, incidence angle, emission angle, phase angle, slant distance).
+- Spectral calibration and unit conversion:
+  - Mapping band indices to calibrated wavelengths ($\lambda_b$) and full-width half-maximum (FWHM) values from calibration tables or label records.
+  - Conversion of raw or calibrated instrument intensities to physical spectral radiance units $[ \text{W m}^{-2}\ \text{sr}^{-1}\ \mu\text{m}^{-1} ]$ and $[ \text{W m}^{-2}\ \text{sr}^{-1}\ (\text{cm}^{-1})^{-1} ]$.
+- Data quality flags & bad pixel masks:
+  - Identification and masking of saturated, dead, or corrupted pixels using PDS3 special values (NULL, UNK, N/A) and instrument quality tables.
+
+Implementation requirements:
+1. PDS3 Label Parser:
+   - Robust Python-native parser for PDS3/ODL labels without heavy third-party planetary tool dependencies, extracting headers, dimensions, data types, scales, and byte offsets.
+2. Binary Cube Ingestion:
+   - Memory-efficient ingestion of binary hyperspectral files (`.QUB` or detached `.DAT`), supporting memory-mapping (`np.memmap`) for large cubes ($> 100\text{ MB}$).
+3. Geometry & Coordinate Accessors:
+   - Provide high-level query methods for extracting single-pixel spectra, spatial regions of interest (ROI), and pixel-specific viewing geometries ($\mu = \cos\theta_{\text{em}}$) for direct dispatch to `VenusNightsideForwardModel`.
+4. Automated Validation Suite:
+   - Provide unit tests verifying PDS3 label parsing, hypercube dimension checks, geometric alignment, and unit conversions on representative mock PDS3 products.
+
+Acceptance tests:
+1. T1: PDS3 label parser correctly extracts all header attributes, object hierarchies, and byte offset pointers.
+2. T2: Binary hypercube reader reconstructs 3D array with exact spatial and spectral dimensions matching label specification.
+3. T3: Viewing geometry extraction verifies physical angle bounds ($\theta_{\text{em}}, \theta_{\text{inc}}, \alpha \in [0, 180^\circ]$, $\text{lat} \in [-90^\circ, 90^\circ]$, $\text{lon} \in [-180^\circ, 360^\circ]$).
+4. T4: Spectral calibration maps each band to positive, monotonically ordered wavelength $\mu\text{m}$.
+5. T5: Radiance unit conversion verifies scaling factor accuracy and dimensional consistency with `VenusNightsideForwardModel` output radiances.
+
+Artifacts expected:
+- Module files in `src/venus_rt/pds/`.
+- Test suite in `tests/pds/test_t300_pds3_virtis.py`.
+- Benchmark/test fixtures in `tests/fixtures/pds/` or `data/virtis/`.
+
+Human-review triggers:
+- Selection of target VIRTIS observation datasets (e.g. nightside orbit cubes covering the 1.18 µm and 1.74 µm transparency windows).
+- Choice between standalone pure-Python PDS3 parser vs. integrating lightweight libraries (e.g. `pds4_tools` or `planetaryimage`).
+
+Definition of done:
+- Stage 1: Design & Specification Freeze (DECISIONS.md entry, PDS3 label schema, binary cube layout, unit conversion specifications approved by human reviewer).
+- Stage 2: Implementation & Validation Suite (code implemented, 100% acceptance tests passing, validated against sample VIRTIS-M/H data product).
+
+---
+
 Do not automatically activate later Venus tasks until preceding validation gates pass.
+
 
 

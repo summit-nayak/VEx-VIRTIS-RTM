@@ -32,3 +32,7 @@ venv/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local raw datasets
+data/virtis/
+
