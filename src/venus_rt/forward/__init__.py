@@ -10,6 +10,11 @@ from venus_rt.forward.coupled_layer import (
     CoupledLayerProperties,
     compute_coupled_layer_properties,
 )
+from venus_rt.forward.forward_model import (
+    VenusNightsideForwardConfig,
+    VenusNightsideForwardModel,
+    VenusNightsideForwardResult,
+)
 from venus_rt.forward.thermal_source import (
     compute_layer_planck_radiance,
     compute_surface_planck_radiance,
@@ -17,6 +22,9 @@ from venus_rt.forward.thermal_source import (
 
 __all__ = [
     "CoupledLayerProperties",
+    "VenusNightsideForwardConfig",
+    "VenusNightsideForwardModel",
+    "VenusNightsideForwardResult",
     "compute_coupled_layer_properties",
     "compute_layer_planck_radiance",
     "compute_surface_planck_radiance",

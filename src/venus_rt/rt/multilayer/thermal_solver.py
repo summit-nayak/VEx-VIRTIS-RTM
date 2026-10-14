@@ -7,7 +7,8 @@ This solver generalizes the multiple-scattering iteration to accept and integrat
 1. Isotropic Planck layer blackbody emission: S_e = (1 - omega_{0, e}) * B_nu(T_e)
 2. Surface thermal boundary emission: I_BOA = epsilon_surf * B_nu(T_surf)
 3. Lambertian surface reflection: rho_surf = 1 - epsilon_surf
-4. Azimuthally symmetric (m=0) multiple-scattering Fourier mode (nm=1).
+4. Azimuthally symmetric (m=0) multiple-scattering Fourier mode (nm=1)
+5. Physical diffuse warm-start ensuring rapid convergence through optically thick cloud decks.
 
 Coordinate conventions:
     tau = 0          TOA
@@ -191,36 +192,65 @@ def solve_multilayer_thermal_gsit(
     # ---- 3. Precompute element thermal sources ----
     # S_e = (1 - omega_{0, e}) * B_e
     s_therm_e = np.empty(n_elements, dtype=np.float64)
+    w0_e = np.empty(n_elements, dtype=np.float64)
+    g_e = np.empty(n_elements, dtype=np.float64)
     for e in range(n_elements):
         parent_k = int(grid.element_parent_layer[e])
         b_k = layer_planck_arr[parent_k]
         w0_k = omega0_arr[parent_k]
+        w0_e[e] = w0_k
+        pm_k = phase_moments[parent_k]
+        g_e[e] = float(pm_k[1] / 3.0) if len(pm_k) > 1 else 0.0
         s_therm_e[e] = (1.0 - w0_k) * b_k
+
+    has_scattering = bool(np.any(omega0_arr > 0.0))
 
     # ---- 4. Setup Gauss-Seidel state arrays (n_elements + 1, ng1) ----
     I_down = np.zeros((n_elements + 1, ng1_int), dtype=np.float64)
     I_up = np.zeros((n_elements + 1, ng1_int), dtype=np.float64)
 
-    # Initialize unscattered thermal radiation seed
-    # TOA downward boundary: cold space (0.0)
-    I_down[0, :] = 0.0
-    for e in range(n_elements):
-        dtau = float(grid.element_delta_tau_ext[e])
-        att = np.exp(-dtau / mu_h)
-        I_down[e + 1, :] = I_down[e, :] * att + (1.0 - att) * s_therm_e[e]
+    if not has_scattering:
+        # Pure absorption mode: exact formal Beer-Lambert solution seed
+        I_down[0, :] = 0.0
+        for e in range(n_elements):
+            dtau = float(grid.element_delta_tau_ext[e])
+            att = np.exp(-dtau / mu_h)
+            I_down[e + 1, :] = I_down[e, :] * att + (1.0 - att) * s_therm_e[e]
 
-    # BOA upward boundary: surface thermal emission + reflected downward diffuse flux
-    diffuse_boa_refl = 2.0 * rho_surf * np.sum(w_h * mu_h * I_down[n_elements, :])
-    I_up[n_elements, :] = eps_surf * b_surf + diffuse_boa_refl
+        diffuse_boa_refl = 2.0 * rho_surf * np.sum(w_h * mu_h * I_down[n_elements, :])
+        I_up[n_elements, :] = eps_surf * b_surf + diffuse_boa_refl
 
-    for e in range(n_elements - 1, -1, -1):
-        dtau = float(grid.element_delta_tau_ext[e])
-        att = np.exp(-dtau / mu_h)
-        I_up[e, :] = I_up[e + 1, :] * att + (1.0 - att) * s_therm_e[e]
+        for e in range(n_elements - 1, -1, -1):
+            dtau = float(grid.element_delta_tau_ext[e])
+            att = np.exp(-dtau / mu_h)
+            I_up[e, :] = I_up[e + 1, :] * att + (1.0 - att) * s_therm_e[e]
+    else:
+        # Multiple-scattering mode: diffuse warm start
+        tau_e = grid.element_delta_tau_ext
+        tau_star_e = (1.0 - w0_e * g_e) * tau_e
+        tau_star_cum = np.zeros(n_elements + 1, dtype=np.float64)
+        tau_star_cum[1:] = np.cumsum(tau_star_e)
+        tau_star_total = tau_star_cum[-1]
+
+        k_diff_e = np.sqrt(3.0 * np.maximum(0.0, 1.0 - w0_e) * np.maximum(0.0, 1.0 - w0_e * g_e))
+        diff_od_from_boa = np.zeros(n_elements + 1, dtype=np.float64)
+        for e in range(n_elements - 1, -1, -1):
+            diff_od_from_boa[e] = diff_od_from_boa[e + 1] + k_diff_e[e] * tau_e[e]
+
+        denom = 1.0 + 0.75 * tau_star_total
+        t_diff_boundary = np.exp(-diff_od_from_boa) * (1.0 + 0.75 * tau_star_cum) / denom
+
+        for i in range(n_elements + 1):
+            diff_rad = eps_surf * b_surf * t_diff_boundary[i]
+            parent = int(grid.element_parent_layer[min(i, n_elements - 1)])
+            therm_rad = s_therm_e[min(i, n_elements - 1)]
+            I_up[i, :] = diff_rad + therm_rad
+            if i > 0 and denom > 1.0:
+                r_down = (0.75 * tau_star_cum[i]) / (1.0 + 0.75 * tau_star_cum[i])
+                I_down[i, :] = diff_rad * r_down + therm_rad
 
     # ---- 5. Gauss-Seidel sweeps (m = 0) ----
-    has_scattering = bool(np.any(omega0_arr > 0.0) and nit_int > 0)
-    if has_scattering:
+    if has_scattering and nit_int > 0:
         for _ in range(nit_int):
             # Downward sweep (TOA -> BOA)
             I_down[0, :] = 0.0
