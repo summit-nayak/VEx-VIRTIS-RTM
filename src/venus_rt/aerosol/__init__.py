@@ -5,6 +5,12 @@ Micro-Step T260.2a:
   - AerosolLayerProperties: Discretized layer aerosol optical properties container.
   - AerosolLookupTable: Precomputed modal optical lookup table adapter.
   - VenusCloudStratification: 5-region vertical cloud deck stratification and column mapping.
+
+Micro-Step T260.2b:
+  - SulfuricAcidRefractiveIndex: Complex refractive index interpolator (Palmer & Williams 1975).
+  - ModalOpticalProperties: Integrated polydisperse modal optical properties.
+  - bhmie_single_particle: Single-particle Bohren-Huffman Mie algorithm.
+  - compute_modal_optical_properties: Modal polydisperse size-integrated Mie scattering engine.
 """
 
 from __future__ import annotations
@@ -13,6 +19,14 @@ from venus_rt.aerosol.data_models import (
     AerosolLayerProperties,
     AerosolLookupTable,
     ModalSizeDistribution,
+)
+from venus_rt.aerosol.mie import (
+    ModalOpticalProperties,
+    bhmie_single_particle,
+    compute_modal_optical_properties,
+)
+from venus_rt.aerosol.refractive_index import (
+    SulfuricAcidRefractiveIndex,
 )
 from venus_rt.aerosol.stratification import (
     CloudDeckNominalDensities,
@@ -29,7 +43,9 @@ __all__ = [
     "AerosolLayerProperties",
     "AerosolLookupTable",
     "CloudDeckNominalDensities",
+    "ModalOpticalProperties",
     "ModalSizeDistribution",
+    "SulfuricAcidRefractiveIndex",
     "VenusCloudStratification",
     "Z_LOWER_CLOUD_BOTTOM_KM",
     "Z_MIDDLE_CLOUD_BOTTOM_KM",
@@ -37,4 +53,6 @@ __all__ = [
     "Z_UPPER_CLOUD_BOTTOM_KM",
     "Z_UPPER_CLOUD_TOP_KM",
     "Z_UPPER_HAZE_TOP_KM",
+    "bhmie_single_particle",
+    "compute_modal_optical_properties",
 ]
