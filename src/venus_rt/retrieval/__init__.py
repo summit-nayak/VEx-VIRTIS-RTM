@@ -1,8 +1,32 @@
-"""Multi-spectrum surface-emissivity retrieval: common surface parameters
-across co-located observations, observation-specific atmosphere/cloud
-parameters, priors, covariance, cost function, convergence, uncertainty
-(CLAUDE.md §15). Follows the retrieval hierarchy in CLAUDE.md §14 — never
-infer geology directly from observed radiance.
+"""Optimal Estimation Retrieval Module for Venus-RT.
 
-Development stage: CLAUDE.md §3 stages 16, 18. No implementation yet.
+Provides forward model wrapping, numerical Jacobian computation,
+and Rodgers (2000) Bayesian Optimal Estimation with Levenberg-Marquardt damping
+for nightside spectral window retrievals.
 """
+
+from venus_rt.retrieval.data_models import (
+    RetrievalConfig,
+    RetrievalResult,
+    RetrievalState,
+)
+from venus_rt.retrieval.forward_wrapper import (
+    ScaledAerosolModel,
+    VIRTISForwardModelWrapper,
+)
+from venus_rt.retrieval.jacobian import (
+    compute_finite_difference_jacobian,
+)
+from venus_rt.retrieval.optimal_estimation import (
+    solve_optimal_estimation,
+)
+
+__all__ = [
+    "RetrievalConfig",
+    "RetrievalResult",
+    "RetrievalState",
+    "ScaledAerosolModel",
+    "VIRTISForwardModelWrapper",
+    "compute_finite_difference_jacobian",
+    "solve_optimal_estimation",
+]
