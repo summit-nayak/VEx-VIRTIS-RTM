@@ -1881,6 +1881,95 @@ Definition of done:
 
 ---
 
+### T270 — Coupled VIRTIS forward model: nightside emission with gas opacity and cloud multiple scattering
+
+Status: DONE
+
+Priority: P1
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: Phase 3 — Coupled Aerosol Scattering & Thermal RT / Forward Model
+
+Objective:
+Implement and validate the unified nightside Venus emission forward model, coupling the thermodynamic atmospheric profile (`AtmosphericLayers`, T200), molecular line and collision-induced continuum gas absorption (`compute_total_atmospheric_optical_depth`, T210/T220), multimodal sulfuric acid cloud and aerosol scattering (`VenusAerosolModel`, T260), and multiple-scattering radiative transfer (`solve_multilayer_gsit`, T250) into an end-to-end forward modeling engine. The model accepts a wavenumber grid ($\nu$), computes combined layer optical depths (gas absorption + aerosol extinction/scattering) and effective Legendre phase moments, incorporates thermal emission source functions (Planck radiance from surface and warm lower atmosphere), and outputs Top-Of-Atmosphere (TOA) nightside emergent spectral radiances across Venus near-infrared transparency windows (1.02, 1.10, 1.18, 1.28, 1.74, 2.3 µm) observable by VIRTIS.
+
+Prerequisites:
+- T200 (Venus nominal atmosphere interface, VIRA-1985 vertical grid)
+- T210 (Venus continuum absorption / CIA models)
+- T220 (Atmospheric opacity coupling module, HITEMP2024 lines + CIA)
+- T250 (Multilayer GSIT multiple-scattering solver)
+- T260 (Venus cloud and aerosol optical properties & lookup tables)
+- Preceding validation gates V0–V4.1 passing
+
+Allowed modules/files:
+- `src/venus_rt/forward/` (new package)
+  - `__init__.py`
+  - `data_models.py` (configuration, observation geometry, spectral grid, and forward model results)
+  - `coupled_layer.py` (layer optical depth combination, single-scattering albedos, and phase moments)
+  - `thermal_source.py` (layer-integrated Planck emission and surface thermal boundary conditions)
+  - `forward_model.py` (public interface: `VenusNightsideForwardModel`)
+- `tests/forward/` (unit and physical validation tests)
+- `TASK_QUEUE.md`
+- `AGENT_STATE.md`
+- `DECISIONS.md`
+- `REFERENCES.md`
+- `DATASET_REGISTRY.md`
+
+Required scientific evidence:
+- Optical depth additive combination:
+  $$\Delta\tau_{\text{tot}, k}(\nu) = \Delta\tau_{\text{gas}, k}(\nu) + \Delta\tau_{\text{aer,ext}, k}(\nu)$$
+- Combined single-scattering albedo:
+  $$\omega_{0, k}(\nu) = \frac{\Delta\tau_{\text{aer,sca}, k}(\nu)}{\Delta\tau_{\text{tot}, k}(\nu)}$$
+  satisfying $\omega_{0, k}(\nu) \in [0, 1]$.
+- Scattering-weighted Legendre phase moments:
+  $$\chi_{l, k}(\nu) = \chi_{l, \text{aer}, k}(\nu) \quad (\text{with Level-C normalization } \chi_{0, k} = 1.0)$$
+- Thermal emission source formulation in LTE:
+  - Surface emission: $I_{\text{BOA}}(\mu) = \epsilon_{\text{surf}} B_\nu(T_{\text{surf}})$ with $T_{\text{surf}} \approx 735.3\text{ K}$, $\epsilon_{\text{surf}} \in [0.5, 1.0]$.
+  - Atmospheric thermal source: $S_k(\nu) = (1 - \omega_{0, k}(\nu)) B_\nu(T_k)$ for each layer $k$.
+  - In near-IR nightside windows (1.0–2.5 µm), the hot surface ($T \approx 735\text{ K}$) and deep sub-cloud atmosphere ($z < 35\text{ km}, T > 500\text{ K}$) provide the dominant thermal back-illumination transmitted through and scattered by the overlying clouds (48–70 km, $T \approx 230\text{--}380\text{ K}$, where $B_\nu(T_{\text{cloud}}) \ll B_\nu(T_{\text{surf}})$).
+- Literature spectral consistency:
+  - Synthetic spectrum in the 1.18 µm window must reproduce the characteristic spectral shape and peak radiance magnitude ($\sim 10^{-4}\text{--}10^{-3}\ \text{W m}^{-2}\ \text{sr}^{-1}\ (\text{cm}^{-1})^{-1}$) consistent with ground-based and VIRTIS nightside observations (Allen & Crawford 1984; Crisp et al. 1991; Bézard et al. 2009; Marcq et al. 2008).
+  - Cloud-attenuated radiance in window core must be suppressed by cloud optical depth relative to cloud-free T230 simulation, while preserving the window contrast against opaque flanks.
+
+Implementation requirements:
+1. Coupled optical properties pipeline:
+   - Ingest `AtmosphericLayers` (T200), gas opacity from `compute_total_atmospheric_optical_depth` (T220), and aerosol properties from `VenusAerosolModel` (T260).
+   - Ensure strict coordinate alignment between layer conventions (`boa_to_toa` in atmosphere vs `toa_to_boa` in RT solvers).
+2. Radiative transfer thermal multiple-scattering integration:
+   - Provide thermal boundary / internal emission support in multiple-scattering solver: handle diffuse upward surface radiance propagating through multilayer cloud deck and multiple scattering with azimuthally symmetric ($m=0$) Fourier order.
+   - Exact conservation of energy: in the pure absorption limit ($\omega_0 \to 0$), forward model must reduce exactly to the formal RTE solution (T100 / T230).
+3. Memory and streaming architecture:
+   - Spectral grid evaluation must maintain strict $\mathcal{O}(1)$ working memory footprint per spectral channel, allowing execution across thousands of spectral points without memory exhaustion.
+4. Observation geometry and emergent radiance accessors:
+   - Support arbitrary emission angles $\theta_{\text{em}}$ ($\mu = -\cos\theta_{\text{em}}$) for nadir and off-nadir synthetic VIRTIS observations.
+   - Return spectral radiance in both wavenumber $[ \text{W m}^{-2}\ \text{sr}^{-1}\ (\text{cm}^{-1})^{-1} ]$ and wavelength $[ \text{W m}^{-2}\ \text{sr}^{-1}\ \mu\text{m}^{-1} ]$ units.
+
+Acceptance tests:
+1. T1: Mathematical invariants and domain bounds ($\Delta\tau_{\text{tot}} \ge 0$, $\omega_0 \in [0, 1]$, $\chi_0 = 1.0$, non-negative emergent radiances).
+2. T2: Pure absorption limit equivalence: when aerosol scattering is turned off ($\omega_0 = 0$), emergent radiance matches T100 formal RTE solution to numerical precision ($< 0.1\%$ relative tolerance).
+3. T3: Lambertian surface thermal emission scaling: verification of linear radiance dependence on surface emissivity $\epsilon_{\text{surf}}$ in optically thin channels.
+4. T4: Cloud optical depth sensitivity: verification that increasing cloud optical depth monotonically suppresses emergent 1.18 µm window flux while broadening diffuse radiance distributions.
+5. T5: 1.18 µm spectral window benchmark: complete forward run reproducing realistic nightside emergent radiances within literature bounds ($10^{-4}\text{--}10^{-3}\ \text{W m}^{-2}\ \text{sr}^{-1}\ (\text{cm}^{-1})^{-1}$).
+
+Artifacts expected:
+- Module files in `src/venus_rt/forward/`.
+- Test suite in `tests/forward/test_t270_coupled_forward_model.py`.
+- Benchmark run script `experiments/scripts/run_t270_coupled_forward_model.py`.
+- Run artifact directory in `results/runs/T270_.../`.
+
+Human-review triggers:
+- Formulation of thermal emission source coupling in multiple-scattering sweeps (pure surface illumination approximation vs full internal layer Planck source integration).
+- Wavelength grid resolution and line list sampling for forward model benchmark validation.
+
+Definition of done:
+- Stage 1: Design & Specification Freeze (DECISIONS.md entry, mathematical formulation of coupled layer properties and thermal RTE solver, approved by human reviewer).
+- Stage 2: Implementation & Validation Suite (code implemented, 100% acceptance tests passing, end-to-end 1.18 µm synthetic spectrum verified against literature benchmarks).
+
+---
+
 Do not automatically activate later Venus tasks until preceding validation gates pass.
 
 

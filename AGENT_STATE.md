@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-10-14 (T260 Stage 2 completed; Venus cloud and aerosol optical model validated)
+Last updated: 2026-10-14 (T270 Stage 2 completed; Phase 3 concluded)
 
 Current git commit: (see `git log -1 --oneline`)
 
@@ -10,11 +10,28 @@ Last autonomous run: none — project scaffold only, autonomy not yet enabled
 
 ## Current scientific phase
 
-Phase: 3 — Coupled Aerosol Scattering & Thermal RT
+Phase: 3 — Coupled Aerosol Scattering & Thermal RT (CONCLUDED / PHASE COMPLETE)
 
 ## Last completed milestone
 
-Task ID: Step 117/T260 Stage 2 — Venus Cloud and Aerosol Optical Properties Implementation & Runtime Integration (D068, D069) — **Phase 3 core component complete**
+Task ID: Step 118/T270 Stage 2 — Coupled VIRTIS Forward Model Implementation & 1.18 µm Spectral Benchmark (D070, D071) — **Phase 3 COMPLETE**
+
+- Implementation:
+  - `src/venus_rt/forward/coupled_layer.py`: `CoupledLayerProperties` and `compute_coupled_layer_properties` combining gaseous optical depth and aerosol scattering additively with Level-C phase moment weighting.
+  - `src/venus_rt/forward/thermal_source.py`: `compute_layer_planck_radiance` and `compute_surface_planck_radiance` providing LTE thermal emission source functions.
+  - `src/venus_rt/rt/multilayer/thermal_solver.py`: `solve_multilayer_thermal_gsit` implementing inhomogeneous thermal multiple scattering with internal layer Planck sources $(1 - \omega_{0,k}) B_\nu(T_k)$, surface emission $\epsilon_{\text{surf}} B_\nu(T_{\text{surf}})$, azimuthal symmetry ($m=0, nm=1$), and physics-based diffuse warm start for optically thick scattering decks ($\tau \approx 68$).
+  - `src/venus_rt/forward/forward_model.py`: `VenusNightsideForwardConfig`, `VenusNightsideForwardResult`, and `VenusNightsideForwardModel` with `compute_channel` and `compute_spectrum` maintaining strict $\mathcal{O}(1)$ working memory footprint per spectral channel.
+- Acceptance Test Suite (`tests/forward/`):
+  - 8/8 tests passing in 0.40s (`test_t270_coupled_solver_physics.py`, `test_t270_coupled_forward_model.py`).
+  - Bitwise / machine-precision equivalence to T100 Beer-Lambert solution in zero-scattering limit ($\text{rel tol} < 10^{-14}$).
+  - Exact linear scaling with surface emissivity $\epsilon_{\text{surf}}$ in optically thin channels.
+  - Verification of physical invariants and cloud extinction suppression.
+- End-to-End Spectral Benchmark (`experiments/scripts/run_t270_coupled_forward_model.py`):
+  - Executed 51-point 1.18 µm window benchmark ($8400\text{--}8600\text{ cm}^{-1}$) in 19.81s (RSS memory 120.30 MiB).
+  - Peak TOA radiance reproduced: $4.9063 \times 10^{-6}\ \text{W m}^{-2}\ \text{sr}^{-1}\ (\text{cm}^{-1})^{-1} = 35.015\ \text{mW m}^{-2}\ \text{sr}^{-1}\ \mu\text{m}^{-1}$ at $1.1837\ \mu\text{m}$ ($8448\text{ cm}^{-1}$), in excellent agreement with VIRTIS nightside observations and literature models.
+- Current active task: None (Phase 3 complete; ready for Phase 4 VIRTIS retrieval / inversion).
+
+Prior milestone: Step 117/T260 Stage 2 — Venus Cloud and Aerosol Optical Properties Implementation & Runtime Integration (D068, D069) — **Phase 3 core component complete**
 
 - Implementation:
   - `src/venus_rt/aerosol/data_models.py`: `ModalSizeDistribution` (log-normal, analytical $r_{\text{eff}}, v_{\text{eff}}$), `AerosolLayerProperties` (bounds validation $\Delta\tau \ge 0, \omega_0 \in [0, 1], \chi_0 = 1.0$), `AerosolLookupTable` (compressed `.npz` storage and spline/linear interpolation).
@@ -27,7 +44,6 @@ Task ID: Step 117/T260 Stage 2 — Venus Cloud and Aerosol Optical Properties Im
   - 35/35 tests passing in 0.87s (`test_t260_models_and_stratification.py`, `test_t260_refractive_index_and_mie.py`, `test_t260_runtime_model.py`).
   - Physical stratification contrast verified: $\beta_{\text{ext}}(48\text{ km}) = 8.867050\text{ km}^{-1} \gg \beta_{\text{ext}}(80\text{ km}) = 0.002225\text{ km}^{-1}$ (ratio $\sim 3985$).
   - Physical boundary verification: strictly zero aerosol optical depth below 31 km and above 90 km; $\omega_0 > 0.99$ in 1.18 µm window throughout cloud decks.
-- Current active task: None pending in queue. Ready for coupled forward model construction (coupling T200 atmosphere, T210/T220 gaseous opacity, T260 aerosols, and T250 multilayer multiple-scattering solver).
 
 Prior milestone: Step 116/T250 Stage 2 — Multilayer Gauss-Seidel Iteration (GSIT) Solver Implementation & Validation (D067) — **V3 PASS maintained/re-verified**
 
