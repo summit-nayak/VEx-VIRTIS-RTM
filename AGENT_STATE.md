@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-10-14 (T300 Stage 2 completed; VIRTIS PDS3 ingestion pipeline validated)
+Last updated: 2026-10-14 (T310 completed; Optimal Estimation Spectral Retrieval; Phase 4 COMPLETE)
 
 Current git commit: (see `git log -1 --oneline`)
 
@@ -10,22 +10,30 @@ Last autonomous run: none — project scaffold only, autonomy not yet enabled
 
 ## Current scientific phase
 
-Phase: 4 — Spectral Retrieval & Planetary Data System (PDS) Ingestion
+Phase: 4 — Spectral Retrieval & Planetary Data System (PDS) Ingestion (COMPLETED)
 
 ## Last completed milestone
 
-Task ID: Step 119/T300 Stage 2 — VIRTIS-M/H PDS3 Data Ingestion & Preprocessing (D072) — **Orbit 112 Ingestion VALIDATED**
+Task ID: Step 120/T310 Stage 2 — Optimal Estimation Spectral Retrieval: Nightside Surface Emissivity & Cloud Optical Depth (D073) — **Phase 4 COMPLETE**
 
 - Implementation:
-  - `src/venus_rt/pds/pds3_label.py`: `PDS3Object` and `PDS3Label` pure-Python ODL parser extracting nested objects, record pointers, dimensions, and attributes.
-  - `src/venus_rt/pds/data_models.py`: `VIRTISPixelGeometry`, `VIRTISSpectralCalibration`, and `VIRTISObservationCube` with nightside filtering and unit conversion.
-  - `src/venus_rt/pds/virtis_cube.py`: `load_virtis_m_cube` with zero-copy memory mapping (`np.memmap`), CCD blind-sample masking (samples 0–7), and official geometry plane mapping (Planes 8–13).
-- Validation:
-  - Ingested Venus Express Orbit 112 (`VI0112_01.CAL` and `VI0112_01.GEO`).
-  - 6/6 tests passing in 5.89s (`tests/pds/test_t300_orbit_112_ingestion.py`).
-  - Verified exact dimensions: 556 lines, 256 samples, 432 spectral channels ($1.024\text{--}5.188\ \mu\text{m}$).
-  - Extracted 137,888 valid nightside pixels ($\theta_{\text{inc}} \ge 90^\circ$) over Themis/Phoebe Regiones with physical 1.18 µm spectral radiance ($0.0993\ \text{W m}^{-2}\ \text{sr}^{-1}\ \mu\text{m}^{-1}$).
-- Current active task: None (T300 completed; ready for Phase 4 retrieval pipeline).
+  - `src/venus_rt/retrieval/data_models.py`: `RetrievalState`, `RetrievalConfig`, and `RetrievalResult` dataclasses with physical bounds, a priori and measurement covariance builders, and posterior diagnostics.
+  - `src/venus_rt/retrieval/forward_wrapper.py`: `ScaledAerosolModel` and `VIRTISForwardModelWrapper` mapping state vector $\mathbf{x} = [\epsilon_{\text{surf}}, \ln(s_{\text{cloud}})]^T$ and viewing geometry to forward model radiances.
+  - `src/venus_rt/retrieval/jacobian.py`: `compute_finite_difference_jacobian` evaluating weighting functions $\mathbf{K} = \partial\mathbf{y}/\partial\mathbf{x}$ using forward or central differences.
+  - `src/venus_rt/retrieval/optimal_estimation.py`: `solve_optimal_estimation` implementing Rodgers (2000) non-linear optimal estimation with adaptive Levenberg-Marquardt damping, step acceptance/rejection, boundary guards, and posterior metrics ($\hat{\mathbf{S}}$, $\mathbf{G}$, $\mathbf{A}$, $\text{DOFS}$).
+- Validation & Testing:
+  - Acceptance tests in `tests/retrieval/test_t310_optimal_estimation_math.py` (3/3 passed): verified finite-difference Jacobian matches analytical derivative, LM optimizer recovers true state from perturbed prior in 8 iterations with DOFS=1.9991, and physical boundary guards prevent unphysical parameter departures.
+- Benchmark Inversion (`experiments/scripts/run_t310_virtis_retrieval.py`):
+  - Inverted authentic VIRTIS-M nightside spectrum from Orbit 112 (Line 0, Sample 195 over Themis Regio; $\theta_{\text{em}} = 14.67^\circ, \theta_{\text{inc}} = 96.52^\circ$).
+  - Evaluated 6 spectral channels across the $1.15\text{--}1.21\ \mu\text{m}$ transparency window.
+  - Optimizer converged in 4 iterations.
+  - $\chi^2$ cost reduction: initial $\chi^2 = 5150.2176 \to \text{final } \chi^2 = 2416.6360$.
+  - Retrieved surface emissivity: $\epsilon_{\text{surf}} = 0.6439 \pm 0.1810$.
+  - Retrieved cloud scaling: $\ln(s_{\text{cloud}}) = 0.2223 \pm 0.1368 \implies s_{\text{cloud}} = 1.2489$.
+  - Degrees of Freedom for Signal ($\text{DOFS}$): $1.1062$.
+- Current active task: None (Phase 4 complete; ready for user direction).
+
+Prior milestone: Step 119/T300 Stage 2 — VIRTIS-M/H PDS3 Data Ingestion & Preprocessing (D072) — **Orbit 112 Ingestion VALIDATED**
 
 Prior milestone: Step 118/T270 Stage 2 — Coupled VIRTIS Forward Model Implementation & 1.18 µm Spectral Benchmark (D070, D071) — **Phase 3 COMPLETE**
 

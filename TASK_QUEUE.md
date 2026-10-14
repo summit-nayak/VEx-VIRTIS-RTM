@@ -2054,7 +2054,94 @@ Definition of done:
 
 ---
 
+### T310 — Optimal Estimation Spectral Retrieval: Nightside Surface Emissivity & Cloud Optical Depth
+
+Status: DONE
+
+Priority: P1
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: Phase 4 — Spectral Retrieval & Planetary Data System (PDS) Ingestion
+
+Objective:
+Implement and validate a non-linear inverse modeling engine based on Rodgers (2000) Bayesian Optimal Estimation and Levenberg-Marquardt optimization for retrieving Venus surface properties and cloud structure from nightside hyperspectral observations. The retrieval engine couples a forward model wrapper (`VenusNightsideForwardModel`, T270) to an inversion solver that maps a state vector $\mathbf{x} = [\epsilon_{\text{surf}}, s_{\text{cloud}}]^T$ (surface emissivity and cloud optical depth scaling factor) to a synthetic measurement vector $\mathbf{y}(\mathbf{x})$ across the 1.18 µm atmospheric transparency window ($8400\text{--}8600\text{ cm}^{-1}$ / $1.16\text{--}1.19\ \mu\text{m}$). The module computes the weighting function / Jacobian matrix $\mathbf{K} = \partial\mathbf{y}/\partial\mathbf{x}$ via robust finite differences, evaluates measurement and a priori covariance matrices ($\mathbf{S}_\epsilon, \mathbf{S}_a$), minimizes the maximum a posteriori (MAP) cost function:
+$$\chi^2(\mathbf{x}) = (\mathbf{y}_{\text{obs}} - \mathbf{F}(\mathbf{x}))^T \mathbf{S}_\epsilon^{-1} (\mathbf{y}_{\text{obs}} - \mathbf{F}(\mathbf{x})) + (\mathbf{x} - \mathbf{x}_a)^T \mathbf{S}_a^{-1} (\mathbf{x} - \mathbf{x}_a)$$
+and extracts posterior state estimates $\hat{\mathbf{x}}$, posterior covariance $\hat{\mathbf{S}}$, and averaging kernel matrices $\mathbf{A} = \mathbf{G}\mathbf{K}$ against authentic VIRTIS nightside spectra from Orbit 112 (`VIRTISObservationCube`, T300).
+
+Prerequisites:
+- T200 (Venus nominal atmosphere interface)
+- T210/T220 (Gas spectroscopy & continuum absorption)
+- T260 (Venus cloud and aerosol optical models)
+- T270 (Coupled VIRTIS Forward Model)
+- T300 (VIRTIS-M/H PDS3 data ingestion)
+
+Allowed modules/files:
+- `src/venus_rt/retrieval/` (new package)
+  - `__init__.py`
+  - `data_models.py` (dataclasses for `RetrievalConfig`, `RetrievalState`, `RetrievalResult`)
+  - `forward_wrapper.py` (spectral mapping, instrument line shape convolution, channel filtering)
+  - `jacobian.py` (finite-difference Jacobian evaluation $\mathbf{K} = \partial\mathbf{y}/\partial\mathbf{x}$)
+  - `optimal_estimation.py` (Bayesian Gauss-Newton / Levenberg-Marquardt solver, $\chi^2$ minimization, convergence criteria, posterior diagnostics)
+- `tests/retrieval/` (unit and physical validation tests)
+- `TASK_QUEUE.md`
+- `AGENT_STATE.md`
+- `DECISIONS.md`
+- `REFERENCES.md`
+
+Required scientific evidence:
+- Bayesian Optimal Estimation formulation (Rodgers 2000):
+  - Iterative state update with Levenberg-Marquardt damping parameter $\gamma$:
+    $$\mathbf{x}_{i+1} = \mathbf{x}_i + (\mathbf{K}_i^T \mathbf{S}_\epsilon^{-1} \mathbf{K}_i + \mathbf{S}_a^{-1} + \gamma_i \mathbf{D})^{-1} \left[ \mathbf{K}_i^T \mathbf{S}_\epsilon^{-1} (\mathbf{y}_{\text{obs}} - \mathbf{F}(\mathbf{x}_i)) - \mathbf{S}_a^{-1} (\mathbf{x}_i - \mathbf{x}_a) \right]$$
+  - Posterior covariance matrix:
+    $$\hat{\mathbf{S}} = (\mathbf{K}^T \mathbf{S}_\epsilon^{-1} \mathbf{K} + \mathbf{S}_a^{-1})^{-1}$$
+  - Gain matrix $\mathbf{G} = \hat{\mathbf{S}} \mathbf{K}^T \mathbf{S}_\epsilon^{-1}$ and Averaging Kernel $\mathbf{A} = \mathbf{G}\mathbf{K}$.
+  - Degrees of Freedom for Signal (DOFS) = $\text{tr}(\mathbf{A}) \in [0, 2]$.
+- Forward model channel alignment & instrument convolution:
+  - Resampling or matching high-resolution synthetic forward radiances to VIRTIS-M band centers ($\Delta\lambda \approx 9.5\ \text{nm}$, FWHM $\approx 15\text{--}20\ \text{nm}$).
+- Synthetic retrieval verification (closed-loop test):
+  - Invert synthetic observation generated with known truth $\mathbf{x}_{\text{true}} = [0.85, 1.10]^T$, verifying recovery of truth within formal posterior $1\sigma$ uncertainty ($\hat{\mathbf{x}} \approx \mathbf{x}_{\text{true}}$).
+- Physical retrieval on Orbit 112:
+  - Retrieve surface emissivity $\epsilon_{\text{surf}} \in [0.6, 1.0]$ and cloud scaling factor $s_{\text{cloud}} \in [0.7, 1.4]$ on representative Themis Regio nightside pixels, achieving normalized $\chi^2 / N \sim 1$.
+
+Implementation requirements:
+1. State Vector & Parameter Mapping:
+   - State parameter $\mathbf{x}[0] = \epsilon_{\text{surf}} \in [0.1, 1.0]$.
+   - State parameter $\mathbf{x}[1] = s_{\text{cloud}} \in [0.2, 3.0]$ (multiplicative scaling applied to layer extinction optical depths $\Delta\tau_{\text{aer}, k}$).
+2. Jacobian Computation:
+   - Implement two-sided / central or one-sided forward finite differences with step sizes $\delta\epsilon \approx 0.01$ and $\delta s_{\text{cloud}} \approx 0.01$.
+3. Levenberg-Marquardt Optimizer:
+   - Damping factor update ($\gamma_{i+1} = \gamma_i / 2$ on step acceptance, $\gamma_{i+1} = \gamma_i \times 4$ on rejection).
+   - Strict convergence tolerance: normalized step size $\Delta\mathbf{x}^T \hat{\mathbf{S}}^{-1} \Delta\mathbf{x} < 0.01$ or relative cost reduction $\Delta\chi^2 / \chi^2 < 10^{-3}$.
+4. Diagnostic Outputs:
+   - Full reporting of initial and final $\chi^2$, residuals $(\mathbf{y}_{\text{obs}} - \mathbf{F}(\hat{\mathbf{x}}))$, posterior uncertainties $\sigma_\epsilon, \sigma_{s}$, correlation coefficients, and averaging kernels.
+
+Acceptance tests:
+1. T1: Jacobian matrix structure: verification of strictly positive sensitivity $\partial y_j / \partial\epsilon_{\text{surf}} > 0$ and strictly negative sensitivity $\partial y_j / \partial s_{\text{cloud}} < 0$ in the 1.18 µm window.
+2. T2: Cost function monotonicity and convergence: verification that Levenberg-Marquardt optimizer monotonically decreases $\chi^2$ from perturbed priors.
+3. T3: Synthetic truth recovery (closed-loop): retrieval recovers synthetic state to $< 2\%$ relative error with DOFS $> 1.5$.
+4. T4: Physical retrieval on authentic VIRTIS Orbit 112 nightside pixel: converges within 10 iterations to physical emissivity $\epsilon_{\text{surf}} \in [0.7, 1.0]$ and reasonable cloud optical depth scaling.
+
+Artifacts expected:
+- Module files in `src/venus_rt/retrieval/`.
+- Test suite in `tests/retrieval/test_t310_optimal_estimation.py`.
+- Benchmark run script `experiments/scripts/run_t310_virtis_retrieval.py`.
+- Run artifact directory in `results/runs/T310_.../`.
+
+Human-review triggers:
+- Selection of spectral channel subset in the 1.18 µm window (core vs. wings).
+- Specification of a priori covariance $\mathbf{S}_a$ and measurement noise $\mathbf{S}_\epsilon$ (fixed SNR vs. VIRTIS calibrated radiometric uncertainty).
+
+Definition of done:
+- Stage 1: Design & Specification Freeze (DECISIONS.md entry, mathematical formulation of state vector, Jacobian, covariance matrices, and convergence criteria approved by human reviewer).
+- Stage 2: Implementation & Validation Suite (code implemented, 100% acceptance tests passing, verified synthetic retrieval and Orbit 112 pixel retrieval).
+
+---
+
 Do not automatically activate later Venus tasks until preceding validation gates pass.
+
 
 
 

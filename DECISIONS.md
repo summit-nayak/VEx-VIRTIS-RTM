@@ -3736,6 +3736,57 @@ Numerical consequence: Memory-mapped I/O guarantees sub-second cube loading with
 
 References: Drossart et al. (2007); Hashimoto et al. (2008); Helbert et al. (2008); Mueller et al. (2008); DECISIONS.md D071; TASK_QUEUE.md T300.
 
+---
+
+## D073 — Optimal Estimation Retrieval Architecture, State Space, and Covariance Formulation (T310 Stage 1)
+
+Date: 2026-10-14
+
+Status: ACCEPTED
+
+Question: How should the non-linear spectral inversion pipeline for nightside Venus surface emissivity and cloud optical depth be mathematically formulated and architected?
+
+Options considered:
+1. Classical linear least-squares: Discards non-linear multiple scattering and radiative coupling; cannot enforce physical positivity or a priori constraints.
+2. Unconstrained Levenberg-Marquardt (pure minimization): Minimizes residuals without Bayesian a priori regularization, leading to severe ill-posedness and unphysical surface emissivity solutions.
+3. Bayesian Optimal Estimation with Levenberg-Marquardt damping (Rodgers 2000): Inverts non-linear forward radiative transfer while regularizing against physical a priori knowledge and producing formal posterior error covariances and averaging kernels.
+
+Evidence:
+* **State Vector Parameterization:**
+  - Surface emissivity $\epsilon_{\text{surf}}$ is linear in $[0.1, 1.0]$. In the transparent window core ($1.18\ \mu\text{m}$), emergent nightside radiance scales linearly with surface emission $I \propto \epsilon_{\text{surf}} B_\nu(T_{\text{surf}})$.
+  - Cloud optical depth scaling $s_{\text{cloud}}$ operates exponentially on radiant flux via extinction transmittance $T \sim \exp(-s_{\text{cloud}} \tau_{\text{cloud}})$. Parameterizing in log-space $z_{\text{cloud}} = \ln(s_{\text{cloud}})$ enforces strict positivity $s_{\text{cloud}} = \exp(z_{\text{cloud}}) > 0$ and linearizes the sensitivity $\partial y / \partial z_{\text{cloud}}$, accelerating convergence.
+  - State vector is defined as $\mathbf{x} = [\epsilon_{\text{surf}}, \ln(s_{\text{cloud}})]^T \in \mathbb{R}^2$.
+* **Measurement Vector $\mathbf{y}$:**
+  - Defined by VIRTIS-M bands strictly falling between $1.15\ \mu\text{m}$ and $1.21\ \mu\text{m}$ (bands 14–19 in nominal calibration, covering $1.159\text{--}1.208\ \mu\text{m}$).
+  - This captures both the peak transmission at $1.18\ \mu\text{m}$ and the strongly absorbing $\text{CO}_2$ flanks, breaking the degeneracy between surface emission and cloud optical depth.
+* **Measurement Covariance Matrix $\mathbf{S}_\epsilon$:**
+  - Diagonal matrix combining an absolute detector noise floor $\sigma_{\text{floor}} = 1.0 \times 10^{-3}\ \text{W m}^{-2}\ \text{sr}^{-1}\ \mu\text{m}^{-1}$ with a 3% relative radiometric calibration uncertainty in quadrature:
+    $$\sigma_j^2 = \sigma_{\text{floor}}^2 + (0.03 \cdot y_j)^2, \quad \mathbf{S}_\epsilon = \text{diag}(\sigma_1^2, \dots, \sigma_M^2)$$
+* **A Priori Covariance Matrix $\mathbf{S}_a$:**
+  - $\mathbf{x}_a = [0.85, 0.0]^T$ (nominal Venus basalt emissivity $\epsilon_a = 0.85$, nominal cloud scaling $s_a = 1.0 \implies \ln(s_a) = 0.0$).
+  - $\mathbf{S}_a = \text{diag}(\sigma_{\epsilon, a}^2, \sigma_{z, a}^2) = \text{diag}(0.15^2, 0.40^2)$.
+* **Jacobian Evaluation:**
+  - Evaluated via finite differences: $\mathbf{K} = [\partial\mathbf{y}/\partial\epsilon_{\text{surf}}, \partial\mathbf{y}/\partial z_{\text{cloud}}] \in \mathbb{R}^{M \times 2}$.
+  - Requires only 2 perturbed forward model calls per iteration, preserving high computational speed.
+* **Levenberg-Marquardt Iteration & Convergence:**
+  - Update: $\mathbf{x}_{i+1} = \mathbf{x}_i + (\mathbf{K}_i^T \mathbf{S}_\epsilon^{-1} \mathbf{K}_i + \mathbf{S}_a^{-1} + \gamma_i \mathbf{D}_i)^{-1} [\mathbf{K}_i^T \mathbf{S}_\epsilon^{-1}(\mathbf{y}_{\text{obs}} - \mathbf{F}(\mathbf{x}_i)) - \mathbf{S}_a^{-1}(\mathbf{x}_i - \mathbf{x}_a)]$.
+  - Adaptive damping $\gamma$: step accepted if cost decreases ($\gamma \leftarrow \gamma / 2$), rejected if cost increases ($\gamma \leftarrow 4\gamma$).
+  - Convergence checked via normalized step size $\delta\mathbf{x}^T \hat{\mathbf{S}}^{-1} \delta\mathbf{x} < 0.01$ and cost reduction $|\Delta\chi^2| / \chi^2 < 10^{-3}$.
+
+Decision:
+1. Implement the Rodgers (2000) Bayesian Optimal Estimation algorithm with Levenberg-Marquardt damping in `src/venus_rt/retrieval/`.
+2. Adopt state vector $\mathbf{x} = [\epsilon_{\text{surf}}, \ln(s_{\text{cloud}})]^T$.
+3. Use diagonal measurement covariance combining $\sigma_{\text{floor}} = 1.0 \times 10^{-3}\ \text{W m}^{-2}\ \text{sr}^{-1}\ \mu\text{m}^{-1}$ and 3% relative error.
+4. Restrict retrieval window to VIRTIS-M bands between $1.15\ \mu\text{m}$ and $1.21\ \mu\text{m}$.
+5. Output full Bayesian posterior diagnostics: posterior covariance $\hat{\mathbf{S}}$, gain matrix $\mathbf{G}$, averaging kernel $\mathbf{A} = \mathbf{G}\mathbf{K}$, and degrees of freedom for signal $\text{DOFS} = \text{tr}(\mathbf{A})$.
+
+Scientific consequence: Enables rigorous, physically grounded extraction of Venus surface emissivity and localized cloud optical depth variations from VIRTIS hyperspectral cubes.
+
+Numerical consequence: Fast convergence in 3–6 iterations; strict positivity of cloud optical depth; formal error propagation from instrument noise to retrieved parameters.
+
+References: Rodgers (2000); Hashimoto et al. (2008); Mueller et al. (2008); DECISIONS.md D071, D072; TASK_QUEUE.md T310.
+
+
 
 
 
