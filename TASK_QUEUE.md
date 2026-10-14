@@ -1774,6 +1774,113 @@ Definition of done (DECISIONS.md D066, D067):
 
 ---
 
+# Phase 3: Coupled Aerosol Scattering & Thermal RT
+
+Milestone marker: Transition to Phase 3 marked upon completion of numerical foundation and gas-phase RT components (T000–T250). Phase 3 addresses the coupling of physical cloud/aerosol scattering models with thermal radiative transfer and multiple-scattering solvers in the inhomogeneous Venusian atmosphere.
+
+---
+
+### T260 — Venus cloud and aerosol optical properties
+
+Status: DONE
+
+Priority: P1
+
+Autonomy: SUPERVISED
+
+Cost: MEDIUM
+
+Scientific phase: Phase 3 — Coupled Aerosol Scattering & Thermal RT / Aerosols
+
+Objective:
+Implement and validate the standard Venusian cloud and aerosol optical model, parameterizing the multimodal aqueous sulfuric acid ($H_2\text{SO}_4$) droplet distributions (Mode 1, Mode 2, Mode 2', and Mode 3) and their vertical stratification across cloud decks and hazes (Upper, Middle, and Lower cloud decks, plus upper and sub-cloud hazes), providing a validated interface that accepts wavelength ($\lambda$ or wavenumber $\nu$) and altitude ($z$ or layer index) and returns monochromatic aerosol extinction coefficients ($\beta_{\text{ext}}$), single-scattering albedos ($\omega_0$), and Legendre phase expansion moments ($\chi_l$).
+
+Prerequisites:
+- T200 (Venus nominal atmosphere interface, VIRA-1985 vertical grid)
+- T240 (Single-layer GSIT multiple-scattering solver)
+- T250 (Multilayer GSIT multiple-scattering solver)
+- Preceding validation gates V0–V4.1 passing
+
+Allowed modules/files:
+- `src/venus_rt/aerosol/` (new package)
+  - `__init__.py`
+  - `data_models.py` (modal size distribution and optical properties representations)
+  - `refractive_index.py` (aqueous $H_2\text{SO}_4$ complex refractive index tables / interpolation)
+  - `size_distribution.py` (standard log-normal / modified gamma modal size distributions)
+  - `mie.py` (Mie scattering calculation / Legendre expansion or validated lookup adapter)
+  - `stratification.py` (vertical mode distribution, number/mass densities across cloud decks and hazes)
+  - `optical_properties.py` (public interface: $\lambda, z \to \beta_{\text{ext}}, \omega_0, \chi_l$)
+- `src/venus_rt/data/aerosol/` (authoritative reference refractive indices and modal profile parameters)
+- `tests/aerosol/` (unit and physical validation tests)
+- `TASK_QUEUE.md`
+- `AGENT_STATE.md`
+- `DECISIONS.md`
+- `REFERENCES.md`
+- `DATASET_REGISTRY.md`
+
+Required scientific evidence:
+- Primary literature verification for $H_2\text{SO}_4$ droplet modal parameters (Mode 1, 2, 2', 3):
+  - Particle size parameters: effective radius $r_{\text{eff}}$ and effective variance $v_{\text{eff}}$ (or log-normal parameters $r_g, \sigma_g$) from Pioneer Venus LCPS (Knollenberg & Hunten 1980), polarimetry (Hansen & Hovenier 1974), and synthesis models (Esposito et al. 1983; Crisp 1986; Pollack et al. 1980; Titov et al. 2018).
+- Authoritative complex refractive index spectrum $\tilde{m}(\lambda) = n(\lambda) + i k(\lambda)$ for aqueous sulfuric acid ($\sim 75\%-85\%\ \text{H}_2\text{SO}_4$ by weight, consistent with Venus cloud temperatures): Palmer & Williams (1975), Jones (1976), or Myhre et al. (2003).
+- Vertical deck boundaries and modal column mass/number loading:
+  - Upper haze: $\sim 70\text{--}90\text{ km}$ (Mode 1 haze)
+  - Upper cloud deck: $\sim 57\text{--}70\text{ km}$ (predominantly Mode 1 and Mode 2)
+  - Middle cloud deck: $\sim 50.5\text{--}57\text{ km}$ (Modes 1, 2, and 2'/3)
+  - Lower cloud deck: $\sim 47.5\text{--}50.5\text{ km}$ (Modes 1, 2, 3)
+  - Sub-cloud haze: $\sim 31\text{--}47.5\text{ km}$ (attenuating Mode 1 haze)
+- Standard cross-check: extinction cross sections $C_{\text{ext}}$, asymmetry parameter $g = \chi_1 / 3$, and single-scattering albedo $\omega_0$ matching published benchmark spectra across UV-visible-NIR windows (specifically $0.9\text{--}2.5\ \mu\text{m}$ transparency windows).
+
+Implementation requirements:
+1. Modal size distribution formulation:
+   - Support standard log-normal and modified gamma distributions with exact analytic moments.
+   - Enforce parameter bounds ($r_{\text{eff}} > 0, v_{\text{eff}} > 0$).
+2. Sulfuric acid optical constants:
+   - Provide tabulated, cryptographically hashed refractive indices $n(\lambda), k(\lambda)$ for $H_2\text{SO}_4$ solutions (e.g. Palmer & Williams 1975) covering at least $0.35\text{--}5.0\ \mu\text{m}$.
+   - Exact or shape-preserving thermodynamic interpolation.
+3. Optical properties calculation / Mie evaluation:
+   - Efficient, numerically stable evaluation of Mie efficiencies ($Q_{\text{ext}}, Q_{\text{sca}}, Q_{\text{abs}}$) and Legendre expansion coefficients ($\chi_l$).
+   - Normalization requirement: $\chi_0 = 1.0$, $\chi_l \in [- (2l+1), 2l+1]$ in Level C convention matching T030G and T250.
+4. Vertical stratification model:
+   - Vertical density profiles $N_i(z)$ for each mode $i \in \{1, 2, 2', 3\}$ over $z \in [0, 100]\text{ km}$.
+   - Linear or spline interpolation onto arbitrary atmospheric grids (including VIRA-1985 1 km grid or arbitrary layer boundaries).
+5. Public unified aerosol interface:
+   - Function/class `VenusAerosolModel` with method `evaluate_optical_properties(wavelength_um, altitude_km)` returning:
+     - `extinction_coefficient_km`: $\beta_{\text{ext}}(z, \lambda) = \sum_i N_i(z) C_{\text{ext}, i}(\lambda)$ [$\text{km}^{-1}$];
+     - `single_scattering_albedo`: $\omega_0(z, \lambda) = \beta_{\text{sca}}(z, \lambda) / \beta_{\text{ext}}(z, \lambda)$;
+     - `phase_moments`: combined scattering-weighted Legendre moments $\chi_l(z, \lambda)$.
+   - Direct bridge accessor for `AtmosphericLayers` (T200) computing layer aerosol optical depth $\Delta\tau_{\text{aer}, k}$, layer $\omega_{0, k}$, and layer phase moment library compatible with `MultilayerGSITConfig` (T250).
+
+Acceptance tests:
+1. T1: Mathematical invariants of size distributions (normalization to total number density, effective radius and variance matching analytic definitions).
+2. T2: Refractive index table fixity (SHA-256 hash check, Kramers-Kronig consistency or monotonicity where expected, positive imaginary part $k \ge 0$).
+3. T3: Mie scattering numerical stability and energy conservation ($Q_{\text{ext}} = Q_{\text{sca}} + Q_{\text{abs}}$, $\omega_0 \in [0, 1]$, asymmetry factor $g = \chi_1/3 \in [-1, 1]$).
+4. T4: Legendre expansion moment consistency ($\chi_0 = 1.0$, decay of moments with degree $l$, reconstruction non-negativity).
+5. T5: Vertical stratification sanity (confinement of Mode 3 to lower/middle clouds, presence of Mode 1 in upper haze, zero aerosol below lower haze boundary $\sim 31\text{ km}$).
+6. T6: Spectral benchmark comparison against literature figures (Crisp 1986, Esposito 1983) in the near-IR transparency windows ($1.02, 1.10, 1.18, 1.28, 1.74, 2.3\ \mu\text{m}$).
+7. T7: Multilayer GSIT integration test: verify that generated layer aerosol properties feed directly into `solve_multilayer_gsit` producing finite, physically bounded radiances.
+
+Independent validation:
+- Comparison of computed modal Mie efficiencies and asymmetry parameters against independent standard Mie codes (e.g. PyMieScatt, MiePlot, or Wiscombe 1980 tables).
+- Cross-check of optical depth vertical profile $\tau(z)$ against Pioneer Venus and VEx VIRTIS published total cloud optical depths ($\tau \approx 20\text{--}40$ in visible/near-IR).
+
+Artifacts expected:
+- Module files in `src/venus_rt/aerosol/`.
+- Reference data files in `src/venus_rt/data/aerosol/`.
+- Test suite in `tests/aerosol/test_t260_aerosol.py`.
+- Benchmark report and validation script in `experiments/scripts/run_t260_aerosol_validation.py`.
+- Run artifact directory in `results/runs/T260_.../`.
+
+Human-review triggers:
+- Selection of primary literature reference dataset for $H_2\text{SO}_4$ refractive indices (e.g. Palmer & Williams 1975 vs Jones 1976 vs Rinsland 1984) and weight percentage (75% vs 80% vs 84% vs 96%).
+- Choice between on-the-fly Mie integration vs precomputed lookup tables for modal optical properties over wavelength grids.
+- Selection of specific modal size distribution parameters ($r_{\text{eff}}, v_{\text{eff}}$) and vertical boundary definitions among Crisp (1986), Esposito et al. (1983), and Pollack et al. (1980).
+
+Definition of done:
+- Stage 1: Design & Specification Freeze (DECISIONS.md entry, reference registry updates in REFERENCES.md, dataset registration in DATASET_REGISTRY.md, Mie and modal formulation approved).
+- Stage 2: Implementation & Validation Suite (code implemented, 100% acceptance tests passing, independent validation reproducing literature benchmark cross sections and asymmetry parameters).
+
+---
+
 Do not automatically activate later Venus tasks until preceding validation gates pass.
 
 

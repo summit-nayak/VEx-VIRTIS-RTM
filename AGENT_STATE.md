@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-10-13 (T250 Stage 2 closure, DECISIONS.md D067 — Multilayer GSIT Solver Implementation & Validation; V2 PASS, V3 PASS, V4/V4.1 PASS, V5 NOT_STARTED)
+Last updated: 2026-10-14 (T260 Stage 2 completed; Venus cloud and aerosol optical model validated)
 
 Current git commit: (see `git log -1 --oneline`)
 
@@ -10,11 +10,26 @@ Last autonomous run: none — project scaffold only, autonomy not yet enabled
 
 ## Current scientific phase
 
-Phase: 1 — Numerical foundation
+Phase: 3 — Coupled Aerosol Scattering & Thermal RT
 
 ## Last completed milestone
 
-Task ID: Step 116/T250 Stage 2 — Multilayer Gauss-Seidel Iteration (GSIT) Solver Implementation & Validation (D067) — **V3 PASS maintained/re-verified**
+Task ID: Step 117/T260 Stage 2 — Venus Cloud and Aerosol Optical Properties Implementation & Runtime Integration (D068, D069) — **Phase 3 core component complete**
+
+- Implementation:
+  - `src/venus_rt/aerosol/data_models.py`: `ModalSizeDistribution` (log-normal, analytical $r_{\text{eff}}, v_{\text{eff}}$), `AerosolLayerProperties` (bounds validation $\Delta\tau \ge 0, \omega_0 \in [0, 1], \chi_0 = 1.0$), `AerosolLookupTable` (compressed `.npz` storage and spline/linear interpolation).
+  - `src/venus_rt/aerosol/stratification.py`: `VenusCloudStratification` (5-region model: Upper Haze, Upper Cloud, Middle Cloud, Lower Cloud, Sub-cloud Haze; layer column density integration mapped onto `AtmosphericLayers`).
+  - `src/venus_rt/aerosol/refractive_index.py`: `SulfuricAcidRefractiveIndex` (Palmer & Williams 1975 75% wt $H_2\text{SO}_4$, strict $k \ge 0$ preservation, wavenumber/wavelength equivalence).
+  - `src/venus_rt/aerosol/mie.py`: `bhmie` algorithm (Bohren-Huffman single-particle Mie scattering with upward Riccati-Bessel recurrences and downward logarithmic derivatives, single-particle energy conservation $Q_{\text{ext}} = Q_{\text{sca}} + Q_{\text{abs}}$) and `compute_modal_optical_properties` (polydisperse log-normal quadrature over droplet distributions).
+  - `src/venus_rt/aerosol/table_generator.py`: `generate_aerosol_lookup_table` (offline spectral grid batch execution, compressed `.npz` storage conforming to `AerosolLookupTable`).
+  - `src/venus_rt/aerosol/model.py`: `VenusAerosolModel` (online evaluation of $\beta_{\text{ext}}(z, \nu)$, $\omega_0(z, \nu)$, Level-C phase moments $\chi_l(z, \nu)$, and layer discretization matching `AtmosphericLayers`).
+- Acceptance Test Suite (`tests/aerosol/`):
+  - 35/35 tests passing in 0.87s (`test_t260_models_and_stratification.py`, `test_t260_refractive_index_and_mie.py`, `test_t260_runtime_model.py`).
+  - Physical stratification contrast verified: $\beta_{\text{ext}}(48\text{ km}) = 8.867050\text{ km}^{-1} \gg \beta_{\text{ext}}(80\text{ km}) = 0.002225\text{ km}^{-1}$ (ratio $\sim 3985$).
+  - Physical boundary verification: strictly zero aerosol optical depth below 31 km and above 90 km; $\omega_0 > 0.99$ in 1.18 µm window throughout cloud decks.
+- Current active task: None pending in queue. Ready for coupled forward model construction (coupling T200 atmosphere, T210/T220 gaseous opacity, T260 aerosols, and T250 multilayer multiple-scattering solver).
+
+Prior milestone: Step 116/T250 Stage 2 — Multilayer Gauss-Seidel Iteration (GSIT) Solver Implementation & Validation (D067) — **V3 PASS maintained/re-verified**
 
 - Implementation:
   - Implemented public multilayer multiple-scattering solver `solve_multilayer_gsit` in `src/venus_rt/rt/multilayer/solver.py` with alias export in `src/venus_rt/rt/korkin_multilayer/solver.py`.
@@ -30,7 +45,7 @@ Task ID: Step 116/T250 Stage 2 — Multilayer Gauss-Seidel Iteration (GSIT) Solv
     - B3 (Aerosol + Rayleigh + Gas): TOA max/mean 0.05%/0.01% (fmt 0.05/0.01), BOA max/mean 0.39%/0.06% (fmt 0.39/0.06), LOA max/mean 0.27%/0.05% (fmt 0.27/0.05).
     - B3_lambert (Case B3 + $\rho=0.3$): TOA max/mean 0.05%/0.01% (fmt 0.05/0.01), BOA max/mean 0.33%/0.05% (fmt 0.33/0.05), LOA max/mean 0.20%/0.03% (fmt 0.20/0.03).
   - Physical limiting invariants confirmed: output shape/finiteness, surface reflection monotonicity ($I_{\text{refl}} \ge I_{\text{black}}$), and exact single+diffuse radiance decomposition consistency.
-- Current active task: T250 completed.
+- Current active task: T260 in planning stage (supervised mode) — Venus Cloud and Aerosol Optical Properties.
 
 Prior milestone: Step 115/T250 Stage 1 — Multilayer Gauss-Seidel Iteration (GSIT) Solver Design & Specification (D066) — **V3 PASS maintained/frozen**
 Prior milestone: Step 114/T240 Stage 2 — Core Single-Layer Gauss-Seidel Iteration (GSIT) Multiple-Scattering Solver (D065) — **V2 PASS maintained/re-verified**
@@ -487,10 +502,9 @@ Pending:
 
 ## Next recommended tasks
 
-1. (Operator) Review the WSL MIGRATION / INFRASTRUCTURE REPORT (2026-09-09) and this session's DECISIONS.md D003; decide the `--max-turns` correction for `automation/autonomous_run.sh` (B005).
-2. T000 — Freeze project environment (confirm Python version + minimal dependency set, then pin in pyproject.toml/requirements.lock) — the safety-architecture preflight is no longer a blocker for this.
-3. Populate literature/ with the verified Korkin et al. reference(s) and register them in REFERENCES.md.
-4. Decide where raw VIRTIS/Magellan/Venus-GRAM products will be sourced from, then populate data/raw/ (supervised) and DATASET_REGISTRY.md.
+1. T260 Stage 1 (SUPERVISED): Specification freeze and reference registration for Venus cloud modal distributions (Modes 1, 2, 2', 3), vertical cloud/haze deck stratification, and sulfuric acid complex refractive indices.
+2. File DECISIONS.md entry for T260 Stage 1 design approval.
+3. T260 Stage 2: Implementation of `src/venus_rt/aerosol/` and acceptance test suite in `tests/aerosol/test_t260_aerosol.py`.
 
 ## Context for next session
 

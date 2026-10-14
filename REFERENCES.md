@@ -339,3 +339,70 @@ Used by module/config: `src/venus_rt/spectroscopy/hitran_par.py` (positions only
 Second claim (added 2026-09-24, D055; VERIFIED_TECHNICAL): the `.par` isotopologue character decoding in HAPI's `.par` reader (same file, same SHA-256 `3b3a18a8…0cde0b20`, re-fetched 2026-09-24): `if line[start:end]=='0': return 10`, otherwise `int(...)`, and letters decode as `11+ord(c)-ord('A')` (comment: "convert letters to numbers: A->11, B->12"). Combined with HITRANonlineIsoMeta, this gives CO2 `0`→838, `A`→837, `B`→737. Read only; no code copied. Used by: `co2_isotopologues.PAR_ISOTOPOLOGUE_CHAR_TO_LOCAL_ID` (evidence only; the mapping itself is unchanged since T130).
 
 Notes: The primary description of this format is the HITRAN 2004 database paper (https://hitran.org/media/refs/HITRAN-2004.pdf; per a search-result summary, its Table 2). It was downloaded but could not be read locally because no PDF renderer is installed, so it is UNVERIFIED here.
+
+---
+
+## Palmer1975H2SO4 (LOCATED)
+
+Citation key: Palmer1975H2SO4
+
+Full citation: K. F. Palmer and D. Williams, "Optical Constants of Sulfuric Acid; Application to the Clouds of Venus?", *Applied Optics*, Vol. 14, No. 1, pp. 208-219, 1975.
+
+DOI / identifier: 10.1364/AO.14.000208
+
+Status: LOCATED
+
+Local file: none
+
+Primary claim supported: Authoritative complex refractive index spectrum $\tilde{m}(\lambda) = n(\lambda) + i k(\lambda)$ for 75% (and 84.5%, 95.6%) by weight aqueous sulfuric acid solutions at 300 K across $0.36\ \mu\text{m} \le \lambda \le 25\ \mu\text{m}$ ($400\text{--}27,778\ \text{cm}^{-1}$).
+
+Relevant equation/section/table/figure/page: Table 1 (75% H2SO4 optical constants $n, k$ vs wavenumber/wavelength).
+
+Used by module/config: `src/venus_rt/aerosol/refractive_index.py`, `src/venus_rt/data/aerosol/` (DECISIONS.md D068, T260).
+
+Notes: Nominal baseline optical constant spectrum adopted for Venus sulfuric acid aerosol and cloud droplets.
+
+---
+
+## Pollack1980VenusAerosols (LOCATED)
+
+Citation key: Pollack1980VenusAerosols
+
+Full citation: J. B. Pollack, O. B. Toon, R. C. Boese, et al., "Aerosol models of the clouds of Venus: A synthesis from Pioneer Venus data", *Journal of Geophysical Research: Space Physics*, Vol. 85, No. A13, pp. 8141-8150, 1980.
+
+DOI / identifier: 10.1029/JA085iA13p08141
+
+Status: LOCATED
+
+Local file: none
+
+Primary claim supported: Synthesis of Pioneer Venus particle size spectrometer (LCPS), nephelometer, and polarimeter observations into multimodal droplet distributions (Modes 1, 2, 3) and vertical cloud deck stratification.
+
+Relevant equation/section/table/figure/page: Table 2 (modal size distribution parameters), Table 3 (vertical cloud deck boundaries and modal optical depths).
+
+Used by module/config: `src/venus_rt/aerosol/size_distribution.py`, `stratification.py` (DECISIONS.md D068, T260).
+
+Notes: Standard synthesis reference for Venus multimodal particle size distributions and deck boundaries.
+
+---
+
+## Esposito1983VenusClouds (LOCATED)
+
+Citation key: Esposito1983VenusClouds
+
+Full citation: L. W. Esposito, R. G. Knollenberg, M. Ya. Marov, O. B. Toon, and R. P. Turco, "The clouds and hazes of Venus", in *Venus*, D. M. Hunten, L. Colin, T. M. Donahue, and V. I. Moroz, Eds., University of Arizona Press, Tucson, AZ, 1983, pp. 484–564.
+
+DOI / identifier: ISBN 0-8165-0788-0 (University of Arizona Press Space Science Series)
+
+Status: LOCATED
+
+Local file: none
+
+Primary claim supported: Comprehensive review and standard reference for Venus cloud and haze microphysics, defining standard log-normal modal parameters for Mode 1 ($r_g=0.15\ \mu\text{m}, \sigma_g=1.45$), Mode 2 ($r_g=1.05\ \mu\text{m}, \sigma_g=1.21$), and Mode 3 ($r_g=3.65\ \mu\text{m}, \sigma_g=1.28$), along with 5-region vertical stratification (upper haze, upper cloud, middle cloud, lower cloud, sub-cloud haze).
+
+Relevant equation/section/table/figure/page: Section 3, Table II (Modal particle characteristics), Figure 8 (Vertical optical depth and mode distribution).
+
+Used by module/config: `src/venus_rt/aerosol/size_distribution.py`, `stratification.py` (DECISIONS.md D068, T260).
+
+Notes: Canonical reference for Venus planetary atmosphere modeling and mission radiative transfer studies.
+

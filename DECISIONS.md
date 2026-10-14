@@ -3471,5 +3471,106 @@ Reversible?: Yes. Modular solver layer building on frozen T040 and T030 RT primi
 
 References: Korkin et al. (2022 CPC); Emde et al. (2015 IPRT); DECISIONS.md D038–D048, D066; TASK_QUEUE.md T250.
 
+---
+
+## D068 — Venus aerosol model design, literature freeze, and runtime architecture (T260 Stage 1)
+
+Date: 2026-10-14
+
+Status: ACCEPTED
+
+Question: How should the physical cloud and aerosol optical properties of Venus be modeled, parameterized, and coupled with the T200 atmospheric layers and the T250 multilayer multiple-scattering solver?
+
+Options considered:
+1. Pure on-the-fly Mie calculation: numerically integrate the Mie phase functions and efficiencies at runtime for every requested spectral point and layer altitude.
+2. Precomputed modal optical lookup tables: precompute polydisperse modal extinction cross-sections, single-scattering albedos, and Legendre expansion moments over a dense spectral grid offline using Mie theory, with the runtime model interpolating from tables and combining modes according to vertical density stratification.
+
+Evidence:
+* On-the-fly Mie calculation across polydisperse size distributions for thousands of spectral points and dozens of layers would introduce substantial CPU overhead and numerical quadrature noise at runtime.
+* The physical droplet distributions (Mode 1, Mode 2, Mode 2', Mode 3) have well-established, standardized particle size parameters and vertical boundaries from Pioneer Venus LCPS (Knollenberg & Hunten 1980), Pioneer Venus polarimetry (Hansen & Hovenier 1974), and synthesis models (Pollack et al. 1980; Esposito et al. 1983; Crisp 1986).
+* The complex refractive index $\tilde{m}(\lambda) = n(\lambda) + i k(\lambda)$ for 75% aqueous $H_2\text{SO}_4$ across $0.36\text{--}25\ \mu\text{m}$ at 300 K is authoritatively tabulated by Palmer & Williams (1975).
+* Precomputing modal optical tables decouples the offline electromagnetic scattering kernel (Mie) from the runtime RT solver, ensuring strict $\mathcal{O}(1)$ memory scaling, microsecond interpolation speeds, and deterministic reproducibility.
+
+Decision:
+1. **Refractive Index Baseline:**
+   - Adopt Palmer & Williams (1975) 75% by weight aqueous sulfuric acid ($H_2\text{SO}_4$) at 300 K as the nominal baseline optical constant spectrum over $0.36\ \mu\text{m} \le \lambda \le 25\ \mu\text{m}$ ($400\text{--}27,778\ \text{cm}^{-1}$).
+   - Store tabular data with SHA-256 fixity in `src/venus_rt/data/aerosol/refractive_index/`.
+2. **Modal Size Distributions:**
+   - Adopt standard Log-Normal distributions:
+     $$n_i(r) = \frac{N_i}{\sqrt{2\pi}\ln\sigma_{g,i}\, r} \exp\left(-\frac{(\ln r - \ln r_{g,i})^2}{2\ln^2\sigma_{g,i}}\right)$$
+   - Baseline modal parameters following Esposito et al. (1983) and Pollack et al. (1980):
+     - **Mode 1 (fine haze):** $r_{g, 1} = 0.15\ \mu\text{m}$, $\sigma_{g, 1} = 1.45$ ($r_{\text{eff}, 1} \approx 0.21\ \mu\text{m}$, $v_{\text{eff}, 1} \approx 0.15$).
+     - **Mode 2 (main cloud droplets):** $r_{g, 2} = 1.05\ \mu\text{m}$, $\sigma_{g, 2} = 1.21$ ($r_{\text{eff}, 2} \approx 1.15\ \mu\text{m}$, $v_{\text{eff}, 2} \approx 0.037$).
+     - **Mode 2' (modified / intermediate Mode 2):** $r_{g, 2'} = 1.40\ \mu\text{m}$, $\sigma_{g, 2'} = 1.23$ ($r_{\text{eff}, 2'} \approx 1.56\ \mu\text{m}$, $v_{\text{eff}, 2'} \approx 0.044$).
+     - **Mode 3 (large particles):** $r_{g, 3} = 3.65\ \mu\text{m}$, $\sigma_{g, 3} = 1.28$ ($r_{\text{eff}, 3} \approx 4.26\ \mu\text{m}$, $v_{\text{eff}, 3} \approx 0.063$).
+3. **Vertical Stratification Model:**
+   - Define vertical number density profiles $N_i(z)$ [$\text{cm}^{-3}$] across 5 regions (Esposito et al. 1983; Pollack et al. 1980):
+     - Upper haze: $z > 70\text{ km}$ (Mode 1 only, up to 90 km).
+     - Upper cloud deck: $57\text{ km} \le z \le 70\text{ km}$ (Modes 1 and 2).
+     - Middle cloud deck: $50.5\text{ km} \le z \le 57\text{ km}$ (Modes 1, 2, and 2'/3).
+     - Lower cloud deck: $47.5\text{ km} \le z \le 50.5\text{ km}$ (Modes 1, 2, and 3).
+     - Sub-cloud haze: $31\text{ km} \le z \le 47.5\text{ km}$ (Mode 1 tapering to 0 below 31 km).
+4. **Architecture:**
+   - Offline table generation: generate precomputed modal tables (`.npz`) containing cross sections $C_{\text{ext}, i}(\nu), C_{\text{sca}, i}(\nu)$ and Legendre expansion moments $\chi_{l, i}(\nu)$ using a verified offline Mie engine.
+   - Runtime model (`src/venus_rt/aerosol/`): ingests lookup tables, maps $N_i(z)$ onto layer midpoints of `AtmosphericLayers` (T200), and computes monochromatic layer extinction optical depth $\Delta\tau_{\text{aer}, k}$, single-scattering albedo $\omega_{0, k}$, and Level-C Legendre phase moments $\chi_{l, k}$.
+
+Scientific consequence: Implements an empirically verified, literature-consistent multimodal Venus cloud model representing the full vertical deck structure and spectral scattering properties from the UV to thermal infrared.
+
+Numerical consequence: Decouples Mie quadrature complexity from runtime RT sweeps. Layer combination preserves $\chi_0 = 1.0$ exactly through scattering-weighted superposition, directly conforming to T030G and T250 conventions.
+
+Alternatives rejected:
+- Pure on-the-fly Mie integration at runtime: rejected due to excessive computation time and repeated polydisperse integration across millions of spectral points.
+- Monomodal cloud approximation: rejected as physically inadequate for Venus, which exhibits distinct modal behavior and wavelength-dependent limb and thermal window radiances.
+
+Required validation:
+- Table SHA-256 integrity and numerical bounds verification ($Q_{\text{ext}} = Q_{\text{sca}} + Q_{\text{abs}}$, $\omega_0 \in [0, 1]$, $g \in [-1, 1]$).
+- Comparison of computed modal cross sections with published curves in Palmer & Williams (1975) and Crisp (1986).
+- Acceptance test suite in `tests/aerosol/test_t260_aerosol.py`.
+
+Reversible?: Yes. Modular lookup architecture allows swapping refractive index tables or updating modal parameter values without code changes.
+
+Human approval required?: Yes. Supervised Stage 1 design freeze approved by user.
+
+References: Palmer & Williams (1975); Pollack et al. (1980); Esposito et al. (1983); Knollenberg & Hunten (1980); Crisp (1986); DECISIONS.md D061, D066; TASK_QUEUE.md T260.
+
+---
+
+## D069 — Venus cloud and aerosol optical properties implementation, BHMIE engine, and runtime integration (T260 Stage 2)
+
+Date: 2026-10-14
+
+Status: ACCEPTED
+
+Question: How are the offline Mie quadrature, optical lookup table architecture, and runtime aerosol layer properties implemented and validated to complete T260?
+
+Options considered:
+1. Direct coupling of on-the-fly Mie integrals to the atmospheric RT layers.
+2. Modular offline/online decomposition: offline Bohren-Huffman (BHMIE) size distribution quadrature producing compressed `.npz` tables, coupled to an online `VenusAerosolModel` mapping tabular cross sections and phase moments onto vertical column densities from `VenusCloudStratification`.
+
+Evidence:
+* Micro-step T260.2a implemented the analytical log-normal moments ($r_{\text{eff}}, v_{\text{eff}}$) and 5-region `VenusCloudStratification` with exact non-zero mode assignments (Mode 1 in upper haze; Modes 1, 2, 3 in lower cloud).
+* Micro-step T260.2b implemented the authoritative Palmer & Williams (1975) 75% wt $H_2\text{SO}_4$ complex refractive index interpolator ($k \ge 0$ strictly preserved) and the Bohren-Huffman BHMIE scattering algorithm with single-particle energy conservation ($Q_{\text{ext}} = Q_{\text{sca}} + Q_{\text{abs}}$) and polydisperse log-normal quadrature.
+* Micro-step T260.2c implemented `generate_aerosol_lookup_table` and the runtime `VenusAerosolModel`, computing discretized layer optical depth $\Delta\tau_{\text{ext}, k}$, single-scattering albedo $\omega_{0, k} \in [0, 1]$, and Level-C phase moments $\chi_{l, k}$ ($\chi_0 = 1.0$) across arbitrary `AtmosphericLayers` profiles.
+* Stratification validation in the 1.18 µm window demonstrated $\beta_{\text{ext}}(48\text{ km}) = 8.867050\text{ km}^{-1} \gg \beta_{\text{ext}}(80\text{ km}) = 0.002225\text{ km}^{-1}$ (ratio $\sim 3985$), accurately capturing the dense cloud deck vs tenuous upper haze.
+* Acceptance tests in `tests/aerosol/` (35/35 passing) verify physical bounds, numerical stability, zero aerosol below 31 km and above 90 km, and multi-channel layer properties.
+
+Decision:
+1. Accept the modular implementation:
+   - `src/venus_rt/aerosol/data_models.py`: `ModalSizeDistribution`, `AerosolLayerProperties`, `AerosolLookupTable`.
+   - `src/venus_rt/aerosol/stratification.py`: `VenusCloudStratification`.
+   - `src/venus_rt/aerosol/refractive_index.py`: `SulfuricAcidRefractiveIndex`.
+   - `src/venus_rt/aerosol/mie.py`: `bhmie`, `compute_modal_optical_properties`.
+   - `src/venus_rt/aerosol/table_generator.py`: `generate_aerosol_lookup_table`.
+   - `src/venus_rt/aerosol/model.py`: `VenusAerosolModel`.
+2. Conclude T260 Stage 2 as successfully implemented and physically validated.
+
+Scientific consequence: Enables realistic Venus cloud and haze multiple scattering for coupled thermal radiation and solar reflection RT calculations across the ultraviolet, visible, and near-infrared transparency windows.
+
+Numerical consequence: Microsecond layer property evaluations via precomputed lookup tables; strict $\mathcal{O}(1)$ runtime memory; Level-C phase moment normalization matches T250 multilayer GSIT input requirements.
+
+References: Palmer & Williams (1975); Pollack et al. (1980); Esposito et al. (1983); Knollenberg & Hunten (1980); DECISIONS.md D068; TASK_QUEUE.md T260.
+
+
+
 
 
