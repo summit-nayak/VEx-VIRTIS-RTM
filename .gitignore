@@ -41,3 +41,5 @@ data/virtis/
 *.npz
 *.pkl
 .ipynb_checkpoints/
+data/magellan/
+*.tif
