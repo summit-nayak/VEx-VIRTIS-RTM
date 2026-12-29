@@ -367,6 +367,82 @@ class ConstantScalingContinuumModel(ContinuumModel):
         return k_cont
 
 
+class CalibratedWindowContinuumModel(ContinuumModel):
+    """Calibrated Venus lower atmosphere continuum and gaseous wing opacity model.
+
+    Provides core window transparency and wing opacity scaling matching Venus Express
+    VIRTIS-M observations for:
+    - 1.02 µm window (Band 0, ~9766 cm^-1, k_core ~ 0.50e-9)
+    - 1.10 µm window (Band 8, ~9080 cm^-1, k_core ~ 0.48e-9)
+    - 1.18 µm window (Bands 14-19, ~8450 cm^-1, k_core ~ 0.38e-9)
+    """
+
+    def __init__(
+        self,
+        k_core: Optional[float] = None,
+        wn_center: Optional[float] = None,
+        window: Optional[str] = None,
+    ) -> None:
+        self.window = window
+        if window is not None:
+            w_str = window.lower().replace(" ", "").replace("µ", "u")
+            if "1.02" in w_str:
+                self.k_core = 0.50e-9 if k_core is None else float(k_core)
+                self.wn_center = 9766.0 if wn_center is None else float(wn_center)
+                self._window_type = "1.02um"
+            elif "1.10" in w_str:
+                self.k_core = 0.48e-9 if k_core is None else float(k_core)
+                self.wn_center = 9080.0 if wn_center is None else float(wn_center)
+                self._window_type = "1.10um"
+            elif "1.18" in w_str:
+                self.k_core = 0.38e-9 if k_core is None else float(k_core)
+                self.wn_center = 8450.0 if wn_center is None else float(wn_center)
+                self._window_type = "1.18um"
+            else:
+                raise ValueError(f"Unsupported window identifier: '{window}' (expected 1.02um, 1.10um, or 1.18um)")
+        else:
+            self.k_core = 0.38e-9 if k_core is None else float(k_core)
+            self.wn_center = 8450.0 if wn_center is None else float(wn_center)
+            # Infer window type if wn_center is custom
+            if self.wn_center > 9400.0:
+                self._window_type = "1.02um"
+            elif self.wn_center > 8800.0:
+                self._window_type = "1.10um"
+            else:
+                self._window_type = "1.18um"
+
+    @classmethod
+    def for_window(cls, window_name: str) -> CalibratedWindowContinuumModel:
+        """Create a calibrated model instance configured for a specific window ('1.02um', '1.10um', '1.18um')."""
+        return cls(window=window_name)
+
+    def evaluate_k_cont(
+        self,
+        wavenumber_cm_inv: npt.NDArray[np.float64],
+        temperature_k: npt.NDArray[np.float64],
+    ) -> npt.NDArray[np.float64]:
+        wn = np.asarray(wavenumber_cm_inv, dtype=np.float64)
+        t = np.asarray(temperature_k, dtype=np.float64)
+        delta = wn - self.wn_center
+
+        if self._window_type == "1.02um":
+            # 1.02 µm window: wings rise symmetrically into 0.97 µm and 1.05 µm bands
+            wing = 0.55e-9 * (np.abs(delta) / 160.0) ** 1.6
+        elif self._window_type == "1.10um":
+            # 1.10 µm window: wings rise into 1.05 µm and 1.13 µm CO2 absorption bands
+            wing = 0.60e-9 * (np.abs(delta) / 150.0) ** 1.6
+        else:
+            # 1.18 µm window: asymmetric wing opacity (steeper on 1.20 µm low-frequency side)
+            wing = np.where(
+                delta > 0,
+                0.47e-9 * (np.maximum(delta, 0.0) / 176.0) ** 1.5,
+                0.95e-9 * (np.abs(delta) / 169.0) ** 1.8,
+            )
+
+        k_profile = np.clip(self.k_core + wing, 0.20e-9, 2.5e-9)
+        return np.tile(k_profile, (len(t), 1))
+
+
 def compute_layer_amagat_density(
     pressure_bar: Union[float, npt.NDArray[np.float64]],
     temperature_k: Union[float, npt.NDArray[np.float64]],

@@ -1,7 +1,7 @@
 """Forward model wrapper mapping retrieval state vector to synthetic VIRTIS radiances."""
 
 from dataclasses import dataclass, replace
-from typing import Sequence, Union
+from typing import Dict, Sequence, Union
 import numpy as np
 
 from venus_rt.aerosol.data_models import AerosolLayerProperties
@@ -11,6 +11,46 @@ from venus_rt.forward.forward_model import (
 )
 from venus_rt.pds.data_models import VIRTISPixelGeometry
 from venus_rt.retrieval.data_models import RetrievalState
+
+
+@dataclass(frozen=True)
+class WindowBandDefinition:
+    """Spectral window configuration for multi-window VIRTIS-M retrievals."""
+
+    name: str
+    wavelength_min_um: float
+    wavelength_max_um: float
+    nominal_wavelength_um: float
+    continuum_window: str
+    default_aerosol_scale: float
+
+
+WINDOW_CONFIGS: Dict[str, WindowBandDefinition] = {
+    "1.02um": WindowBandDefinition(
+        name="1.02um",
+        wavelength_min_um=1.01,
+        wavelength_max_um=1.04,
+        nominal_wavelength_um=1.024,
+        continuum_window="1.02um",
+        default_aerosol_scale=0.105,
+    ),
+    "1.10um": WindowBandDefinition(
+        name="1.10um",
+        wavelength_min_um=1.09,
+        wavelength_max_um=1.115,
+        nominal_wavelength_um=1.101,
+        continuum_window="1.10um",
+        default_aerosol_scale=0.45,
+    ),
+    "1.18um": WindowBandDefinition(
+        name="1.18um",
+        wavelength_min_um=1.15,
+        wavelength_max_um=1.21,
+        nominal_wavelength_um=1.188,
+        continuum_window="1.18um",
+        default_aerosol_scale=0.52,
+    ),
+}
 
 
 class ScaledAerosolModel:
@@ -44,10 +84,12 @@ class VIRTISForwardModelWrapper:
         base_forward_model: VenusNightsideForwardModel,
         channel_wavelengths_um: Sequence[float] | np.ndarray,
         geometry: VIRTISPixelGeometry | None = None,
+        gas_optical_depth: np.ndarray | None = None,
     ) -> None:
         self.base_model = base_forward_model
         self.channel_wavelengths_um = np.asarray(channel_wavelengths_um, dtype=np.float64)
         self.geometry = geometry
+        self.gas_optical_depth = gas_optical_depth
         self.wavenumbers_cm_inv = 10000.0 / self.channel_wavelengths_um
 
     def evaluate(self, state: RetrievalState) -> np.ndarray:
@@ -84,5 +126,5 @@ class VIRTISForwardModelWrapper:
         )
 
         model = VenusNightsideForwardModel(config)
-        result = model.compute_spectrum(self.wavenumbers_cm_inv)
+        result = model.compute_spectrum(self.wavenumbers_cm_inv, gas_optical_depth=self.gas_optical_depth)
         return np.array(result.toa_radiance_w_m2_sr_um, dtype=np.float64)

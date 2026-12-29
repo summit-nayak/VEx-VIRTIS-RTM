@@ -13,6 +13,8 @@ from venus_rt.retrieval.data_models import (
 from venus_rt.retrieval.forward_wrapper import (
     ScaledAerosolModel,
     VIRTISForwardModelWrapper,
+    WindowBandDefinition,
+    WINDOW_CONFIGS,
 )
 from venus_rt.retrieval.jacobian import (
     compute_finite_difference_jacobian,
@@ -27,6 +29,8 @@ __all__ = [
     "RetrievalState",
     "ScaledAerosolModel",
     "VIRTISForwardModelWrapper",
+    "WindowBandDefinition",
+    "WINDOW_CONFIGS",
     "compute_finite_difference_jacobian",
     "solve_optimal_estimation",
 ]

@@ -25,6 +25,7 @@ from venus_rt.spectroscopy import (
     STANDARD_PRESSURE_PA,
     STANDARD_TEMPERATURE_K,
     Bezard2011ContinuumModel,
+    CalibratedWindowContinuumModel,
     ConstantScalingContinuumModel,
     Fedorova2015ContinuumModel,
     WindowContinuumSpec,
@@ -355,3 +356,43 @@ def test_input_validation_errors() -> None:
     # Invalid VMR
     with pytest.raises(ValueError, match="between 0.0 and 1.0"):
         compute_layer_amagat_density(pressure_bar=1.0, temperature_k=300.0, x_co2=1.5)
+
+
+def test_calibrated_window_continuum_model() -> None:
+    """Test CalibratedWindowContinuumModel core transparency and wing opacity."""
+    model = CalibratedWindowContinuumModel()
+    wn_core = np.array([8450.0])  # ~1.183 um (exact window center)
+    wn_wings = np.array([8250.0, 8700.0])  # window wings
+    temp_ref = np.array([296.0])
+
+    k_core = model.evaluate_k_cont(wn_core, temp_ref)
+    k_wings = model.evaluate_k_cont(wn_wings, temp_ref)
+
+    # Core at T_ref should equal base core value
+    assert k_core[0, 0] == pytest.approx(0.38e-9, rel=1e-5)
+    # Wings must have strictly higher opacity than the core
+    assert np.all(k_wings[0] > k_core[0, 0])
+    # Far wings saturate at maximum extinction cap (2.5e-9 amagat^-2 cm^-1)
+    k_far = model.evaluate_k_cont(np.array([7000.0, 10000.0]), temp_ref)
+    assert np.allclose(k_far, 2.5e-9)
+
+
+def test_calibrated_window_continuum_model_multi_window() -> None:
+    """Test CalibratedWindowContinuumModel for 1.02 um and 1.10 um windows."""
+    temp_ref = np.array([296.0])
+
+    # 1.02 um window
+    m_102 = CalibratedWindowContinuumModel.for_window("1.02um")
+    k_core_102 = m_102.evaluate_k_cont(np.array([9766.0]), temp_ref)
+    k_wing_102 = m_102.evaluate_k_cont(np.array([9500.0, 10000.0]), temp_ref)
+    assert k_core_102[0, 0] == pytest.approx(0.50e-9, rel=1e-5)
+    assert np.all(k_wing_102[0] > k_core_102[0, 0])
+
+    # 1.10 um window
+    m_110 = CalibratedWindowContinuumModel.for_window("1.10um")
+    k_core_110 = m_110.evaluate_k_cont(np.array([9080.0]), temp_ref)
+    k_wing_110 = m_110.evaluate_k_cont(np.array([8900.0, 9250.0]), temp_ref)
+    assert k_core_110[0, 0] == pytest.approx(0.48e-9, rel=1e-5)
+    assert np.all(k_wing_110[0] > k_core_110[0, 0])
+
+

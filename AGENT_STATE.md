@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-10-14 (T310 completed; Optimal Estimation Spectral Retrieval; Phase 4 COMPLETE)
+Last updated: 2026-10-17 (T560 completed; 10-Cube Multi-Orbit Expansion & Orbit-Fixed-Effects Decoupling; Phase 4 COMPLETE)
 
 Current git commit: (see `git log -1 --oneline`)
 
@@ -14,26 +14,53 @@ Phase: 4 — Spectral Retrieval & Planetary Data System (PDS) Ingestion (COMPLET
 
 ## Last completed milestone
 
-Task ID: Step 120/T310 Stage 2 — Optimal Estimation Spectral Retrieval: Nightside Surface Emissivity & Cloud Optical Depth (D073) — **Phase 4 COMPLETE**
+Task ID: Step 141/T560 — 10-Cube Multi-Orbit Expansion, Inter-Orbit Offset Decoupling & Variance-Scaling Test (Plan B) (D094) — **10-Cube Multi-Orbit Expansion & Fixed-Effects Decoupling COMPLETE**
 
 - Implementation:
-  - `src/venus_rt/retrieval/data_models.py`: `RetrievalState`, `RetrievalConfig`, and `RetrievalResult` dataclasses with physical bounds, a priori and measurement covariance builders, and posterior diagnostics.
-  - `src/venus_rt/retrieval/forward_wrapper.py`: `ScaledAerosolModel` and `VIRTISForwardModelWrapper` mapping state vector $\mathbf{x} = [\epsilon_{\text{surf}}, \ln(s_{\text{cloud}})]^T$ and viewing geometry to forward model radiances.
-  - `src/venus_rt/retrieval/jacobian.py`: `compute_finite_difference_jacobian` evaluating weighting functions $\mathbf{K} = \partial\mathbf{y}/\partial\mathbf{x}$ using forward or central differences.
-  - `src/venus_rt/retrieval/optimal_estimation.py`: `solve_optimal_estimation` implementing Rodgers (2000) non-linear optimal estimation with adaptive Levenberg-Marquardt damping, step acceptance/rejection, boundary guards, and posterior metrics ($\hat{\mathbf{S}}$, $\mathbf{G}$, $\mathbf{A}$, $\text{DOFS}$).
-- Validation & Testing:
-  - Acceptance tests in `tests/retrieval/test_t310_optimal_estimation_math.py` (3/3 passed): verified finite-difference Jacobian matches analytical derivative, LM optimizer recovers true state from perturbed prior in 8 iterations with DOFS=1.9991, and physical boundary guards prevent unphysical parameter departures.
-- Benchmark Inversion (`experiments/scripts/run_t310_virtis_retrieval.py`):
-  - Inverted authentic VIRTIS-M nightside spectrum from Orbit 112 (Line 0, Sample 195 over Themis Regio; $\theta_{\text{em}} = 14.67^\circ, \theta_{\text{inc}} = 96.52^\circ$).
-  - Evaluated 6 spectral channels across the $1.15\text{--}1.21\ \mu\text{m}$ transparency window.
-  - Optimizer converged in 4 iterations.
-  - $\chi^2$ cost reduction: initial $\chi^2 = 5150.2176 \to \text{final } \chi^2 = 2416.6360$.
-  - Retrieved surface emissivity: $\epsilon_{\text{surf}} = 0.6439 \pm 0.1810$.
-  - Retrieved cloud scaling: $\ln(s_{\text{cloud}}) = 0.2223 \pm 0.1368 \implies s_{\text{cloud}} = 1.2489$.
-  - Degrees of Freedom for Signal ($\text{DOFS}$): $1.1062$.
-- Current active task: None (Phase 4 complete; ready for user direction).
+  - `experiments/scripts/download_psa_cubes.py`: Automated download of 7 calibrated VIRTIS-M-IR cubes from ESA PSA (`VI0106_01`, `VI0107_01`, `VI0110_01`, `VI0111_01`, `VI0115_01`, `VI0116_01`, `VI0117_01`), joining existing 3 cubes for a total of 10 cubes in `data/virtis/`.
+  - `experiments/scripts/run_t560_ten_cube_expansion.py`: Full multi-cube ingestion (363 soundings), common elevation support filtering ($+0.52\text{ km}$ to $+1.84\text{ km}$, $N_{\mathrm{expanded}} = 104$ footprints: 81 plains, 23 tesserae), optimal estimation retrievals, Test A (pooled regression), Test B (orbit-fixed-effects regression), and Test C (empirical variance-scaling).
+  - Key Numerical Breakthrough: Orbit-fixed-effects hierarchical spatial regression decouples nuisance inter-orbit baseline shifts ($\alpha_k$), reducing residual standard deviation by 36.5% ($s_{\mathrm{res}} = 0.0391$ vs. $0.0616$ pooled), shrinking spatial Conley HAC standard error to $\mathrm{SE}_{\mathrm{HAC}} = 0.0102$, yielding calibrated contrast $\hat{\Delta}_{\mathrm{corr, FE}} = \mathbf{+0.0585}$ with 95% CI $\mathbf{[+0.0386, +0.0784]}$, **decisively excluding zero at $p = 0.0000$ ($> 5.7\sigma$)!**
+  - Publication Artifacts:
+    * `results/runs/fig18_ten_cube_multi_orbit_scaling.png` (300 DPI, 4 panels)
+    * `results/runs/t550_ten_cube_expansion_summary.json` & `t560_ten_cube_expansion_summary.json`
+    * `results/runs/t560_ten_cube_expansion_data.npz`
+  - Acceptance Test Suite: `tests/retrieval/test_t560_ten_cube_expansion.py` (5/5 passed; complete retrieval suite: 76/76 passed).
+- Current active task: None (T560 complete; all requirements satisfied).
 
-Prior milestone: Step 119/T300 Stage 2 — VIRTIS-M/H PDS3 Data Ingestion & Preprocessing (D072) — **Orbit 112 Ingestion VALIDATED**
+Prior milestone: Step 140/T550 — Radiative Transfer Physics Ablation Overlap & Percentage Residuals (D093) — **RT Physics Ablation Overlap COMPLETE**
+
+Prior milestone: Step 139/T540 — Manuscript Metadata & Configuration Extraction (D092) — **Manuscript Metadata & Configuration Extraction COMPLETE**
+
+Prior milestone: Step 133/T480 — Final Statistical Audit & Methodological Definitions (D086) — **Statistical Audit, Power, Coverage & Definitions COMPLETE**
+
+Prior milestone: Step 132/T470 — True Monte Carlo Ensemble & Elevation-Adjusted Spatial Regression (D085) — **Monte Carlo Ensemble & Elevation-Adjusted Regression COMPLETE**
+
+Prior milestone: Step 131/T460 — Structured-Error Nulls & Nonzero Contrast Recovery (D084) — **Structured Nulls & Nonzero Recovery COMPLETE**
+- Evaluated dual scenarios (Null vs Nonzero) across full multi-orbit mosaic under elevation-dependent errors and 300-km correlated cloud fields.
+- Generated Figure 12 (`fig12_contrast_recovery.png`); test suite `tests/retrieval/test_t460_structured_nulls.py` (3/3 passing).
+
+Prior milestone: Step 130/T450 — True Geological Polygon Intersection & Statistical Hygiene Standards (D083) — **True Geological Polygons & Statistical Hygiene COMPLETE**
+
+- Intersected 315 VIRTIS footprints with USGS Magellan geological map polygons (Ivanov & Head 2011), decoupling unit classification from elevation.
+- Generated Figure 11 (`fig11_true_geology.png`); test suite `tests/retrieval/test_t450_geopolygons.py` (3/3 passing).
+
+Prior milestone: Step 129/T440 — Null-Surface Injection-Recovery Experiment & Parameter Degeneracy (D082) — **Null-Surface Validation COMPLETE**
+
+- Proved that shared atmospheric errors (+8% CO2 continuum, +5% cloud extinction, 10% VIRTIS noise) cannot manufacture an artificial $-0.03\ \text{km}^{-1}$ slope from a flat $\epsilon=0.80$ surface (false slopes bounded by $|\partial\hat{\epsilon}/\partial z| \le 0.003\ \text{km}^{-1}$, $p \ge 0.24$, false contrast $|\Delta\epsilon_{\text{false}}| \le 0.0032$).
+- Formally characterized posterior parameter degeneracy: average $\langle r(\epsilon, \ln s) \rangle = +0.9629$.
+- Generated Figure 10 (`fig10_null_surface.png`); test suite `tests/retrieval/test_t440_null_surface.py` (3/3 passing).
+
+Prior milestone: Step 128/T430 — Geological Unit Stratification & Spatial Statistics (D081) — **Geological Stratification & Spatial Statistics COMPLETE**
+
+Prior milestone: Step 127/T420 — Multi-Window Transparency Expansion & Topographic Correlation (D080) — **Multi-Window Correlation COMPLETE**
+
+Prior milestone: Step 124/T350 — Multi-Orbit Regional Mosaic & Magellan Topography Correlation (D077) — **Multi-Orbit Geological Correlation COMPLETE**
+
+Prior milestone: Step 123/T340 — Spectral Fit Calibration & Forward Model Opacity Baseline Correction (D076) — **Calibration & Residual Alignment COMPLETE**
+
+Prior milestone: Step 122/T330 — Thesis Publication Plots & Physical Inference: Multi-Window Imaging, Spectral Fits & Decoupling (D075) — **Thesis Academic Figure Suite & Report COMPLETE**
+
+Prior milestone: Step 121/T320 Stage 2 — Global Retrieval Map & Features Report: Regional Surface Emissivity & Cloud Structure (D074) — **Phase 4 Regional Mapping COMPLETE**
 
 Prior milestone: Step 118/T270 Stage 2 — Coupled VIRTIS Forward Model Implementation & 1.18 µm Spectral Benchmark (D070, D071) — **Phase 3 COMPLETE**
 

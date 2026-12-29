@@ -36,7 +36,7 @@ class RetrievalConfig:
     prior_emissivity_std: float = 0.15     # 1-sigma a priori emissivity uncertainty
     prior_ln_cloud_std: float = 0.40       # 1-sigma a priori ln(cloud scale) uncertainty
     ner_floor: float = 1.0e-3              # Absolute noise floor [W m^-2 sr^-1 um^-1]
-    relative_radiometric_err: float = 0.03 # Relative calibration error (3%)
+    relative_radiometric_err: float = 0.10 # Relative calibration error (10%)
     max_iterations: int = 15               # Maximum Levenberg-Marquardt iterations
     initial_gamma: float = 10.0            # Initial LM damping factor
     convergence_step_tol: float = 0.01     # Normalized step tolerance dx^T S^-1 dx
@@ -83,3 +83,11 @@ class RetrievalResult:
     def ln_cloud_uncertainty(self) -> float:
         """1-sigma posterior ln(cloud scale) error."""
         return float(np.sqrt(self.posterior_covariance[1, 1]))
+
+    @property
+    def posterior_correlation(self) -> float:
+        """Posterior parameter correlation coefficient r(eps, ln_s) between emissivity and cloud scaling."""
+        denom = float(np.sqrt(self.posterior_covariance[0, 0] * self.posterior_covariance[1, 1]))
+        if denom <= 0.0 or not np.isfinite(denom):
+            return 0.0
+        return float(np.clip(self.posterior_covariance[0, 1] / denom, -1.0, 1.0))

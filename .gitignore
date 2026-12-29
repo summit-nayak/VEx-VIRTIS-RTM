@@ -36,3 +36,8 @@ Thumbs.db
 # Local raw datasets
 data/virtis/
 
+*.CAL
+*.GEO
+*.npz
+*.pkl
+.ipynb_checkpoints/
