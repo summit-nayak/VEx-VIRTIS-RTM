@@ -91,6 +91,9 @@ def _init_multi_window_worker(
 
     _WORKER_NIT = nit
     _WORKER_DTAU_MAX = dtau_max
+    if nit >= 50:
+        from experiments.scripts.fast_thermal_solver import enable_exact_sparse_solver
+        enable_exact_sparse_solver(min_nit=50)
     _WORKER_ATMOSPHERE = build_venus_atmosphere()
 
     # Pre-instantiate continuum models for each window
@@ -527,8 +530,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--nit",
         type=int,
-        default=2,
-        help="Number of Gauss-Seidel iterations per forward evaluation (default: 2).",
+        default=100,
+        help="Number of Gauss-Seidel iterations per forward evaluation (default: 100).",
     )
     parser.add_argument(
         "--dtau-max",

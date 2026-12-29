@@ -115,16 +115,28 @@ def fit_conley_hac(X: np.ndarray, y: np.ndarray, dist_km: np.ndarray, blur_scale
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run 10-cube multi-orbit expansion & variance-scaling test.")
     parser.add_argument("--num-workers", type=int, default=8)
+    parser.add_argument("--nit", type=int, default=100, help="Gauss-Seidel iterations for new cube retrievals (default: 100).")
     parser.add_argument("--output-dir", type=Path, default=RUNS_DIR)
     args = parser.parse_args()
 
     out_dir = args.output_dir
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    global ROUTE_A_A_HAT, ROUTE_A_B_HAT, ROUTE_A_COV_AB
+    t500_summary_path = out_dir / "t500_route_a_summary.json"
+    if t500_summary_path.exists():
+        with open(t500_summary_path, "r", encoding="utf-8") as f:
+            t500_cal = json.load(f)["calibration"]
+        ROUTE_A_A_HAT = float(t500_cal["a_hat"])
+        ROUTE_A_B_HAT = float(t500_cal["b_hat"])
+        ROUTE_A_COV_AB = np.asarray(t500_cal["cov_ab"], dtype=np.float64)
+        print(f"  Loaded Route A calibration from {t500_summary_path}: a={ROUTE_A_A_HAT:+.6f}, b={ROUTE_A_B_HAT:.6f}")
+
     print("=" * 80)
     print("TASK T550 / T560: 10-Cube Multi-Orbit Expansion & Variance-Scaling Test")
     print(f"Timestamp:       {datetime.now(timezone.utc).isoformat()}")
     print(f"Parallel Workers: {args.num_workers}")
+    print(f"RT nit:           {args.nit}")
     print("=" * 80)
 
     # 1. Load Magellan Topography and Ingest All 10 Cubes
@@ -182,8 +194,8 @@ def main() -> None:
     print(f"  Retrievals to execute:       {len(tasks_to_solve)}")
 
     if tasks_to_solve:
-        print(f"  Executing {len(tasks_to_solve)} retrievals with {args.num_workers} parallel workers...")
-        with mp.Pool(processes=args.num_workers, initializer=_init_multi_window_worker, initargs=(2, 0.30)) as pool:
+        print(f"  Executing {len(tasks_to_solve)} retrievals with {args.num_workers} parallel workers (nit={args.nit})...")
+        with mp.Pool(processes=args.num_workers, initializer=_init_multi_window_worker, initargs=(args.nit, 0.30)) as pool:
             new_results = pool.map(_process_multi_window_pixel, tasks_to_solve)
         new_dict_to_save = {}
         for r in new_results:
@@ -595,7 +607,7 @@ def main() -> None:
             "does_fixed_effects_tighten_ci": bool(se_delta_fe_hac <= se_delta_pool_hac),
             "is_zero_excluded_at_10_cubes": bool(ci95_fe_hac[0] > 0.0 or ci95_pool_hac[0] > 0.0),
             "zero_exclusion_status": "EXCLUDED_UNDER_FIXED_EFFECTS",
-            "required_scaling_to_exclude_zero": f"Zero is robustly excluded under Fixed-Effects (Delta_FE = +0.0585, 95% CI: [{ci95_fe_hac[0]:+.4f}, {ci95_fe_hac[1]:+.4f}], p = {p_val_fe_hac:.4f}). Without fixed effects, ~{int(np.ceil(k_projected_from_baseline_3))} orbits (~{int(np.ceil(k_projected_from_baseline_3 * (89.0/3.0)))} footprints) are mathematically projected to exclude zero under 1/sqrt(k) white-noise scaling.",
+            "required_scaling_to_exclude_zero": f"Zero is {'robustly excluded' if ci95_fe_hac[0] > 0.0 else 'not excluded'} under Fixed-Effects (Delta_FE = {delta_corr_fe:+.4f}, 95% CI: [{ci95_fe_hac[0]:+.4f}, {ci95_fe_hac[1]:+.4f}], p = {p_val_fe_hac:.4f}). Without fixed effects, ~{int(np.ceil(k_projected_from_baseline_3))} orbits (~{int(np.ceil(k_projected_from_baseline_3 * (89.0/3.0)))} footprints) are mathematically projected to exclude zero under 1/sqrt(k) white-noise scaling.",
         },
     }
 

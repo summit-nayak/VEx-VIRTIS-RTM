@@ -251,6 +251,10 @@ def _init_surrogate_worker(task_data: dict) -> FootprintSurrogateModel:
     task = task_data["task"]
     unit = task_data["unit"]
     z_km = task_data["magellan_alt_km"]
+    nit_val = int(task_data.get("nit", 100))
+    if nit_val >= 50:
+        from experiments.scripts.fast_thermal_solver import enable_exact_sparse_solver
+        enable_exact_sparse_solver(min_nit=50)
     em = task["emission_angle"]
     inc = task["incidence_angle"]
     lat = task["lat"]
@@ -298,7 +302,7 @@ def _init_surrogate_worker(task_data: dict) -> FootprintSurrogateModel:
         surface_temperature_k=NOMINAL_SURFACE_TEMP_K,
         emission_angle_deg=em,
         ng1=4,
-        nit=2,
+        nit=nit_val,
         dtau_max=0.30,
     )
     wrapper_nom = VIRTISForwardModelWrapper(
@@ -322,7 +326,7 @@ def _init_surrogate_worker(task_data: dict) -> FootprintSurrogateModel:
             surface_temperature_k=t_surf_nature,
             emission_angle_deg=em,
             ng1=4,
-            nit=2,
+            nit=nit_val,
             dtau_max=0.30,
         )
         return VIRTISForwardModelWrapper(
@@ -573,6 +577,7 @@ def main() -> int:
     parser.add_argument("--num-realizations", type=int, default=100, help="Number of Monte Carlo realizations")
     parser.add_argument("--num-workers", type=int, default=8, help="Number of parallel worker processes")
     parser.add_argument("--window", type=str, default="1.02um", help="Target spectral window")
+    parser.add_argument("--nit", type=int, default=100, help="Gauss-Seidel iterations for surrogate RT builds (default: 100)")
     parser.add_argument("--magellan-tif", type=Path, default=DEFAULT_MAGELLAN_TIF, help="Path to Magellan GeoTIFF")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_RUNS_DIR, help="Output directory")
     args = parser.parse_args()
@@ -583,6 +588,7 @@ def main() -> int:
     print("=" * 80)
     print(f"Timestamp:              {datetime.now(timezone.utc).isoformat()}")
     print(f"Window:                 {args.window}")
+    print(f"RT nit:                 {args.nit}")
     print(f"Monte Carlo R:          {args.num_realizations} realizations")
     print(f"Elevation Support:      [{SUPPORT_Z_MIN_KM}, {SUPPORT_Z_MAX_KM}] km")
     print(f"Elevation Error:        Delta T(z) = {LAPSE_RATE_PERTURBATION_K_PER_KM} K/km * z")
@@ -668,6 +674,7 @@ def main() -> int:
                 "task": support_tasks[i],
                 "unit": str(support_units[i]),
                 "magellan_alt_km": float(support_alts[i]),
+                "nit": args.nit,
             }
             for i in range(n_support)
         ]
