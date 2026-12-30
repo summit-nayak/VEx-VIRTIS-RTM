@@ -377,35 +377,37 @@ def make_comparison_plot(comp: Dict[str, Any], out_path: Path) -> None:
     ax1.legend(fontsize=8.2, loc="upper left", frameon=True, framealpha=0.92)
 
     # Panel (b): Observational Plains - Tesserae calibrated contrast forest plot
+    # Note: for nit=100 3-orbit, plot the clean unsequential 1.02 um OE contrast
+    # rather than the raw un-detrended 1.74 um-prior sequential contrast.
     labels = [
         f"3-Orbit Delta (nit = 2, N={n3_old})",
         f"3-Orbit HAC (nit = 2, N={n3_old})",
-        f"3-Orbit Delta (nit = 100, N={n3_new})",
-        f"3-Orbit HAC (nit = 100, N={n3_new})",
+        f"3-Orbit OE Delta (nit = 100, N={n3_new})",
+        f"3-Orbit OE HAC (nit = 100, N={n3_new})",
         f"10-Cube Orbit-FE (nit = 2, N={n10_old})",
         f"10-Cube Orbit-FE (nit = 100, N={n10_new})",
     ]
     pts = [
         comp["nit_2"]["obs_3orbit_delta_corr"],
         comp["nit_2"]["obs_3orbit_delta_corr"],
-        comp["nit_100"]["obs_3orbit_delta_corr"],
-        comp["nit_100"]["obs_3orbit_delta_corr"],
+        comp["nit_100"]["obs_3orbit_unseq_delta_corr"],
+        comp["nit_100"]["obs_3orbit_unseq_delta_corr"],
         comp["nit_2"]["obs_10cube_fe_delta_corr"],
         comp["nit_100"]["obs_10cube_fe_delta_corr"],
     ]
     ci_lo = [
         comp["nit_2"]["obs_3orbit_ci95_delta"][0],
         comp["nit_2"]["obs_3orbit_ci95_hac"][0],
-        comp["nit_100"]["obs_3orbit_ci95_delta"][0],
-        comp["nit_100"]["obs_3orbit_ci95_hac"][0],
+        comp["nit_100"]["obs_3orbit_unseq_ci95_delta"][0],
+        comp["nit_100"]["obs_3orbit_unseq_ci95_hac"][0],
         comp["nit_2"]["obs_10cube_fe_ci95_hac"][0],
         comp["nit_100"]["obs_10cube_fe_ci95_hac"][0],
     ]
     ci_hi = [
         comp["nit_2"]["obs_3orbit_ci95_delta"][1],
         comp["nit_2"]["obs_3orbit_ci95_hac"][1],
-        comp["nit_100"]["obs_3orbit_ci95_delta"][1],
-        comp["nit_100"]["obs_3orbit_ci95_hac"][1],
+        comp["nit_100"]["obs_3orbit_unseq_ci95_delta"][1],
+        comp["nit_100"]["obs_3orbit_unseq_ci95_hac"][1],
         comp["nit_2"]["obs_10cube_fe_ci95_hac"][1],
         comp["nit_100"]["obs_10cube_fe_ci95_hac"][1],
     ]
@@ -698,7 +700,10 @@ def main() -> int:
 
     # Diagnostic: unsequential 1.02 um OE contrast
     delta_corr_3_unseq = float((obs_B_3_unseq - a_hat) / b_hat)
+    se_delta_3_unseq_ols = float(np.sqrt(compute_delta_method_variance(obs_B_3_unseq, obs_se_B_3**2, a_hat, b_hat, cov_ab)))
     se_delta_3_unseq_hac = float(np.sqrt(compute_delta_method_variance(obs_B_3_unseq, obs_se_B_3_hac**2, a_hat, b_hat, cov_ab)))
+    ci95_3_unseq_delta = [float(delta_corr_3_unseq - 1.96 * se_delta_3_unseq_ols), float(delta_corr_3_unseq + 1.96 * se_delta_3_unseq_ols)]
+    ci95_3_unseq_hac = [float(delta_corr_3_unseq - 1.96 * se_delta_3_unseq_hac), float(delta_corr_3_unseq + 1.96 * se_delta_3_unseq_hac)]
 
     t500_summary = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -749,9 +754,13 @@ def main() -> int:
             "intercept_alpha": obs_alpha_3_seq,
             "unsequential_diagnostic": {
                 "raw_B": obs_B_3_unseq,
+                "raw_se_B_ols": obs_se_B_3,
                 "raw_se_B_hac": obs_se_B_3_hac,
                 "delta_corr": delta_corr_3_unseq,
+                "se_delta_ols": se_delta_3_unseq_ols,
+                "ci_95_delta": ci95_3_unseq_delta,
                 "se_delta_hac": se_delta_3_unseq_hac,
+                "ci_95_hac": ci95_3_unseq_hac,
             },
         },
     }
@@ -911,6 +920,10 @@ def main() -> int:
         "obs_3orbit_mc1e6_ci95_hac": ci_mc_hac,
         "obs_3orbit_unseq_raw_B": obs_B_3_unseq,
         "obs_3orbit_unseq_delta_corr": delta_corr_3_unseq,
+        "obs_3orbit_unseq_se_delta_method": se_delta_3_unseq_ols,
+        "obs_3orbit_unseq_ci95_delta": ci95_3_unseq_delta,
+        "obs_3orbit_unseq_se_hac": se_delta_3_unseq_hac,
+        "obs_3orbit_unseq_ci95_hac": ci95_3_unseq_hac,
         "obs_10cube_fe_raw_B": Bfe,
         "obs_10cube_fe_delta_corr": dc_fe,
         "obs_10cube_fe_se_hac": sed_fe_hac,
@@ -935,8 +948,8 @@ def main() -> int:
     print(f"  Calibration a_hat:       {OLD_NIT2_REF['a_hat']:+.6f}  -->  {a_hat:+.6f} (±{se_a:.6f})")
     print(f"  Calibration b_hat:       {OLD_NIT2_REF['b_hat']:.6f}  -->  {b_hat:.6f} (±{se_b:.6f})")
     print(f"  Val 95% CI coverage:     {OLD_NIT2_REF['val_coverage_pct']:.1f}%       -->  {val_cov_pct:.1f}%")
-    print(f"  3-orbit Delta_corr:      {OLD_NIT2_REF['obs_3orbit_delta_corr']:+.4f}     -->  {delta_corr_3:+.4f}")
-    print(f"    3-orbit HAC 95% CI:    {OLD_NIT2_REF['obs_3orbit_ci95_hac']}  -->  [{ci95_3_hac[0]:+.4f}, {ci95_3_hac[1]:+.4f}] (N={n_supp_3})")
+    print(f"  3-orbit OE Delta_corr:   {OLD_NIT2_REF['obs_3orbit_delta_corr']:+.4f}     -->  {delta_corr_3_unseq:+.4f} (unseq. 1.02 um OE)")
+    print(f"    3-orbit OE HAC 95% CI: {OLD_NIT2_REF['obs_3orbit_ci95_hac']}  -->  [{ci95_3_unseq_hac[0]:+.4f}, {ci95_3_unseq_hac[1]:+.4f}] (N={n_supp_3})")
     print(f"  10-cube FE Delta_corr:   {OLD_NIT2_REF['obs_10cube_fe_delta_corr']:+.4f}     -->  {dc_fe:+.4f}")
     print(f"    10-cube FE SE_HAC:     {OLD_NIT2_REF['obs_10cube_fe_se_hac']:.4f}      -->  {sed_fe_hac:.4f}")
     print(f"    10-cube FE 95% CI:     {OLD_NIT2_REF['obs_10cube_fe_ci95_hac']}  -->  [{ci_fe_hac[0]:+.4f}, {ci_fe_hac[1]:+.4f}] (N={n_10_s})")
