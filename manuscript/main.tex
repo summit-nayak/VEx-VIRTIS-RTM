@@ -1,0 +1,517 @@
+\documentclass[preprint,12pt,authoryear]{elsarticle}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{hyperref}
+\usepackage{lineno}
+\usepackage{siunitx}
+\usepackage{xcolor}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\journal{Planetary and Space Science}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Converged Multiple-Scattering Radiative Transfer, Attenuation Calibration, and Multi-Orbit Surface Emissivity Contrasts over Themis Regio, Venus}
+
+\author[aff1]{Summit Bikram Nayak\corref{cor1}}
+\ead{summit.nayak@niser.ac.in}
+
+\author[aff2]{Pradeep Baisakh}
+
+\author[aff3]{Guneshwar Thangjam}
+
+\cortext[cor1]{Corresponding author.}
+
+\affiliation[aff1]{organization={Independent Researcher (formerly School of Physical Sciences, National Institute of Science Education and Research, HBNI)},
+            city={Bhubaneswar},
+            state={Odisha},
+            postcode={752050},
+            country={India}}
+
+\affiliation[aff2]{organization={Project Student, National Institute of Science Education and Research, HBNI},
+            city={Bhubaneswar},
+            state={Odisha},
+            postcode={752050},
+            country={India}}
+
+\affiliation[aff3]{organization={School of Earth and Planetary Sciences, National Institute of Science Education and Research, HBNI},
+            city={Bhubaneswar},
+            state={Odisha},
+            postcode={752050},
+            country={India}}
+
+\begin{abstract}
+Retrieving near-infrared surface emissivity contrasts from Venus Express VIRTIS-M-IR nightside observations requires separating subtle surface emission from optically thick H$_2$SO$_4$ clouds and correcting for retrieval attenuation induced by regularized inversion. We present a converged, discrete-ordinates radiative transfer forward model accelerated by an exact sparse fixed-point solver that matches high-iteration Gauss--Seidel benchmarks ($400$ iterations) to $8.15 \times 10^{-6}$ fractional tolerance. A convergence audit demonstrates that severely truncated iteration counts overpredict $\partial \ln I / \partial \epsilon$ at $1.02\,\mu$m by more than $2.2\times$ and misrepresent the cloud-to-emissivity trade-off in the $1.74\,\mu$m window. After re-tuning the $1.02\,\mu$m baseline aerosol scaling ($0.3254$) to match the observed median radiance ($0.05615\,\mathrm{W\,m^{-2}\,sr^{-1}\,\mu m^{-1}}$), synthetic attenuation calibration across $R = 1{,}600$ realizations yields a transfer slope $\hat{b} = 0.464 \pm 0.021$ ($53.6\%$ attenuation) with $94.4\%$ empirical $95\%$ interval coverage, remaining robust under cross-model CO$_2$ continuum mismatch ($95.0\%$--$97.0\%$ coverage). Applied to digitized Themis Regio units over common elevation support ($0.52$--$1.84$\,km), unsequential $1.02\,\mu$m optimal estimation gives a calibrated Plains$-$Tesserae contrast of $+0.0414 \pm 0.0140$ ($N = 137$, spatial HAC), while 10-cube and outlier-pruned 8-cube orbit-fixed-effects models yield $+0.0314 \pm 0.0076$ ($p_{\mathrm{HAC}} = 3.14 \times 10^{-5}$, exact Rademacher wild-cluster $p = 0.086$) and $+0.0292 \pm 0.0074$ ($p_{\mathrm{HAC}} = 8.13 \times 10^{-5}$, exact $p = 0.109$), respectively. External benchmarks against radiative-transfer and empirical detrending workflows contextualize residual atmospheric degeneracy and clarify priorities for VERITAS and EnVision.
+\end{abstract}
+
+%% Research highlights: Elsevier limit is 85 characters (including spaces) per bullet.
+\begin{highlights}
+\item Sparse fixed-point solver converges Venus nightside scattering within 8e-6.
+\item Low-iteration scattering overpredicts 1.02 um emissivity sensitivity by >2.2x.
+\item Calibration corrects 53.6\% attenuation with 94.4\%--97.0\% CI coverage.
+\item 10-cube Orbit-FE finds Plains-Tesserae contrast +0.0314+/-0.0076 (WCB p=0.086).
+\item Un-detrended 1.74 um priors confound latitude gradients with cloud opacity.
+\end{highlights}
+
+\begin{keyword}
+Venus \sep VIRTIS \sep Radiative transfer \sep Surface emissivity \sep Themis Regio \sep Remote sensing
+\end{keyword}
+
+\end{frontmatter}
+
+%% Optional line numbers for peer review; comment out for camera-ready.
+%\linenumbers
+
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+% ============================================================================
+
+Venusian surface mineralogy remains one of the least constrained parameters in terrestrial planetology because a global, optically thick H$_2$SO$_4$ cloud deck and a $92$\,bar CO$_2$ atmosphere block direct imaging across nearly the entire electromagnetic spectrum \citep{Gilmore2023}. On the nightside, thermal radiation from the hot surface ($\sim 735$\,K at the mean planetary radius) escapes to space through narrow near-infrared transparency windows near $1.02$, $1.10$, $1.18$, $1.74$, and $2.30\,\mu$m \citep{MeadowsCrisp1996,HashimotoSugita2003,HausArnold2010}. Mapping observations from the Visible and InfraRed Thermal Imaging Spectrometer (VIRTIS-M-IR) aboard ESA's \emph{Venus Express} mission \citep{Drossart2007,Svedhem2007,Piccioni2007} enabled regional investigations of nightside thermal emission anomalies linked to volcanic plains, hotspots, and tessera terrains \citep{Helbert2008,Mueller2008,Smrekar2010,Gilmore2015,Stofan2016}. However, extracting quantitative surface emissivity contrasts ($\Delta \epsilon$) between geological units from these radiances remains challenging for three coupled physical and statistical reasons: (i) strong multiple scattering inside the cloud deck blurs spatial structure over $\sim 100$\,km \citep{Moroz2002} and attenuates surface-emissivity Jacobians; (ii) cloud optical depth variations compete directly with surface emissivity inside the $1.02\,\mu$m window; and (iii) regularized single-footprint inversions systematically damp true emissivity contrasts toward the prior mean, while spatially correlated residuals and orbit-to-orbit atmospheric drifts distort naive uncertainty estimates.
+
+Themis Regio in southern Venus ($35^\circ$S--$85^\circ$S, $180^\circ$E--$345^\circ$E) is a natural testbed for separating these competing effects because it juxtaposes regional volcanic plains, corona--rift complexes, and highland tesserae within overlapping elevation ranges \citep{IvanovHead2011,Stofan2016,Kappel2016}. Recent Magellan radar evidence for surface changes at a volcanic vent \citep{HerrickHensley2023} and high-temperature laboratory emissivity measurements of Venus-analog rocks \citep{Helbert2013,Helbert2013b,Dyar2020,Helbert2021} and weathered olivine \citep{Filiberto2020} heighten the need for statistically transparent emissivity-contrast pipelines ahead of NASA's VERITAS Venus Emissivity Mapper (VEM) and ESA's EnVision VenSpec-M observations.
+
+Here we develop and audit an end-to-end, fully reproducible open-source framework (\url{https://github.com/summit-nayak/VEx-VIRTIS-RTM}) for Venus nightside radiative transfer, synthetic attenuation calibration, and multi-orbit statistical contrast inference over Themis Regio. Specifically, we: (1) audit numerical convergence in discrete-ordinates scattering and replace truncated Gauss--Seidel iterations with an exact sparse fixed-point solver; (2) quantify the multi-footprint emissivity--cloud Jacobian degeneracy across all common-support footprints; (3) calibrate and validate inversion attenuation via both same-model and cross-model synthetic ensembles alongside prior sensitivity sweeps; (4) compare unsequential $1.02\,\mu$m optimal estimation, 10-cube and 8-cube orbit-fixed-effects estimators (reporting both spatial heteroskedasticity- and autocorrelation-consistent [HAC] and small-cluster Rademacher wild-cluster bootstrap inference), and a cautionary raw $1.74\,\mu$m sequential prior diagnostic; and (5) benchmark the forward model and retrieved contrasts against \citet{Haus2014}, \citet{Mueller2019}, and the error budgets of \citet{Kappel2015,Kappel2016}.
+
+\subsection{Positioning Against Kappel's MSR and Mueller et al.}
+\label{sec:positioning}
+
+Two established methodological traditions anchor VIRTIS-M-IR emissivity analysis, and our framework complements rather than replaces both. First, \citet{Kappel2012} refined VIRTIS-M-IR detector calibration, straylight, and odd--even artifact removal, and \citet{Kappel2014} formulated the Multi-Spectrum Retrieval (MSR) technique, which simultaneously inverts multiple overlapping observing cubes for spatially and temporally correlated atmospheric fields together with a shared surface emissivity map. Building on the radiative-transfer forward model of \citet{HausArnold2010} and \citet{Haus2013}, \citet{Kappel2015} conducted a rigorous synthetic error analysis demonstrating that absolute emissivity maps suffer large biases from uncertain nuisance parameters (such as CO$_2$ continuum absorption, lower-tropospheric temperature, and aerosol properties), motivating relative or renormalized emissivity maps as later applied to Themis Regio by \citet{Kappel2016}. Full MSR couples the forward model directly across all orbits simultaneously, offering high physical fidelity at substantial computational cost that restricts large-scale Monte Carlo calibration ensembles.
+
+Second, \citet{Mueller2008,Mueller2012,Mueller2017} and \citet{Mueller2019} developed fast, semi-empirical cloud-correction and topographic-detrending workflows, scaling $1.02$--$1.18\,\mu$m radiances using a largely surface-insensitive window ($1.31$ or $1.74\,\mu$m) and fitting empirical emissivity-versus-elevation trends ($\partial \epsilon / \partial z$) across broad regions. Such empirical approaches scale effortlessly to mission-wide archives, yet they do not explicitly invert radiative-transfer attenuation factors or separate orbit-level baseline shifts from geological contrasts.
+
+Our Orbit-Fixed-Effects (Orbit-FE) estimator serves as a lightweight, post-retrieval statistical analog of MSR's shared-parameter structure. By demeaning orbit-level multiplicative and additive offsets after footprint-wise optimal estimation, Orbit-FE absorbs inter-orbit atmospheric drift and residual calibration shifts---much like MSR's cube-dependent atmospheric state vectors---while remaining computationally fast enough to embed inside $R = 1{,}600$ synthetic calibration--validation ensembles, cross-model opacity stress tests, and exact Rademacher wild-cluster bootstraps. Consequently, our work directly quantifies retrieval attenuation and small-cluster inferential limits while preserving full traceability to both the \citet{Kappel2014,Kappel2015,Kappel2016} and \citet{Mueller2019} paradigms.
+
+% ============================================================================
+\section{Data and Geological Provenance}
+\label{sec:data}
+% ============================================================================
+
+We analyze 10 calibrated nightside VIRTIS-M-IR data cubes spanning Themis Regio (\texttt{VI0106\_01}, \texttt{VI0107\_01}, and \texttt{VI0110\_01}--\texttt{VI0117\_01}, covering latitudes $81.48^\circ$S--$35.64^\circ$S and east longitudes $180.31^\circ$E--$340.69^\circ$E). Both calibrated radiance (\texttt{.CAL}) and geometry (\texttt{.GEO}) products are publicly accessible without authentication via the European Space Agency Planetary Science Archive (PSA) EPN-TAP direct download interface (\url{https://psa.esa.int/psa-tap/data}), and our repository provides a scripted downloader for exact reproduction. Surface elevations are co-registered from the USGS global Magellan radar altimetry mosaic (\texttt{Venus\_Magellan\_Topography\_Global\_4641m\_v02.tif}; \citealt{Saunders1992,FordPettengill1992}).
+
+Because the forward-model optimal estimation pipeline operates at footprint level with strict radiance, emission-angle, and straylight screening, the radiative-transfer retrieval sample comprises $N = 514$ total footprints across all 10 cubes ($N = 466$ in the three densely sampled core cubes \texttt{VI0112\_01}--\texttt{VI0114\_01}). To eliminate elevation extrapolation between low-lying plains and high-standing tesserae, primary geological contrast tests are restricted to the common elevation support shared by both units ($0.52$--$1.84$\,km nominal bounds; actual retrieved elevations $0.521$--$1.805$\,km in the 10-cube sample and $0.52$--$1.74$\,km in the 3-orbit core subset). This yields $N = 152$ common-support footprints across 10 cubes ($110$ Plains, $42$ Tesserae), $N = 149$ in the outlier-pruned 8-cube subset ($107$ Plains, $42$ Tesserae; dropping \texttt{VI0110\_01} and \texttt{VI0111\_01}, which contribute only $1$ and $2$ plains footprints, respectively), and $N = 137$ in the 3-orbit core subset ($96$ Plains, $41$ Tesserae, spanning $72.45^\circ$S--$35.66^\circ$S with emission angles $e \in [2.02^\circ, 49.36^\circ]$, median $26.59^\circ$). Table~\ref{tab:cube_inventory} summarizes the per-cube coverage.
+
+For the independent empirical detrending benchmark reproducing \citet{Mueller2019} (Section~\ref{sec:ext_benchmarks}), a denser regular spatial stride (\texttt{stride = 10}) is extracted from the same 10 cubes, yielding $N = 2{,}668$ spectra ($733$--$737$ in common support depending on per-window outlier filtering: $545$--$549$ Plains and $188$ Tesserae).
+
+Geological unit labels are assigned using \emph{digitized bounding polygons} based on the global $1{:}15\mathrm{M}$ geological map of \citet{IvanovHead2011}, grouping regional volcanic plains (\texttt{rp}) and highland tesserae (\texttt{t}) while excluding the intermediate corona--rift complex (\texttt{c/rz}) from binary Plains$-$Tesserae contrasts. These bounding polygons capture the dominant regional units cleanly at the $\sim 100$\,km atmospheric-blurring scale \citep{Moroz2002}, although they necessarily simplify sinuous contact boundaries relative to full polygon GIS shapefiles; contact-zone mixing would attenuate true unit contrasts slightly and is therefore conservative with respect to detecting a contrast. All southern latitudes in tables and prose are reported explicitly in $^\circ$S.
+
+\begin{table}[htbp]
+\centering
+\caption{Inventory of the 10 ESA PSA VIRTIS-M-IR nightside cubes over Themis Regio used in the radiative-transfer retrieval pipeline. Common support spans $0.52$--$1.84$\,km Magellan altitude (actual sample span $0.521$--$1.805$\,km). Cubes marked with $\dagger$ are excluded in the 8-cube clean sensitivity test.}
+\label{tab:cube_inventory}
+\small
+\begin{tabular}{lrrrcc}
+\toprule
+Cube ID & Total $N$ & Support $N$ & Units (P / T) & Latitude ($^\circ$S) & East Lon.\ ($^\circ$E) \\
+\midrule
+\texttt{VI0106\_01} & 7   & 3  & 3 / 0  & 81.48--43.33 & 180.31--233.54 \\
+\texttt{VI0107\_01} & 7   & 3  & 3 / 0  & 81.09--42.82 & 183.39--235.98 \\
+\texttt{VI0110\_01}$^\dagger$ & 5 & 1 & 1 / 0 & 60.99--43.26 & 200.15--243.73 \\
+\texttt{VI0111\_01}$^\dagger$ & 5 & 2 & 2 / 0 & 60.71--42.88 & 203.11--246.34 \\
+\texttt{VI0112\_01} & 254 & 89 & 57 / 32 & 77.74--35.64 & 270.99--340.69 \\
+\texttt{VI0113\_01} & 106 & 23 & 19 / 4  & 80.68--40.57 & 187.44--282.36 \\
+\texttt{VI0114\_01} & 106 & 25 & 20 / 5  & 80.51--40.07 & 190.57--282.54 \\
+\texttt{VI0115\_01} & 8   & 2  & 2 / 0   & 77.92--38.89 & 202.16--255.52 \\
+\texttt{VI0116\_01} & 8   & 3  & 3 / 0   & 77.52--38.42 & 205.07--257.97 \\
+\texttt{VI0117\_01} & 8   & 1  & 0 / 1   & 77.13--37.96 & 207.95--260.42 \\
+\midrule
+3-orbit core (112--114) & 466 & 137 & 96 / 41 & 80.68--35.64 & 187.44--340.69 \\
+10-cube total & 514 & 152 & 110 / 42 & 81.48--35.64 & 180.31--340.69 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+\section{Radiative Transfer Forward Model and Convergence Audit}
+\label{sec:rtm}
+% ============================================================================
+
+\subsection{Atmospheric Physics and Sparse Fixed-Point Acceleration}
+\label{sec:rtm_physics}
+
+Our forward model solves the plane-parallel, azimuthally averaged ($m = 0$), thermal-emitting, multiple-scattering radiative transfer equation using discrete-ordinates quadrature \citep{Stamnes1988,Korkin2022CPC} on a 100-layer VIRA-1985 atmosphere ($z_s = 0$\,km, $T_{\mathrm{surf}} = 735.3$\,K nominal; \citealt{Seiff1985}), adjusted to each footprint's Magellan elevation. Sub-grid optical-depth splitting enforces $\Delta \tau_{\max} \le 0.30$ in the operational retrieval ($\Delta \tau_{\max} \le 0.50$ in the 16-stream \citet{Haus2014} benchmark). Sulfuric acid cloud aerosols follow a four-mode distribution (Modes 1, 2, $2'$, and 3) with Mie optical properties derived from $75\%$ H$_2$SO$_4$ refractive indices \citep{PalmerWilliams1975} and Mode~$2'$ restricted to the middle ($50.5$--$57.0$\,km) and lower ($47.5$--$50.5$\,km) cloud decks, following \citet{Haus2013,Haus2014}. Gas continuum opacity adopts \citet{Bezard2011} (building on \citealt{Bezard2009}) in the primary retrieval ($k_{\mathrm{cont}} = 0.50 \times 10^{-9}$, $0.70 \times 10^{-9}$, $0.70 \times 10^{-9}$, and $5.50 \times 10^{-9}\,\mathrm{cm^{-1}\,amagat^{-2}}$ at $1.02$, $1.10$, $1.18$, and $1.74\,\mu$m, respectively) and \citet{Fedorova2015} for cross-model mismatch validation. Verification tests covering Rayleigh scattering, gaseous line/continuum ablations, sub-Lorentzian far wings, H$_2$O, Mie aerosols, and spectral response convolution are summarized in \ref{app:verification}.
+
+Because high-order scattering in optically thick Venus clouds ($\tau_{\mathrm{aer}} \approx 20$--$40$) exhibits spectral radius close to unity, standard Gauss--Seidel iterative sweeps (GSIT; \citealt{Korkin2022CPC}) require hundreds of iterations to converge. To eliminate iteration truncation without sacrificing throughput inside Monte Carlo ensembles, we formulated the azimuthally symmetric ($m = 0$) discrete-ordinates scattering operator as an exact sparse linear system solved directly to the fixed-point limit ($n_{\mathrm{it}} \to \infty$), achieving a $121\times$--$275\times$ speedup over unaccelerated Python sweeps. At the re-tuned $1.02\,\mu$m baseline aerosol scaling ($0.3254$), top-of-atmosphere (TOA) radiances from the exact sparse fixed-point solver match explicit 400-iteration GSIT to a maximum fractional difference of $8.15 \times 10^{-6}$ ($[0.05544461, 0.05743546]$ vs.\ $[0.05544417, 0.05743500]\,\mathrm{W\,m^{-2}\,sr^{-1}\,\mu m^{-1}}$ across representative geometries), whereas 100-iteration GSIT remains $5.35\%$ low ($[0.05288416, 0.05451763]\,\mathrm{W\,m^{-2}\,sr^{-1}\,\mu m^{-1}}$).
+
+\subsection{Gauss--Seidel Iteration and Stream Convergence Audit}
+\label{sec:nit_audit}
+
+To document why converged multiple scattering is essential for surface-emissivity inference, we audited both $n_{\mathrm{it}} \in \{2, 5, 10, 25, 50, 100, 200, 400, 800\}$ and double-Gauss half-space stream counts $n_{g1} \in \{4, 8\}$ (8 and 16 streams) on the nominal VIRA-1985 atmosphere ($z_s = 0$\,km, $\epsilon = 0.80$, $e = 28^\circ$, close to the $26.6^\circ$ median of our 3-orbit sample, $\Delta \tau_{\max} = 0.30$). Table~\ref{tab:nit_audit} and Figure~\ref{fig:nit_audit} summarize two regimes: (i) the legacy lightly scaled $1.02\,\mu$m configuration (\texttt{scale = 0.105}, $\tau_{\mathrm{aer}} \approx 7.22$) and (ii) the optically thick nominal cloud deck (\texttt{scale = 0.50}, $\tau_{\mathrm{aer}} \approx 34.4$ at $1.02\,\mu$m and $38.1$ at $1.74\,\mu$m).
+
+\begin{table}[htbp]
+\centering
+\caption{Gauss--Seidel iteration ($n_{\mathrm{it}}$) and stream-order ($n_{g1}$) convergence audit on nominal VIRA-1985 ($T_{\mathrm{surf}} = 735.3$\,K, $\epsilon = 0.80$, $e = 28^\circ$, $\Delta\tau_{\max} = 0.30$). Fractional errors are relative to the $n_{\mathrm{it}} = 800$, $n_{g1} = 8$ reference. Radiances are in $\mathrm{W\,m^{-2}\,sr^{-1}\,\mu m^{-1}}$.}
+\label{tab:nit_audit}
+\small
+\begin{tabular}{rrrrrr}
+\toprule
+\multirow{2}{*}{$n_{\mathrm{it}}$} & \multicolumn{2}{c}{Legacy $1.02\,\mu$m ($s = 0.105$, $n_{g1}=4$)} & \multicolumn{3}{c}{Nominal clouds ($s = 0.50$, $n_{g1}=8$)} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-6}
+ & $I(1.02)$ & Err.\ (\%) & $I(1.02)$ (Err.\ \%) & $I(1.74)$ (Err.\ \%) & $1.74/1.02$ \\
+\midrule
+2   & 0.0670 & $-44.1$ & 0.0178 ($-53.0$) & $1.07\times 10^{-4}$ ($-99.98$) & 0.006 \\
+5   & 0.0827 & $-31.0$ & 0.0179 ($-52.6$) & $1.16\times 10^{-4}$ ($-99.97$) & 0.006 \\
+10  & 0.1019 & $-15.0$ & 0.0182 ($-51.8$) & $1.35\times 10^{-4}$ ($-99.97$) & 0.007 \\
+25  & 0.1176 & $-1.86$ & 0.0193 ($-49.0$) & $2.58\times 10^{-3}$ ($-99.42$) & 0.134 \\
+50  & 0.1195 & $-0.23$ & 0.0227 ($-40.1$) & 0.0552 ($-87.58$) & 2.44 \\
+100 & 0.1196 & $-0.19$ & 0.0298 ($-21.2$) & 0.2522 ($-43.27$) & 8.46 \\
+200 & 0.1196 & $-0.19$ & 0.0359 ($-5.21$) & 0.4135 ($-6.97$) & 11.53 \\
+400 & 0.1196 & $-0.19$ & 0.0377 ($-0.31$) & 0.4438 ($-0.16$) & 11.77 \\
+800 & 0.1196 & $-0.19$ & 0.0378 ($0.00$) & 0.4445 ($0.00$) & 11.75 \\
+\midrule
+\multicolumn{3}{l}{Ref.\ ($n_{\mathrm{it}}=800, n_{g1}=8$): $I(1.02) = 0.1198$} & \multicolumn{3}{l}{Note: $s=0.3254$ (exact) matches med.\ obs.\ $0.05615$.} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Crucially, low-$n_{\mathrm{it}}$ truncation does \emph{not} merely rescale absolute radiance by a constant multiplicative factor: it systematically biases the physical Jacobians. In the legacy $s = 0.105, n_{g1} = 4$ case, $\partial \ln I_{1.02} / \partial \epsilon$ drops from $1.152$ at $n_{\mathrm{it}} = 2$ to $0.691$ at $n_{\mathrm{it}} = 10$ and $0.516$ at $n_{\mathrm{it}} = 400$---a $2.23\times$ overprediction of surface emissivity sensitivity when diffuse multiple reflections between the clouds and surface are suppressed. In the optically thick $s = 0.50, n_{g1} = 8$ configuration, truncation at $n_{\mathrm{it}} = 2$ leaves $I(1.74)$ depressed by $99.98\%$ (inverting the $1.74/1.02$ ratio from $11.75$ to $0.006$), inflates $\partial \ln I_{1.74}/\partial \epsilon$ from $0.00234$ ($n_{\mathrm{it}} = 400$) to $1.252$ ($n_{\mathrm{it}} = 2$), and falsely collapses the two-window cloud-to-emissivity trade-off ratio $|J_c / J_\epsilon|$ from $1{,}042$ to $2.42$ (Figure~\ref{fig:nit_audit}b). All science results reported below therefore use the exact converged sparse fixed-point solver ($n_{\mathrm{it}} \to \infty$), superseding earlier low-iteration runs.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig_nit_convergence_audit.png}
+\caption{Gauss--Seidel iteration ($n_{\mathrm{it}}$) and stream-order ($n_{g1}$) convergence audit on the nominal VIRA-1985 atmosphere ($T_{\mathrm{surf}} = 735.3$\,K, $\epsilon = 0.80$, $e = 28^\circ$, $\Delta\tau_{\max} = 0.30$). (a) Fractional TOA radiance error relative to the $n_{\mathrm{it}} = 800, n_{g1} = 8$ (16-stream) reference for the optically thick nominal cloud model ($s = 0.50$; blue/red) and legacy lightly scaled $1.02\,\mu$m model ($s = 0.105$; green). (b) Sensitivity of the cloud-to-emissivity Jacobian trade-off ratio $|(\partial \ln I/\partial \ln s_{\mathrm{cloud}})/(\partial \ln I/\partial \epsilon)|$ to $n_{\mathrm{it}}$, showing that low-iteration truncation drastically understates the cloud selectivity of the $1.74\,\mu$m window ($2.42$ at $n_{\mathrm{it}}=2$ vs.\ $1{,}042$ at $n_{\mathrm{it}}=400$) and biases the two-window collinearity angle $\theta$.}
+\label{fig:nit_audit}
+\end{figure}
+
+\subsection{Re-Tuning the $1.02\,\mu$m Baseline Aerosol Scale}
+\label{sec:aerosol_tuning}
+
+Because switching from truncated scattering to the exact fixed-point solution markedly increases diffuse transmission through the clouds, retaining the legacy \texttt{default\_aerosol\_scale = 0.105} would overpredict $1.02\,\mu$m radiance by more than $2\times$ relative to VIRTIS-M-IR observations. Re-tuning \texttt{default\_aerosol\_scale} under exact converged multiple scattering so that the nominal forward model at $\epsilon = 0.80$ and $\ln s_{\mathrm{cloud}} = 0$ reproduces the observed $N = 137$ median VIRTIS-M-IR $1.02\,\mu$m radiance ($0.05615\,\mathrm{W\,m^{-2}\,sr^{-1}\,\mu m^{-1}}$) yields $s_0 = 0.3254$ (model output $0.056149\,\mathrm{W\,m^{-2}\,sr^{-1}\,\mu m^{-1}}$, ratio $1.0000\times$). This single physical anchor centers the retrieved $1.02\,\mu$m optimal-estimation emissivities cleanly within $[0.81, 1.00]$ (medians $0.851$ on Plains and $0.836$ on Tesserae) with zero lower-bound clipping and median retrieved cloud-scale multipliers near unity ($1.030$ on Plains and $1.180$ on Tesserae).
+
+% ============================================================================
+\section{Methodology}
+\label{sec:methods}
+% ============================================================================
+
+All forward models, surrogate builders, calibration ensembles, and statistical estimators are implemented in open-source Python and archived at \url{https://github.com/summit-nayak/VEx-VIRTIS-RTM}.
+
+\subsection{Surrogate Modeling and Optimal Estimation}
+\label{sec:oe}
+
+To evaluate full converged multiple-scattering inversions across thousands of synthetic realizations, we construct footprint-specific cubic-spline surrogate models over a widened emissivity grid $\epsilon \in \{0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.00\}$ (eliminating earlier boundary extrapolation below $0.60$) and log-cloud scaling $\ln s_{\mathrm{cloud}}$. Following standard optimal estimation \citep{Rodgers2000}, for each footprint $i$ we minimize the regularized cost function
+\begin{equation}
+  J(\mathbf{x}_i) = \bigl(\mathbf{y}_i - \mathbf{F}_i(\mathbf{x}_i)\bigr)^\top \mathbf{S}_\epsilon^{-1} \bigl(\mathbf{y}_i - \mathbf{F}_i(\mathbf{x}_i)\bigr)
+  + (\mathbf{x}_i - \mathbf{x}_a)^\top \mathbf{S}_a^{-1} (\mathbf{x}_i - \mathbf{x}_a),
+  \label{eq:oe_cost}
+\end{equation}
+where $\mathbf{x}_i = [\epsilon_i, \ln s_{\mathrm{cloud}, i}]^\top$, $\mathbf{x}_a = [0.85, 0]^\top$ in the nominal configuration (swept across $\epsilon_a \in \{0.75, 0.80, 0.85\}$ and $\sigma_{\mathrm{cloud}} \in \{0.04, 0.06, 0.08, 0.10\}$ in Section~\ref{sec:results_cal}), and $\mathbf{S}_\epsilon$ combines measurement noise and forward-model uncertainty.
+
+\subsection{Multi-Footprint Degeneracy Diagnostic and Window Selection}
+\label{sec:jacobian}
+
+In a single-window $1.02\,\mu$m inversion, the two columns of the Jacobian matrix $\mathbf{K}_i = [\mathbf{J}_\epsilon, \mathbf{J}_c] = [\partial \ln \mathbf{I}_i/\partial \epsilon, \; \partial \ln \mathbf{I}_i/\partial \ln s_{\mathrm{cloud}}]$ are nearly anti-parallel because raising emissivity brightens TOA radiance whereas thickening clouds dims it. We quantify the collinearity angle
+\begin{equation}
+  \theta_i = \arccos\!\left(\frac{\mathbf{J}_{\epsilon, i} \cdot \mathbf{J}_{c, i}}{\|\mathbf{J}_{\epsilon, i}\| \, \|\mathbf{J}_{c, i}\|}\right) \in [0^\circ, 180^\circ],
+  \label{eq:collinearity}
+\end{equation}
+with $\theta_i = 180^\circ$ denoting exact anti-parallel degeneracy and acute separation $\min(\theta_i, 180^\circ - \theta_i)$. Across \emph{all} $N = 137$ common-support footprints under converged multiple scattering ($s_0 = 0.3254$, $n_{g1} = 4$, $\Delta\tau_{\max} = 0.30$):
+\begin{itemize}
+  \item For the single $1.02\,\mu$m window, $\theta$ has median $162.94^\circ$ (5th--95th percentile range $162.94^\circ$--$165.45^\circ$; acute separation $17.06^\circ$), with $\partial \ln I_{1.02}/\partial \epsilon = 0.364$ ($0.364$--$0.403$) and cloud-to-emissivity trade-off ratio $|J_c / J_\epsilon| = 2.50$ ($2.24$--$2.50$).
+  \item Combining $1.02 + 1.74\,\mu$m rotates the two-window angle to median $113.42^\circ$ ($113.35^\circ$--$118.23^\circ$; acute separation $66.58^\circ$) because the $1.74\,\mu$m window has negligible surface sensitivity ($\partial \ln I_{1.74}/\partial \epsilon = 0.00234$) yet strong cloud sensitivity ($|J_c / J_\epsilon| = 1{,}096$, range $1{,}095$--$1{,}097$).
+\end{itemize}
+This multi-footprint diagnostic confirms that $1.74\,\mu$m acts almost purely as a cloud-opacity monitor in the radiative transfer physics---\emph{provided} that latitudinal atmospheric gradients between the two units are removed rather than absorbed into the cloud prior (Section~\ref{sec:results_obs}).
+
+We deliberately exclude the $2.30\,\mu$m window from the continuum-only inversion. Although $2.30\,\mu$m transmits strong thermal radiance sensitive to the lower clouds (Section~\ref{sec:ext_benchmarks}), it is absent from the \citet{Bezard2011} continuum parameterization and is heavily modulated by minor tropospheric gases (CO, H$_2$O, HCl, OCS, SO$_2$) requiring full line-by-line spectroscopic coupling beyond the surface-continuum retrieval \citep{HausArnold2010,Kappel2016}.
+
+\subsection{Elevation-Adjusted Contrast, Orbit Fixed Effects, and Attenuation Calibration}
+\label{sec:calibration_methods}
+
+We adopt the explicit sign convention throughout this manuscript that positive contrast denotes higher emissivity on volcanic plains than on highland tesserae:
+\begin{equation}
+  C = \epsilon_{\mathrm{Plains}} - \epsilon_{\mathrm{Tesserae}}.
+  \label{eq:sign_conv}
+\end{equation}
+For the pooled 3-orbit sample, we fit the elevation-adjusted linear regression over common elevation support:
+\begin{equation}
+  \hat{\epsilon}_i = \alpha + B G_i + \beta_z z_i + u_i,
+  \label{eq:ols_pooled}
+\end{equation}
+where $G_i = 1$ for Regional Volcanic Plains and $G_i = 0$ for Highland Tesserae, $z_i$ is Magellan altitude (km), and $B$ is the raw (attenuated) retrieved contrast. For the multi-orbit dataset ($K = 10$ or $K = 8$ cubes), we extend Eq.~\eqref{eq:ols_pooled} with orbit-specific intercepts $\gamma_{o(i)}$ (Orbit-FE):
+\begin{equation}
+  \hat{\epsilon}_i = \gamma_{o(i)} + B_{\mathrm{FE}} G_i + \beta_z z_i + u_i.
+  \label{eq:orbit_fe}
+\end{equation}
+
+Because optimal estimation with regularized priors compresses $B$ toward zero, we calibrate the linear transfer relation using a synthetic Monte Carlo ensemble ($R_{\mathrm{cal}} = 800$ calibration realizations spanning $\Delta_{\mathrm{true}} \in [-0.08, +0.08]$ with spatially correlated cloud noise at correlation length $L_{\mathrm{corr}} = 300$\,km):
+\begin{equation}
+  \mathbb{E}[\hat{B} \mid \Delta_{\mathrm{true}}] = a + b\,\Delta_{\mathrm{true}}.
+  \label{eq:route_a_linear}
+\end{equation}
+Inverting the fitted calibration parameters $(\hat{a}, \hat{b})$ with covariance $\hat{\mathbf{\Sigma}}_{ab}$ yields the de-attenuated contrast estimator and Delta-method variance:
+\begin{align}
+  \hat{\Delta}_{\mathrm{corr}} &= \frac{\hat{B} - \hat{a}}{\hat{b}}, \label{eq:delta_corr} \\
+  \mathrm{Var}(\hat{\Delta}_{\mathrm{corr}}) &= \frac{1}{\hat{b}^2}\!\left[\mathrm{Var}(\hat{B}) + \mathrm{Var}(\hat{a}) + \hat{\Delta}_{\mathrm{corr}}^2\,\mathrm{Var}(\hat{b}) + 2\hat{\Delta}_{\mathrm{corr}}\,\mathrm{Cov}(\hat{a}, \hat{b})\right]. \label{eq:delta_var}
+\end{align}
+Nonlinearity is tested by adding a quadratic term $c\,\Delta_{\mathrm{true}}^2$ to Eq.~\eqref{eq:route_a_linear}. An independent validation ensemble ($R_{\mathrm{val}} = 800$ realizations across 8 grid points with base emissivities $0.75$ and $0.85$ and $\Delta_{\mathrm{true}} \in \{-0.06, 0.00, +0.03, +0.06\}$) evaluates empirical $95\%$ confidence interval coverage and median bias.
+
+\subsection{Spatial HAC and Rademacher Wild-Cluster Bootstrap Inference}
+\label{sec:inference}
+
+Because atmospheric multiple scattering blurs radiance across $\sim 100$\,km \citep{Moroz2002}, adjacent VIRTIS-M-IR footprints (minimum spacing $18.5$\,km in our 3-orbit sample) are not statistically independent. We compute spatial heteroskedasticity- and autocorrelation-consistent (HAC) covariance estimators \citep{Conley1999} using a Gaussian/Bartlett spatial kernel tied to the $100$\,km blurring scale, and cross-check against Moran's $I$ and Dutilleul/Clifford effective sample sizes ($N_{\mathrm{eff}}$).
+
+With a small number of observing orbits ($K = 10$ or $K = 8$), asymptotic cluster-robust variance estimators (CR1) can under-reject or over-reject. Following \citet{Cameron2008}, we therefore compute both Monte Carlo ($B_{\mathrm{draw}} = 10{,}000$) and \emph{exact complete-enumeration} Rademacher wild-cluster bootstraps (WCB; $2^{10} = 1{,}024$ sign vectors for 10 cubes and $2^8 = 256$ for 8 cubes), assigning weight $w_o \in \{-1, +1\}$ uniformly per orbit to null-restricted Orbit-FE residuals and comparing both studentized ($p_t$) and unstudentized ($p_b$) two-sided $p$-values directly against Conley HAC.
+
+% ============================================================================
+\section{Results}
+\label{sec:results}
+% ============================================================================
+
+\subsection{Route A Calibration, Cross-Model Validation, and Prior Sensitivity}
+\label{sec:results_cal}
+
+Across $R_{\mathrm{cal}} = 800$ synthetic realizations under the converged sparse fixed-point solver ($s_0 = 0.3254$, widened $[0.30, 1.00]$ surrogate grid), the linear transfer function yields intercept $\hat{a} = -0.00142 \pm 0.00093$ and attenuation slope $\hat{b} = 0.464 \pm 0.021$ ($\mathrm{Cov}(\hat{a}, \hat{b}) = -3.18 \times 10^{-6}$), corresponding to $53.6\%$ amplitude attenuation of true geological contrasts by regularized inversion. The quadratic linearity diagnostic gives $\hat{c} = -1.11 \pm 0.57$ ($t = -1.94$, $p = 0.053$), indicating mild high-amplitude curvature that does not reject the linear calibration at the $5\%$ level. Across $R_{\mathrm{val}} = 800$ independent validation datasets, empirical $95\%$ interval coverage averages $94.4\%$ (ranging from $91.0\%$ to $97.0\%$ across all 8 true-contrast/base-emissivity grid points), with median bias $-0.00062$ and median interval width $0.213$.
+
+To break forward-model circularity, we generate synthetic ``Nature'' radiances using the alternative CO$_2$ continuum parameterization of \citet{Fedorova2015} while keeping the retrieval forward model and frozen calibration $(\hat{a}, \hat{b})$ fixed to \citet{Bezard2011}. Note that \citet{Bezard2011} and \citet{Fedorova2015} share identical continuum coefficients at $1.02\,\mu$m ($0.50 \times 10^{-9}\,\mathrm{cm^{-1}\,amagat^{-2}}$, column $\tau = 0.460$) and $1.74\,\mu$m ($5.50 \times 10^{-9}$, $\tau = 5.065$), differing substantially at $1.10\,\mu$m ($0.414$ vs.\ $0.645$, $-36\%$) and $1.18\,\mu$m ($0.368$ vs.\ $0.645$, $-43\%$). To probe genuine $1.02\,\mu$m opacity mismatch directly, we also scale the Nature $1.02\,\mu$m continuum by $0.80\times$ and $1.25\times$ ($200$ realizations each; Table~\ref{tab:cross_model_sens}). At $1.00\times$, $0.80\times$, and $1.25\times$, applying the frozen \citet{Bezard2011} calibration maintains conservative $95\%$ coverage of $97.0\%$, $96.0\%$, and $95.0\%$, respectively, with small median biases ($+0.0018$, $+0.0053$, and $-0.0078$).
+
+Table~\ref{tab:cross_model_sens} also reports a 9-point sensitivity sweep of the calibration slope $\hat{b}$ ($200$ datasets per configuration) across prior emissivity $\epsilon_{\mathrm{prior}} \in \{0.75, 0.80, 0.85\}$, cloud-noise amplitude $\sigma_{\mathrm{cloud}} \in \{0.04, 0.06, 0.10\}$, and spatial correlation length $L_{\mathrm{corr}} \in \{150, 300, 500\}$\,km. The slope $\hat{b}$ varies weakly with $\epsilon_{\mathrm{prior}}$ ($0.431$--$0.466$) and $L_{\mathrm{corr}}$ ($0.409$--$0.468$), while decreasing monotonically as expected with increasing cloud variability $\sigma_{\mathrm{cloud}}$ ($0.504$ at $0.04$ to $0.380$ at $0.10$), since larger cloud uncertainty downweights the $1.02\,\mu$m data relative to the prior.
+
+\begin{table}[htbp]
+\centering
+\caption{Cross-model CO$_2$ continuum mismatch validation (\citealt{Fedorova2015} synthetic Nature inverted with \citealt{Bezard2011} retrieval and frozen nominal calibration $\hat{a} = -0.00142, \hat{b} = 0.464$) and 9-point prior/cloud sensitivity sweep of $\hat{b}$ ($200$ synthetic realizations per row).}
+\label{tab:cross_model_sens}
+\small
+\begin{tabular}{lcccc}
+\toprule
+Experiment / Setting & $\hat{a}$ & $\hat{b} \pm \mathrm{SE}$ & Atten.\ (\%) & Frozen-Cal.\ Cov.\ (Bias) \\
+\midrule
+\multicolumn{5}{l}{\emph{Cross-model continuum mismatch (Fedorova 2015 $\to$ B\'ezard 2011)}} \\
+$1.00\times$ nominal ($1.02\,\mu$m) & $-0.0020$ & $0.474 \pm 0.039$ & 52.6 & $97.0\%$ ($+0.0018$) \\
+$0.80\times$ ($1.02\,\mu$m $\tau$) & $-0.0002$ & $0.394 \pm 0.038$ & 60.6 & $96.0\%$ ($+0.0053$) \\
+$1.25\times$ ($1.02\,\mu$m $\tau$) & $-0.0062$ & $0.498 \pm 0.042$ & 50.2 & $95.0\%$ ($-0.0078$) \\
+\midrule
+\multicolumn{5}{l}{\emph{Prior emissivity sweep ($\sigma_{\mathrm{cloud}}=0.08$, $L_{\mathrm{corr}}=300$\,km)}} \\
+$\epsilon_{\mathrm{prior}} = 0.75$ & $-0.0013$ & $0.431 \pm 0.036$ & 57.0 & --- \\
+$\epsilon_{\mathrm{prior}} = 0.80$ & $-0.0021$ & $0.466 \pm 0.038$ & 53.4 & --- \\
+$\epsilon_{\mathrm{prior}} = 0.85$ & $-0.0013$ & $0.453 \pm 0.040$ & 54.7 & --- \\
+\midrule
+\multicolumn{5}{l}{\emph{Cloud-noise amplitude sweep ($\epsilon_{\mathrm{prior}}=0.85$, $L_{\mathrm{corr}}=300$\,km)}} \\
+$\sigma_{\mathrm{cloud}} = 0.04$ & $-0.0007$ & $0.504 \pm 0.040$ & 49.6 & --- \\
+$\sigma_{\mathrm{cloud}} = 0.06$ & $-0.0043$ & $0.434 \pm 0.042$ & 56.6 & --- \\
+$\sigma_{\mathrm{cloud}} = 0.10$ & $-0.0004$ & $0.380 \pm 0.042$ & 62.0 & --- \\
+\midrule
+\multicolumn{5}{l}{\emph{Spatial correlation length sweep ($\epsilon_{\mathrm{prior}}=0.85$, $\sigma_{\mathrm{cloud}}=0.08$)}} \\
+$L_{\mathrm{corr}} = 150$\,km & $+0.0013$ & $0.440 \pm 0.039$ & 56.0 & --- \\
+$L_{\mathrm{corr}} = 300$\,km & $-0.0017$ & $0.409 \pm 0.041$ & 59.1 & --- \\
+$L_{\mathrm{corr}} = 500$\,km & $-0.0032$ & $0.468 \pm 0.040$ & 53.2 & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Observational Themis Regio Contrasts and Cautionary $1.74\,\mu$m Diagnostic}
+\label{sec:results_obs}
+
+Table~\ref{tab:obs_contrasts} compiles the primary converged observational Plains$-$Tesserae contrasts across all model specifications, and Figure~\ref{fig:nit_compare} compares the converged sparse fixed-point pipeline against the superseded low-iteration ($n_{\mathrm{it}}=2$) baseline.
+
+\begin{table}[htbp]
+\centering
+\caption{Converged observational Plains$-$Tesserae emissivity contrasts ($C = \epsilon_{\mathrm{Plains}} - \epsilon_{\mathrm{Tesserae}}$) over Themis Regio common elevation support ($0.52$--$1.84$\,km). Calibrated contrasts apply $\hat{a} = -0.00142$, $\hat{b} = 0.464$. Rademacher WCB reports exact complete-enumeration studentized ($p_t$) and unstudentized ($p_b$) null $p$-values ($2^{10}=1{,}024$ for 10 cubes; $2^8=256$ for 8 cubes).}
+\label{tab:obs_contrasts}
+\small
+\begin{tabular}{lccccccc}
+\toprule
+Model & $N$ (P/T) & Raw $B$ & $s_{\mathrm{res}}$ & $\hat{\Delta}_{\mathrm{corr}} \pm \mathrm{SE}_{\mathrm{HAC}}$ & HAC 95\% CI & $p_{\mathrm{HAC}}$ & WCB ($p_t / p_b$) \\
+\midrule
+3-orbit $1.02\,\mu$m OE & 137 (96/41) & $+0.0178$ & --- & $+0.0414 \pm 0.0140$ & $[+0.0141, +0.0688]$ & --- & --- \\
+10-cube Pooled & 152 (110/42) & $+0.0118$ & 0.0355 & $+0.0284 \pm 0.0167$ & $[-0.0044, +0.0612]$ & 0.090 & --- \\
+10-cube Orbit-FE & 152 (110/42) & $+0.0132$ & 0.0217 & $+0.0314 \pm 0.0076$ & $[+0.0166, +0.0462]$ & $3.14\times 10^{-5}$ & 0.086 / 0.070 \\
+8-cube Clean FE$^\dagger$ & 149 (107/42) & $+0.0121$ & 0.0217 & $+0.0292 \pm 0.0074$ & $[+0.0147, +0.0437]$ & $8.13\times 10^{-5}$ & 0.109 / 0.125 \\
+\bottomrule
+\multicolumn{8}{l}{\footnotesize $^\dagger$Excludes \texttt{VI0110\_01} and \texttt{VI0111\_01}. Unsequential 3-orbit Delta-method SE $= 0.0155$, 95\% CI $[+0.0110, +0.0719]$.} \\
+\multicolumn{8}{l}{\footnotesize MC WCB ($10{,}000$ draws): 10-cube $p_t = 0.086$, unrestricted $\hat{\Delta}_{\mathrm{corr}}$ CI $[+0.0166, +0.0469]$; 8-cube $p_t = 0.107$, CI $[+0.0157, +0.0430]$.} \\
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig_nit100_vs_nit2_comparison.png}
+\caption{Comparison of the superseded low-iteration ($n_{\mathrm{it}} = 2$, $N = 89/104$) baseline against the converged multiple-scattering pipeline ($N = 137/152$, $s_0 = 0.3254$, exact sparse fixed-point solver). (a) Route A calibration slope $\hat{b}$, implied attenuation ($1-\hat{b}$), and independent validation $95\%$ CI coverage ($0.951$ vs.\ $0.944$). (b) Calibrated Plains$-$Tesserae contrasts ($95\%$ confidence intervals): upgrading to converged multiple scattering tightens the clean unsequential $1.02\,\mu$m 3-orbit contrast to $+0.0414 \pm 0.0140$ (HAC) and shifts the 10-cube Orbit-FE contrast from $+0.0585 \pm 0.0102$ to $+0.0314 \pm 0.0076$.}
+\label{fig:nit_compare}
+\end{figure}
+
+Three findings stand out from Table~\ref{tab:obs_contrasts}:
+\begin{enumerate}
+  \item \textbf{Physical realism and convergence.} Unsequential $1.02\,\mu$m optimal estimation yields Plains median $\epsilon_{1.02} = 0.851$ ($[0.812, 1.000]$) and Tesserae median $0.836$ ($[0.816, 0.913]$) with zero lower-bound clipping (and only $1$ footprint at $1.000$). Calibrated 3-orbit contrast is $+0.0414 \pm 0.0140$ (HAC 95\% CI $[+0.0141, +0.0688]$; Delta-method SE $= 0.0155$, CI $[+0.0110, +0.0719]$).
+  \item \textbf{Orbit-FE variance reduction and outlier robustness.} Pooling all 10 cubes yields an insignificant contrast ($+0.0284 \pm 0.0167$, $p_{\mathrm{HAC}} = 0.090$) due to inter-orbit residual variance ($s_{\mathrm{res}} = 0.0355$). Adding orbit fixed effects reduces $s_{\mathrm{res}}$ by $38.8\%$ (to $0.0217$), producing $\hat{\Delta}_{\mathrm{corr, FE}} = +0.0314 \pm 0.0076$ ($\beta_z = -0.0082\,\mathrm{km^{-1}}$, $p_{\mathrm{HAC}} = 3.14 \times 10^{-5}$). Dropping the two smallest single-unit cubes (\texttt{VI0110\_01} and \texttt{VI0111\_01}) leaves the estimate virtually unchanged at $+0.0292 \pm 0.0074$ ($\beta_z = -0.0107\,\mathrm{km^{-1}}$, $p_{\mathrm{HAC}} = 8.13 \times 10^{-5}$), showing that neither cube drives the result.
+  \item \textbf{HAC versus small-cluster wild-cluster bootstrap inference.} We report a key statistical caveat transparently. Whereas Conley spatial HAC (assuming $100$\,km spatial decay across footprints) yields small $p$-values ($3.14 \times 10^{-5}$ and $8.13 \times 10^{-5}$), cluster-robust standard errors grouped strictly by orbit are slightly larger (CR1 SE $= 0.00387$ for 10 cubes, $t = 3.40$; $0.00342$ for 8 cubes, $t = 3.54$ on raw $B_{\mathrm{FE}}$), and exact Rademacher WCB null $p$-values rise to $p_t = 0.086$ ($p_b = 0.070$) for 10 cubes and $p_t = 0.109$ ($p_b = 0.125$) for 8 cubes. Notice that \texttt{VI0112\_01} alone accounts for $89/152$ ($58.6\%$) of the support footprints and $32/42$ ($76.2\%$) of the tesserae footprints; under $K = 8$--$10$ unbalanced orbit clusters, null-imposed WCB tests have substantially lower power than footprint-level HAC. Thus, the point estimate ($+0.029$ to $+0.031$) is robust and consistent with the 3-orbit OE estimate ($+0.041$), while formal orbit-clustered significance sits near the $p \approx 0.07$--$0.11$ boundary and awaits denser multi-orbit sampling.
+\end{enumerate}
+
+\paragraph{Cautionary Diagnostic: Raw Un-Detrended $1.74\,\mu$m Sequential Prior.}
+Applying a naive, un-detrended $1.74\,\mu$m sequential heuristic prior ($\ln s_{\mathrm{prior}} = -\ln(I_{1.74}/\bar{I}_{1.74})/1.5$) to the same $N = 137$ footprints collapses into an unphysical raw contrast $B = +0.355$ ($\hat{\Delta}_{\mathrm{corr}} = +0.769 \pm 0.077$, Plains median $\epsilon_{\mathrm{seq}} = 0.942$ vs.\ Tesserae $0.481$, with $17$ footprints clipped at $1.000$; spatial Moran's $I = 0.318$, $z = 3.65$, $p = 2.6 \times 10^{-4}$, Dutilleul $N_{\mathrm{eff}} = 117.3$, Clifford $N_{\mathrm{eff}} = 88.8$). Diagnostics rule out a bad-channel detector artifact because the narrow band and local peak radiances track tightly ($r(\ln I_{1.74,\mathrm{band}}, \ln I_{1.74,\mathrm{peak}}) = +0.995$). Instead, the failure is physical--geometric: within the $N = 137$ sample, Plains footprints sit $18^\circ$ poleward of Tesserae (median $60.6^\circ$S vs.\ $42.5^\circ$S), straddling the southern cold-collar cloud transition. Consequently, with latitude signed northward (negative in the Southern Hemisphere), $I_{1.74}$ increases equatorward ($r(\ln I_{1.74}, \mathrm{lat}) = +0.80$; median peak $0.091$ on Plains vs.\ $0.163$ on Tesserae), whereas $I_{1.02}$ varies in the \emph{opposite} direction ($r(\ln I_{1.02}, \mathrm{lat}) = -0.77$; $r(\ln I_{1.74}, \ln I_{1.02}) = -0.52$). The raw heuristic therefore misattributes an $18^\circ$ latitude/cold-collar gradient to a $+0.358$ offset in $\ln s_{\mathrm{cloud}}$, creating a spurious $+0.77$ emissivity jump. Simple single-number $1.74\,\mu$m de-clouding ratios must therefore not be applied across wide latitude spans without explicit latitudinal or orbit-level detrending.
+
+\subsection{External Validation Benchmarks}
+\label{sec:ext_benchmarks}
+
+\subsubsection{Haus et al.\ (2014) 16-Stream Radiative-Transfer Benchmark}
+
+To verify our forward model externally against published Venus nightside spectra, we evaluate the nominal VIRA-1985 atmosphere ($z_s = 0$\,km, $T_{\mathrm{surf}} = 735.3$\,K, $\epsilon = 0.80$) at $N = 16$ streams ($n_{g1} = 8$, $n_{\mathrm{it}} = 400$, $\Delta\tau_{\max} = 0.50$, \texttt{cloud\_scale = 0.50}) across the $1.02$, $1.10$, $1.18$, $1.74$, and $2.30\,\mu$m windows for emission angles $e = 0^\circ$ and $30^\circ$, together with independent $\pm 20\%$ perturbations to cloud Mode~$2'$ and Mode~$3$ \citep{Haus2014}. Table~\ref{tab:haus2014} and Figure~\ref{fig:haus2014} report the resulting peak radiances, optical depths, limb-darkening factors, and sensitivities. Nominal nadir radiances climb smoothly from $0.0387\,\mathrm{W\,m^{-2}\,sr^{-1}\,\mu m^{-1}}$ at $1.02\,\mu$m to $0.4261$ at $1.74\,\mu$m (ratio $1.74/1.02 = 11.02$ at both $0^\circ$ and $30^\circ$), then fall to $0.0289$ at $2.30\,\mu$m under an extended continuum estimate ($k_{\mathrm{cont}} = 1.36 \times 10^{-8}\,\mathrm{cm^{-1}\,amagat^{-2}}$). As expected from particle size and Mie cross sections, Mode~$3$ dominates cloud-opacity sensitivity across all windows---driving $-8.0\%/+9.4\%$ at $1.02\,\mu$m, $-24.0\%/+33.3\%$ at $1.74\,\mu$m, and $-53.3\%/+120.9\%$ at $2.30\,\mu$m for $\pm 20\%$ density changes---roughly $2.5\times$--$4\times$ larger than Mode~$2'$ perturbations ($-3.0\%/+3.8\%$ at $1.02\,\mu$m; $-7.3\%/+9.8\%$ at $1.74\,\mu$m; $-17.5\%/+24.0\%$ at $2.30\,\mu$m). These magnitudes reproduce the qualitative and quantitative window hierarchy of \citet{Haus2014} within the stated continuum-only (no line-wing) configuration.
+
+\begin{table}[htbp]
+\centering
+\caption{External 16-stream radiative-transfer benchmark against \citet{Haus2014} on nominal VIRA-1985 ($z_s = 0$\,km, $T_{\mathrm{surf}} = 735.3$\,K, $\epsilon = 0.80$, $n_{g1}=8$, $n_{\mathrm{it}}=400$, \texttt{cloud\_scale = 0.50}). Radiances are in $\mathrm{W\,m^{-2}\,sr^{-1}\,\mu m^{-1}}$; sensitivities are percentage radiance changes at $e = 0^\circ$.}
+\label{tab:haus2014}
+\small
+\begin{tabular}{lccccccc}
+\toprule
+Window & $\tau_{\mathrm{tot}}$ & $\tau_{\mathrm{gas}}$ & $I(e=0^\circ)$ & $I(e=30^\circ)$ & $I_{30}/I_0$ & Mode $2'$ ($\pm 20\%$) & Mode $3$ ($\pm 20\%$) \\
+\midrule
+$1.02\,\mu$m & 37.84 & 0.460 & 0.0387 & 0.0355 & 0.919 & $-3.0\% / +3.8\%$ & $-8.0\% / +9.4\%$ \\
+$1.10\,\mu$m & 37.62 & 0.645 & 0.0905 & 0.0832 & 0.919 & $-2.9\% / +3.7\%$ & $-8.4\% / +9.8\%$ \\
+$1.18\,\mu$m & 37.48 & 0.645 & 0.2083 & 0.1914 & 0.919 & $-3.3\% / +4.1\%$ & $-8.4\% / +9.8\%$ \\
+$1.74\,\mu$m & 44.72 & 5.064 & 0.4261 & 0.3913 & 0.918 & $-7.3\% / +9.8\%$ & $-24.0\% / +33.3\%$ \\
+$2.30\,\mu$m$^*$ & 57.50 & 12.52 & 0.0289 & 0.0264 & 0.913 & $-17.5\% / +24.0\%$ & $-53.3\% / +120.9\%$ \\
+\bottomrule
+\multicolumn{8}{l}{\footnotesize $^*$Extended continuum estimate ($k_{\mathrm{cont}} = 1.36\times 10^{-8}\,\mathrm{cm^{-1}\,amagat^{-2}}$); nominal $1.74/1.02\,\mu$m ratio $= 11.02$ at $e = 0^\circ$ and $30^\circ$.} \\
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig_haus2014_benchmark.png}
+\caption{External 16-stream radiative-transfer benchmark against \citet{Haus2014} on nominal VIRA-1985 ($T_{\mathrm{surf}} = 735.3$\,K, $\epsilon = 0.80$, $n_{\mathrm{it}}=400$, \texttt{cloud\_scale = 0.50}). (a) Nominal window peak radiances at $e = 0^\circ$ and $30^\circ$ with $\pm 20\%$ Mode~$2'$/Mode~$3$ envelopes compared against typical literature VIRTIS-M ranges. (b) Nadir fractional sensitivity to independent $\pm 20\%$ perturbations in Mode~$2'$ and Mode~$3$. (c) Limb-darkening ratio $I(30^\circ)/I(0^\circ)$ across all five windows.}
+\label{fig:haus2014}
+\end{figure}
+
+\subsubsection{Mueller et al.\ (2019) 10-Cube Empirical Detrending Benchmark}
+
+We replicate the empirical workflow of \citet{Mueller2019} on the same 10 Themis Regio cubes ($N = 2{,}668$ spectra at stride~10), applying per-pixel dark-band straylight subtraction ($1.05, 1.22, 1.36, 1.88\,\mu$m), log-linear cloud/emission-angle regression against $I_{1.74}$, baseline emissivity $0.85$, and empirical emissivity-versus-elevation trend fits ($\partial \epsilon / \partial z$) prior to unit comparison over common support ($0.52$--$1.84$\,km; $N = 733$--$737$). Table~\ref{tab:mueller2019} and Figure~\ref{fig:mueller2019} summarize the results across $1.02$, $1.10$, and $1.18\,\mu$m.
+
+Two diagnostic patterns emerge clearly. First, all three windows exhibit significant negative empirical topography trends ($\partial \epsilon / \partial z = -0.050 \pm 0.005$ to $-0.031 \pm 0.004\,\mathrm{km^{-1}}$ pooled; $-0.070 \pm 0.006$ to $-0.022 \pm 0.004\,\mathrm{km^{-1}}$ with Orbit-FE), closely paralleling the well-known apparent elevation-dependent emissivity gradient reported by \citet{Mueller2019} and \citet{Kappel2016}. Second, the two-step empirical workflow (regressing out $I_{1.74}$ and $\sec e$ \emph{before} conditioning on orbit and topography) yields slightly \emph{negative} Plains$-$Tesserae contrasts ($-0.035$ to $-0.017$ pooled; $-0.019$ to $-0.012$ with Orbit-FE). However, fitting the \emph{joint} log-linear Orbit-FE specification (simultaneously controlling for $\ln I_{1.74}$, $\sec e$, elevation, and orbit fixed effects) flips the contrast sign to \emph{positive} in every single window: $+0.012 \pm 0.016$ at $1.02\,\mu$m ($p = 0.44$), $+0.010 \pm 0.013$ at $1.10\,\mu$m ($p = 0.43$), and $+0.0125 \pm 0.0062$ at $1.18\,\mu$m ($p = 0.045$, 95\% CI $[+0.0003, +0.0247]$). Because these empirical contrasts are \emph{uncalibrated} for attenuation, scaling them by an illustrative $1/\hat{b} \approx 2.2\times$ factor brings them into qualitative agreement ($+0.022$--$+0.028$) with our converged radiative-transfer Orbit-FE estimate ($+0.0314 \pm 0.0076$). This demonstrates why sequential two-step detrending of correlated atmospheric and topographic variables can induce sign reversals (omitted-variable bias / Frisch--Waugh attenuation), whereas joint orbit-controlled estimation recovers the same positive sign across all three $1\,\mu$m windows.
+
+\begin{table}[htbp]
+\centering
+\caption{Replication of the \citet{Mueller2019} empirical $1.74\,\mu$m cloud-correction and elevation-detrending benchmark across 10 Themis Regio cubes ($N = 2{,}668$ total; $733$--$737$ in common support $[0.52, 1.84]$\,km). All contrasts follow $C = \epsilon_{\mathrm{Plains}} - \epsilon_{\mathrm{Tesserae}}$ with spatial HAC SEs ($100$\,km kernel).}
+\label{tab:mueller2019}
+\small
+\begin{tabular}{lccccc}
+\toprule
+Window & Pooled $\partial\epsilon/\partial z$ & Orbit-FE $\partial\epsilon/\partial z$ & 2-Step Pooled $\Delta$ ($p$) & 2-Step Orbit-FE $\Delta$ ($p$) & Joint Log Orbit-FE $\Delta$ ($p$) \\
+\midrule
+$1.02\,\mu$m & $-0.050 \pm 0.005$ & $-0.070 \pm 0.006$ & $-0.035 \pm 0.012$ ($0.0047$) & $-0.012 \pm 0.009$ ($0.21$) & $+0.012 \pm 0.016$ ($0.44$) \\
+$1.10\,\mu$m & $-0.031 \pm 0.004$ & $-0.022 \pm 0.004$ & $-0.020 \pm 0.009$ ($0.031$)  & $-0.019 \pm 0.010$ ($0.052$) & $+0.010 \pm 0.013$ ($0.43$) \\
+$1.18\,\mu$m & $-0.033 \pm 0.003$ & $-0.027 \pm 0.003$ & $-0.017 \pm 0.005$ ($5.2\times 10^{-4}$) & $-0.014 \pm 0.005$ ($0.0038$) & $+0.0125 \pm 0.0062$ ($0.045$) \\
+\bottomrule
+\multicolumn{6}{l}{\footnotesize Orbit-FE residual SD reductions (2-step): $1.02\,\mu$m $-30.1\%$; $1.10\,\mu$m $-1.9\%$; $1.18\,\mu$m $-26.4\%$.} \\
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig_mueller2019_benchmark.png}
+\caption{Empirical \citet{Mueller2019} reproduction benchmark on 10 Themis Regio cubes ($N = 2{,}668$ spectra; stride~10). (a) $1.74\,\mu$m-corrected apparent emissivity vs.\ Magellan altitude and pooled linear trends $\partial\epsilon/\partial z$. (b) Trend-corrected $1.02\,\mu$m relative emissivity map with digitized \citet{IvanovHead2011} bounding polygons (south latitudes in $^\circ$S). (c) Common-support ($0.52$--$1.84$\,km) unit distributions. (d) Contrast comparison across 2-step pooled, 2-step Orbit-FE, and joint log Orbit-FE models showing sign reversal to positive contrasts in the joint specification relative to the converged sparse-solver 10-cube Orbit-FE result ($+0.0314 \pm 0.0076$, red band; Table~\ref{tab:obs_contrasts}).}
+\label{fig:mueller2019}
+\end{figure}
+
+\subsubsection{Comparison with the Kappel et al.\ (2015, 2016) Error Budget}
+
+Table~\ref{tab:kappel_budget} synthesizes how our dominant uncertainty sources map qualitatively and quantitatively onto the comprehensive MSR error budget established by \citet{Kappel2015,Kappel2016} for Themis Regio. Both analyses agree that absolute emissivity carries large systematic uncertainty from uncertain gas-continuum and aerosol priors, whereas \emph{relative unit contrasts} cancel common-mode biases effectively once inter-orbit atmospheric shifts and retrieval attenuation are properly modeled.
+
+\begin{table}[htbp]
+\centering
+\caption{Qualitative and quantitative comparison of surface-emissivity error sources between \citet{Kappel2015,Kappel2016} (MSR, relative renormalized maps) and this study (converged $1.02\,\mu$m OE + attenuation calibration + Orbit-FE).}
+\label{tab:kappel_budget}
+\small
+\begin{tabular}{p{3.4cm}p{4.8cm}p{4.8cm}}
+\toprule
+Error Component & \citet{Kappel2015,Kappel2016} (MSR) & This Study (Converged OE + Orbit-FE) \\
+\midrule
+Absolute emissivity offset & Large systematic bias from CO$_2$ continuum, $T(z)$, and cloud priors; motivates relative renormalization & Anchored via $s_0 = 0.3254$ to median VIRTIS radiance; conclusions restricted strictly to differential $\Delta\epsilon$ \\
+\addlinespace
+CO$_2$ continuum mismatch & Major contributor to absolute error; partially cancels in relative maps & Tested via \citet{Fedorova2015} vs.\ \citet{Bezard2011} ($0.80\times$--$1.25\times$): frozen-cal.\ cov.\ $95.0\%$--$97.0\%$ \\
+\addlinespace
+Inter-orbit cloud / calibration drift & Absorbed jointly by orbit-dependent atmospheric state vectors in MSR & Absorbed post-retrieval by Orbit-FE intercepts ($s_{\mathrm{res}}$ reduced $38.8\%$); WCB captures small-$K$ variance \\
+\addlinespace
+Regularization attenuation & Assessed via synthetic perturbed-map tests; damped amplitudes noted & Explicit linear calibration ($\hat{b} = 0.464 \pm 0.021$, $53.6\%$ attenuation); $94.4\%$ validation CI coverage \\
+\addlinespace
+Spatial correlation / blurring & $\sim 100$\,km Gaussian radiance blurring and equal-area binning & Conley spatial HAC ($100$\,km kernel), Moran's $I$ ($z = 3.65$), Dutilleul/Clifford $N_{\mathrm{eff}}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+\section{Discussion}
+\label{sec:discussion}
+% ============================================================================
+
+\subsection{Separating Statistical Contrast Detection from Mineralogic Non-Uniqueness}
+\label{sec:mineralogy}
+
+It is critical to separate two distinct inferential claims: (i) whether regional volcanic plains exhibit a higher $1.02\,\mu$m emissivity than neighboring highland tesserae over common elevation support, and (ii) what rock mineralogy or weathering state causes that contrast. On the statistical question, our converged pipeline produces mutually consistent positive point estimates across every well-specified model: $+0.0414 \pm 0.0140$ (3-orbit OE), $+0.0314 \pm 0.0076$ (10-cube Orbit-FE), $+0.0292 \pm 0.0074$ (8-cube clean Orbit-FE), and $+0.010$ to $+0.0125$ uncalibrated ($+0.022$--$+0.028$ scaled by $1/\hat{b}$) in the independent \citet{Mueller2019} joint log Orbit-FE benchmark across $1.02$--$1.18\,\mu$m. At the same time, exact Rademacher wild-cluster bootstrap tests ($p_t = 0.086$ for 10 cubes, $0.109$ for 8 cubes) caution that footprint-level HAC $p$-values ($\sim 10^{-5}$) overstate confidence when a single orbit (\texttt{VI0112\_01}) supplies more than three-quarters of the tesserae footprints. We therefore frame the multi-orbit contrast as a \emph{consistent, reproducible positive signal} whose cluster-level statistical certainty remains moderate pending broader multi-orbit coverage.
+
+On the geological question, a single-window differential contrast of $\Delta\epsilon_{1.02} \approx +0.031$--$+0.041$ is strictly \emph{non-unique} mineralogically. High-temperature laboratory measurements demonstrate that contrasts of $\sim 0.03$--$0.08$ near $1\,\mu$m can be produced equally by (a) bulk compositional differences between mafic volcanic plains (higher FeO, lower $1\,\mu$m emissivity in fresh glass vs.\ higher emissivity depending on crystallinity and iron oxidation) and potentially more felsic or anorthositic tesserae \citep{Gilmore2015,Dyar2020,Helbert2021}; (b) surface weathering and oxidation rinds (e.g., hematite/magnetite coating fresh basaltic olivine or pyroxene), which shift $1\,\mu$m emissivity systematically on geologically short timescales \citep{Helbert2013,Helbert2013b,Filiberto2020}; or (c) grain-size, porosity, and surface-roughness contrasts between smoother plains and intensely deformed tesserae \citep{Gilmore2023}. Single-window $1.02\,\mu$m contrasts therefore constrain \emph{unit heterogeneity} and bound the magnitude of surface change, but cannot uniquely distinguish felsic tesserae from weathered mafic crust without calibrated multi-window spectral slopes ($0.86$--$1.18\,\mu$m) and SAR roughness constraints.
+
+\subsection{Operational Recommendations for VERITAS (VEM) and EnVision (VenSpec-M)}
+\label{sec:missions}
+
+The failure modes and diagnostics uncovered in this study translate directly into actionable design and analysis priorities for NASA's VERITAS/VEM and ESA's EnVision/VenSpec-M emissivity mappers:
+\begin{enumerate}
+  \item \textbf{Enforce fully converged multiple-scattering forward models.} Operational lookup tables or surrogates used to retrieve subtle ($\sim 0.02$--$0.05$) emissivity contrasts must verify scattering convergence to $< 0.1\%$ in both radiance \emph{and} surface/cloud Jacobians; exact sparse fixed-point solvers eliminate truncation bias at negligible runtime cost.
+  \item \textbf{Calibrate inversion attenuation out-of-sample, including cross-model opacity mismatch.} Even with high-SNR dedicated filters, regularized retrievals damp true contrasts ($\sim 50\%$ attenuation here). Embedding synthetic calibration--validation ensembles with perturbed CO$_2$ continuum parameterizations and cloud variability priors should be a standard pipeline verification gate.
+  \item \textbf{Avoid un-detrended cloud-monitor priors across wide latitude spans.} Our $1.74\,\mu$m cautionary diagnostic shows that raw cloud-monitor ratios confound cold-collar/latitudinal structure with cloud opacity. Mission pipelines should use \emph{joint} multi-band or orbit-fixed-effects inversions that simultaneously model cloud optical depth, viewing geometry, latitude/thermal-structure variations, and elevation---taking advantage of VEM/VenSpec-M's dedicated cloud-monitoring channels alongside all five surface windows ($0.86$--$1.18\,\mu$m) to break single-window mineralogic non-uniqueness \citep{Helbert2021}.
+  \item \textbf{Report orbit-clustered uncertainty alongside spatial HAC.} Multi-pass repeat mapping by VERITAS and EnVision will dramatically increase the number of independent orbit clusters ($K \gg 10$) over highland tesserae, resolving the small-cluster power gap highlighted by our Rademacher WCB audit.
+\end{enumerate}
+
+% ============================================================================
+\section{Conclusions}
+\label{sec:conclusions}
+% ============================================================================
+
+We audited, upgraded, and benchmarked an open-source radiative-transfer and statistical inference pipeline for Venus nightside surface emissivity contrasts using 10 publicly available VIRTIS-M-IR cubes over Themis Regio. Our main conclusions are:
+\begin{enumerate}
+  \item Truncating Gauss--Seidel multiple scattering at low iteration counts ($n_{\mathrm{it}} = 2$--$10$) severely biases Jacobians, overpredicting $\partial\ln I_{1.02}/\partial\epsilon$ by $2.23\times$ and distorting $1.74\,\mu$m cloud selectivity by orders of magnitude. Replacing iterative sweeps with an exact sparse fixed-point solver achieves $8.15 \times 10^{-6}$ agreement with 400-iteration GSIT at $121\times$--$275\times$ speedup.
+  \item After re-tuning the $1.02\,\mu$m aerosol scale ($0.3254$) to the median observed radiance, multi-footprint Jacobians across all $N = 137$ common-support footprints confirm strong single-window collinearity ($\theta = 162.94^\circ$), broken cleanly by adding $1.74\,\mu$m ($\theta = 113.42^\circ$, $|J_c/J_\epsilon| = 1{,}096$).
+  \item Synthetic attenuation calibration recovers $\hat{b} = 0.464 \pm 0.021$ ($53.6\%$ attenuation) with $94.4\%$ validation $95\%$ CI coverage, remaining robust under cross-model \citet{Fedorova2015}--\citet{Bezard2011} continuum mismatch ($95.0\%$--$97.0\%$ coverage) and across a 9-point prior/cloud sensitivity sweep ($\hat{b} = 0.380$--$0.504$).
+  \item Over common elevation support ($0.52$--$1.84$\,km), Plains$-$Tesserae contrasts are consistently positive across unsequential $1.02\,\mu$m OE ($+0.0414 \pm 0.0140$), 10-cube Orbit-FE ($+0.0314 \pm 0.0076$, $p_{\mathrm{HAC}} = 3.14 \times 10^{-5}$, exact WCB $p_t = 0.086$), and 8-cube clean Orbit-FE ($+0.0292 \pm 0.0074$, $p_{\mathrm{HAC}} = 8.13 \times 10^{-5}$, exact WCB $p_t = 0.109$). By contrast, a raw un-detrended $1.74\,\mu$m prior fails ($+0.769$) by misattributing an $18^\circ$ latitude/cold-collar gradient to cloud opacity.
+  \item External benchmarks against \citet{Haus2014} and \citet{Mueller2019} reproduce published cloud-mode sensitivities and elevation trends, showing that joint orbit-controlled detrending flips apparent 2-step negative contrasts to positive values across $1.02$, $1.10$, and $1.18\,\mu$m.
+\end{enumerate}
+Resolving the remaining small-cluster statistical uncertainty and mineralogic non-uniqueness will be a primary payoff of repeat, multi-window observations from VERITAS/VEM and EnVision/VenSpec-M.
+
+% ============================================================================
+\section*{CRediT authorship contribution statement}
+% ============================================================================
+\textbf{Summit Bikram Nayak:} Conceptualization, Methodology, Software, Validation, Formal analysis, Investigation, Data curation, Writing -- original draft, Writing -- review \& editing, Visualization. \textbf{Pradeep Baisakh:} Supervision, Methodology, Writing -- review \& editing. \textbf{Guneshwar Thangjam:} Supervision, Planetary geology interpretation, Writing -- review \& editing.
+
+\section*{Declaration of competing interest}
+The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+\section*{Acknowledgments}
+We thank the ESA Planetary Science Archive (PSA) and the VIRTIS/Venus Express team for making calibrated \texttt{.CAL} and \texttt{.GEO} data cubes publicly accessible via EPN-TAP, and the USGS Astrogeology Science Center for the global Magellan radar topography mosaic. We also acknowledge the open-source Python scientific stack and the reference GSIT implementation of \citet{Korkin2022CPC}. %% [verify funding/grant numbers if applicable prior to submission]
+
+\section*{Data and code availability}
+All VIRTIS-M-IR nightside cubes (\texttt{VI0106\_01}, \texttt{VI0107\_01}, \texttt{VI0110\_01}--\texttt{VI0117\_01}) are publicly available via the ESA PSA EPN-TAP service (\url{https://psa.esa.int/psa-tap/data}). Magellan topography (\texttt{Venus\_Magellan\_Topography\_Global\_4641m\_v02.tif}) is publicly distributed by the USGS Astrogeology Science Center. The complete radiative-transfer engine, sparse fixed-point solver, scripted PSA downloader, calibration/validation ensembles, benchmark scripts, and numerical JSON summaries are archived at \url{https://github.com/summit-nayak/VEx-VIRTIS-RTM} (Zenodo archival DOI: \texttt{[to be assigned upon acceptance]}).
+
+% ============================================================================
+\appendix
+\section{Forward-Model Verification}
+\label{app:verification}
+% ============================================================================
+
+To separate standard radiative-transfer verification from our scientific findings in the main text, we summarize the regression and physical-plausibility checks performed on the forward model prior to the Themis Regio study. All modules are covered by automated unit and benchmark tests in the companion repository:
+\begin{enumerate}
+  \item \textbf{Discrete-ordinates solver verification.} The azimuthally symmetric thermal discrete-ordinates core was verified against the Rayleigh-scattering and aerosol-over-Lambertian-surface benchmarks and multilayer test cases of \citet{Korkin2022CPC} prior to coupling thermal emission and Venus cloud layers.
+  \item \textbf{Continuum and collision-induced absorption (CIA).} Window continuum opacities follow \citet{Bezard2011} in the primary retrieval and \citet{Fedorova2015} in cross-model mismatch checks; line-wing and high-temperature CO$_2$ spectroscopic utilities interface with HITEMP metadata \citep{Hargreaves2025} and sub-Lorentzian far-wing shapes. Standard CIA and density-squared scaling ablations verify monotonic brightness-temperature depression with decreasing altitude.
+  \item \textbf{H$_2$O and minor-gas opacity.} Sub-cloud water vapor sensitivity checks confirm weak direct perturbation at $1.02\,\mu$m relative to $1.18\,\mu$m and stronger minor-gas interference longward of $2.2\,\mu$m, supporting exclusion of the $2.30\,\mu$m window from the continuum-only inversion.
+  \item \textbf{Mie H$_2$SO$_4$ cloud optical properties.} Four-mode log-normal size distributions \citep{Haus2013,Haus2014} coupled with $75\%$ H$_2$SO$_4$ optical constants \citep{PalmerWilliams1975} reproduce expected single-scattering albedos ($\omega_0 \approx 0.999$ near $1\,\mu$m, decreasing toward $1.74$ and $2.30\,\mu$m) and asymmetry factors.
+  \item \textbf{Spectral response function (SRF) convolution.} Window-averaged radiances and continuum benchmarks were checked for consistency with VIRTIS-M-IR bandpass sampling ($\sim 9.5$--$12$\,nm spectral step), ensuring negligible channel-centering mismatch relative to cloud-opacity uncertainty.
+  \item \textbf{Exact sparse fixed-point consistency.} As documented in Section~\ref{sec:rtm_physics}, the sparse linear solver matches explicit 400-iteration GSIT to $8.15 \times 10^{-6}$ fractional accuracy across observed emission angles while accelerating Monte Carlo ensembles by two orders of magnitude.
+\end{enumerate}
+
+% ============================================================================
+\bibliographystyle{elsarticle-harv}
+\bibliography{references}
+
+\end{document}
