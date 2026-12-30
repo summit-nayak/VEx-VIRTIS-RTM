@@ -3,7 +3,7 @@
 
 Executes the complete converged multiple-scattering 1.02 um retrieval and
 statistical validation pipeline on this cloud VM using the exact sparse
-fixed-point solver (matching GSIT nit=100 to 2.7e-7 at cloud_scale=0.105):
+fixed-point solver (exact nit -> inf; 8.2e-6 vs GSIT nit=400 at cloud_scale=0.3254):
 
   1. 1.02 um OE retrievals across all 10 VIRTIS-M-IR cubes (514 footprints,
      including the 466 3-orbit T420 footprints) at nit=100, ng1=4, dtau_max=0.30.
@@ -704,6 +704,8 @@ def main() -> int:
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "task": "T500 (Route A converged nit=100)",
         "nit": NIT_TARGET,
+        "aerosol_scale_102": float(WINDOW_CONFIGS["1.02um"].default_aerosol_scale),
+        "surrogate_eps_grid": [float(v) for v in surrogates[0].eps_grid],
         "calibration": {
             "num_datasets": int(len(cal_b)),
             "a_hat": a_hat,
@@ -728,6 +730,13 @@ def main() -> int:
             "n_plains": n_p3,
             "n_tesserae": n_t3,
             "estimator": "sequential_1.74um_prior",
+            "eps_seq_min": float(np.min(obs_eps_seq_3)),
+            "eps_seq_p05": float(np.percentile(obs_eps_seq_3, 5)),
+            "eps_seq_median": float(np.median(obs_eps_seq_3)),
+            "eps_seq_p95": float(np.percentile(obs_eps_seq_3, 95)),
+            "eps_seq_max": float(np.max(obs_eps_seq_3)),
+            "n_oob_low_0.30": int(np.sum(obs_eps_seq_3 <= 0.301)),
+            "n_oob_high_1.00": int(np.sum(obs_eps_seq_3 >= 0.999)),
             "raw_retrieved_contrast_B": obs_B_3_seq,
             "raw_standard_error_B": obs_se_B_3_seq,
             "raw_standard_error_B_hac": obs_se_B_3_seq_hac,

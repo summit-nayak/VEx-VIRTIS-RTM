@@ -191,8 +191,8 @@ class FootprintSurrogateModel:
         self.unit = unit
 
         # 1. Build nominal retrieval surrogate grid
-        # Emissivity [0.60, 1.00], ln_s [-0.40, +0.40]
-        self.eps_grid = np.linspace(0.60, 1.00, 5)
+        # Emissivity [0.30, 1.00] (spacing 0.10), ln_s [-0.40, +0.40]
+        self.eps_grid = np.linspace(0.30, 1.00, 8)
         self.ln_s_grid = np.linspace(-0.40, 0.40, 5)
 
         nom_vals = np.zeros((len(self.eps_grid), len(self.ln_s_grid), len(ch_waves)))
@@ -223,12 +223,14 @@ class FootprintSurrogateModel:
         )
 
     def evaluate_nominal(self, state: RetrievalState) -> np.ndarray:
-        ep = np.clip(float(state.emissivity), 0.60, 1.00)
+        ep_lo, ep_hi = float(self.eps_grid[0]), float(self.eps_grid[-1])
+        ep = np.clip(float(state.emissivity), ep_lo, ep_hi)
         lns = np.clip(float(state.ln_cloud_scale), -0.40, 0.40)
         return self._nom_interp([ep, lns])[0]
 
     def evaluate_nature(self, eps_true: float, cloud_mult: float) -> np.ndarray:
-        ep = np.clip(float(eps_true), 0.60, 1.00)
+        ep_lo, ep_hi = float(self.eps_grid[0]), float(self.eps_grid[-1])
+        ep = np.clip(float(eps_true), ep_lo, ep_hi)
         cm = np.clip(float(cloud_mult), 0.80, 1.30)
         return self._nat_interp([ep, cm])[0]
 

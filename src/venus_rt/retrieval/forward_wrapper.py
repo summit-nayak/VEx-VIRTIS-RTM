@@ -32,7 +32,7 @@ WINDOW_CONFIGS: Dict[str, WindowBandDefinition] = {
         wavelength_max_um=1.04,
         nominal_wavelength_um=1.024,
         continuum_window="1.02um",
-        default_aerosol_scale=0.105,
+        default_aerosol_scale=0.3254,  # Re-tuned at converged nit=100 (matches N=137 median 0.05615 W m^-2 sr^-1 um^-1)
     ),
     "1.10um": WindowBandDefinition(
         name="1.10um",
