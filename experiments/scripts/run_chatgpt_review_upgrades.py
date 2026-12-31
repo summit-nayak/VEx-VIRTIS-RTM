@@ -898,7 +898,12 @@ def _plot_fig_calibration_recovery(s500: dict, d500, ref_audit: dict, ext_cal: d
     ax_a.grid(True)
 
     # Panel (b): Validation bias & 95% CI coverage by node
-    node_lbls = [rf"{p['delta_true']:+.2f}" + "\n" + rf"($\epsilon_0$={p['base_eps']:.2f})" for p in val_pts]
+    node_lbls = [
+        ("0.00" if abs(p["delta_true"]) < 1e-12 else rf"{p['delta_true']:+.2f}")
+        + "\n"
+        + rf"($\epsilon_0$={p['base_eps']:.2f})"
+        for p in val_pts
+    ]
     covs = [p["coverage_pct"] for p in val_pts]
     biases = [p["median_bias"] for p in val_pts]
     xn = np.arange(len(val_pts))
@@ -966,6 +971,7 @@ def _plot_fig_calibration_recovery(s500: dict, d500, ref_audit: dict, ext_cal: d
         ax_c.errorbar(bv, yi, xerr=1.96 * se, fmt="o", color=col, ecolor=col, elinewidth=1.4, capsize=2.5, ms=4.5)
     ax_c.set_yticks(ys)
     ax_c.set_yticklabels(s_labels, fontsize=6.9)
+    ax_c.set_xlim(right=0.60)
     ax_c.invert_yaxis()
     ax_c.set_xlabel(r"Attenuation Transfer Slope $\hat{b}$ ($\pm 1.96$ SE)")
     ax_c.set_title("(c) Calibration Slope Sensitivity & Stress Tests")

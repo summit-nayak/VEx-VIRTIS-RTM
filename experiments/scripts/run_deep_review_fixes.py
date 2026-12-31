@@ -255,9 +255,10 @@ def _exact_wcb_test_inversion(
         se_star = np.sqrt(np.maximum(np.sum(sc_star**2, axis=1), 1.0e-16))
         t_star = b_star_shift / se_star
         t_obs_b0 = (B_obs - b0) / se_B_cl
-        # Standard two-sided equal-tail / symmetric WCR p-value (matches referee audit p_t)
-        p_sym = float(np.mean(np.abs(t_star) >= abs(t_obs_b0) - 1.0e-12))
-        p_unstud = float(np.mean(np.abs(b_star_shift) >= abs(B_obs - b0) - 1.0e-12))
+        tol_t = 1.0e-12 * max(1.0, abs(t_obs_b0))
+        tol_b = 1.0e-12 * max(1.0, abs(B_obs - b0))
+        p_sym = float(np.mean(np.abs(t_star) >= abs(t_obs_b0) - tol_t))
+        p_unstud = float(np.mean(np.abs(b_star_shift) >= abs(B_obs - b0) - tol_b))
         return p_sym, p_unstud
 
     # Cross-check exact affine shortcut against naive full OLS refit at 3 B_0 values
