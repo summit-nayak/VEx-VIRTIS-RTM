@@ -82,17 +82,17 @@ ALL_10_CUBES = [
 # Reference baseline emissivity (basaltic plains, Mueller et al. 2019 / T310 prior)
 EPS_BASELINE = 0.85
 
-# Frozen Route A + Orbit-Fixed-Effects reference contrast (T560, AGENT_STATE.md, DECISIONS.md)
+# Reference contrast: illustrative sigma_c=0.08 scaling of converged 10-cube Orbit-FE (primary raw B=+0.0132)
 ROUTE_A_FE_REF = {
-    "label": "Route A + Orbit-FE (T560, 1.02 µm)",
-    "delta_corr": 0.0585,
-    "se_hac": 0.0102,
-    "ci95": [0.0386, 0.0784],
-    "s_res_pooled": 0.0616,
-    "s_res_fe": 0.0391,
+    "label": r"Illustrative $\sigma_c$=0.08 scaling (1.02 µm)",
+    "delta_corr": 0.0314,
+    "se_hac": 0.0076,
+    "ci95": [0.0314 - 1.96 * 0.0076, 0.0314 + 1.96 * 0.0076],
+    "s_res_pooled": 0.0355,
+    "s_res_fe": 0.0217,
     "window": "1.02um",
     "support_km": [SUPPORT_Z_MIN_KM, SUPPORT_Z_MAX_KM],
-    "source": "AGENT_STATE.md / DECISIONS.md (T560 frozen 10-cube result)",
+    "source": "Converged 10-cube Orbit-FE illustrative sigma_c=0.08 scaling (+0.0314 +/- 0.0076; primary raw B=+0.0132)",
 }
 
 # Spectral window bands [um]
@@ -424,8 +424,10 @@ def make_figure(
     ax_b.legend(handles=legend_handles, fontsize=8, loc="lower left", frameon=True, framealpha=0.9)
     ax_b.set_xlim(180, 345)
     ax_b.set_ylim(-85, -35)
-    ax_b.set_xlabel("East Longitude [°]", fontsize=10)
-    ax_b.set_ylabel("Latitude [°N]", fontsize=10)
+    ax_b.set_yticks([-85, -75, -65, -55, -45, -35])
+    ax_b.set_yticklabels(["85°S", "75°S", "65°S", "55°S", "45°S", "35°S"])
+    ax_b.set_xlabel("East Longitude [°E]", fontsize=10)
+    ax_b.set_ylabel("Latitude [°S]", fontsize=10)
     ax_b.set_title("(b) Mueller-Style 1.02 µm Trend-Corrected Map (10 Cubes)", fontsize=11, fontweight="bold")
     ax_b.grid(True, linestyle=":", linewidth=0.6, alpha=0.55)
 
@@ -475,7 +477,7 @@ def make_figure(
     ]
     ax_c.legend(handles=u_handles, fontsize=8, loc="upper right", frameon=True, framealpha=0.9)
 
-    # Panel (d): Side-by-side forest plot of Plains - Tesserae contrast vs Route A + Orbit-FE
+    # Panel (d): Side-by-side forest plot of Plains - Tesserae contrast vs illustrative sigma_c=0.08 scaling
     rows_labels: List[str] = []
     est_vals: List[float] = []
     err_vals: List[float] = []
@@ -498,7 +500,7 @@ def make_figure(
         err_vals.append(1.96 * c_supp["joint_log_orbit_fe"]["se_hac"])
         row_colors.append(win_colors[wk])
 
-    rows_labels.append("Route A + Orbit-FE (T560, 1.02 µm)")
+    rows_labels.append(r"Illustrative $\sigma_c$=0.08 scaling (1.02 µm)")
     est_vals.append(ROUTE_A_FE_REF["delta_corr"])
     err_vals.append(1.96 * ROUTE_A_FE_REF["se_hac"])
     row_colors.append("#dc2626")
@@ -511,7 +513,7 @@ def make_figure(
         color="#fee2e2",
         alpha=0.75,
         zorder=0,
-        label="Route A + Orbit-FE 95% CI",
+        label=r"Illustrative $\sigma_c$=0.08 scaling (+0.0314)",
     )
     ax_d.axvline(ROUTE_A_FE_REF["delta_corr"], color="#dc2626", linestyle=":", linewidth=1.2, zorder=1)
 
@@ -531,13 +533,13 @@ def make_figure(
     ax_d.set_yticks(y_pos)
     ax_d.set_yticklabels(rows_labels, fontsize=8.0)
     ax_d.set_xlabel("Plains − Tesserae Emissivity Contrast (Δε, 95% Conley HAC CI)", fontsize=10)
-    ax_d.set_title("(d) Contrast Comparison: Mueller (2019) vs. Route A + Orbit-FE", fontsize=11, fontweight="bold")
+    ax_d.set_title(r"(d) Contrast Comparison: Mueller (2019) vs. Illustrative $\sigma_c$=0.08 Scaling", fontsize=10.5, fontweight="bold")
     ax_d.grid(True, axis="x", linestyle=":", linewidth=0.6, alpha=0.65)
-    ax_d.legend(fontsize=8, loc="lower right", frameon=True, framealpha=0.92)
+    ax_d.legend(fontsize=7.8, loc="lower right", frameon=True, framealpha=0.92)
 
     fig.suptitle(
         "Mueller et al. (2019) Themis Regio Reproduction Benchmark — 10 VIRTIS-M-IR Cubes (VI0106–VI0117)\n"
-        "1.74 µm Cloud Correction + Topography Detrending vs. Frozen Route A + Orbit-FE (+0.0585 ± 0.0102)",
+        r"1.74 µm Cloud Correction + Topography Detrending vs. Illustrative $\sigma_c$=0.08 Scaling (+0.0314 ± 0.0076)",
         fontsize=12,
         fontweight="bold",
         y=0.985,
